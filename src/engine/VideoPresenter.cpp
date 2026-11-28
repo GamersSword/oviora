@@ -11,7 +11,7 @@
 #include <memory>
 namespace oviora::engine {
 namespace { std::atomic<int> g_ambientBars{0}; }
-void setAmbientBars(int percent){g_ambientBars.store(std::clamp(percent,0,100),std::memory_order_relaxed);}
+void setAmbientBars(int percent){g_ambientBars.store(std::clamp(percent,0,100),std::memory_order_relaxed);oviora::log::info("present",std::format("ambient bars strength={}%",std::clamp(percent,0,100)));}
 bool VideoPresenter::beginSourceInput(uint64_t stallUs){
     if(!reflexInputFrame_&&reflex_.active())reflexInputFrame_=reflex_.begin(stallUs);
     auto* xess=sink_.xess();if(!xess)return true;
