@@ -335,6 +335,9 @@ void QmlPlayerBridge::attachVideoWindow(qulonglong nativeHandle) {
 void QmlPlayerBridge::setPreOpenHook(std::function<void()> hook) {
     impl_->preOpen = std::move(hook);
 }
+void QmlPlayerBridge::setRestOnEndHook(std::function<bool()> hook) {
+    impl_->restOnEnd = std::move(hook);
+}
 
 QString QmlPlayerBridge::appName() const { return QStringLiteral("Oviora"); }
 QString QmlPlayerBridge::version() const { return QStringLiteral(OVIORA_DISPLAY_VERSION); }

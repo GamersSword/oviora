@@ -63,6 +63,51 @@ void TranslationMemory::setGame(const QString &title_id)
 	offer_queue.clear();
 	offer_waiting.clear();
 	asking.clear();
+	fetchPack();
+}
+
+void TranslationMemory::fetchPack()
+{
+	if(!active() || game_key == QLatin1String("genel"))
+		return;
+	load();
+	const QString game = game_key;
+	QElapsedTimer took;
+	took.start();
+	server->call(QStringLiteral("tm_pack"), { { "game", game }, { "rev", pack_rev.value(game) } },
+		[this, game, took](const QJsonObject &r, const QString &error) {
+			if(!error.isEmpty())
+			{
+				log_warn(QStringLiteral("shared memory pack (game %1) failed: %2").arg(game, error.left(160)));
+				return;
+			}
+			pack_rev.insert(game, r.value("rev").toString());
+			if(r.value("same").toBool())
+			{
+				log_info(QStringLiteral("shared memory pack (game %1): unchanged").arg(game));
+				return;
+			}
+			const QJsonArray lines = r.value("lines").toArray();
+			const qint64 now = now_ms();
+			for(const QJsonValue &v : lines)
+			{
+				const QJsonArray l = v.toArray();
+				const QString sha = l.at(0).toString();
+				if(sha.size() != 64 || l.at(2).toString().isEmpty())
+					continue;
+				const QString key = game + QLatin1Char('|') + sha;
+				Hit hit = hits.value(key);
+				hit.id = (qint64)l.at(1).toDouble();
+				hit.tr = l.at(2).toString();
+				hit.source = l.at(3).toString();
+				hit.score = l.at(4).toInt();
+				hits.insert(key, hit);
+				hit_at.insert(key, now);
+				misses.remove(key);
+			}
+			dirty = dirty || !lines.isEmpty();
+			log_info(QStringLiteral("shared memory pack (game %1): %2 lines in %3 ms").arg(game).arg(lines.size()).arg(took.elapsed()));
+		});
 }
 
 bool TranslationMemory::active() const

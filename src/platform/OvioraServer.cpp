@@ -128,8 +128,12 @@ OvioraServer::OvioraServer(Hooks hooks, QObject *parent)
 			}
 			qCInfo(yakamozServer) << "The session was ended:" << r.value("reason").toString();
 			QString host = session_host;
+			// The owner's rule: the PS5 rests (not when a newer session of this friend replaced this one)
+			const bool rest = session_rest_on_end && r.value("reason").toString() != QLatin1String("replaced");
 			endSession();
-			if(this->hooks.stop_session)
+			if(rest && this->hooks.rest_session)
+				this->hooks.rest_session();
+			else if(this->hooks.stop_session)
 				this->hooks.stop_session();
 			// The server says why (time is up, sharing turned off, a newer session, ...); older servers did not
 			const QString why = r.value("text").toString().trimmed();
@@ -139,17 +143,23 @@ OvioraServer::OvioraServer(Hooks hooks, QObject *parent)
 	});
 	// Friends, requests and who plays where change on other PCs: look again now and then
 	account_timer.setInterval(ACCOUNT_MS);
-	// While this PC streams, the account and groups are asked every third time (30 s); notifications (a friend's
-	// ask, a message) still every 10 s
+	// While this PC streams, or Oviora is not the window in front (minimised, in the tray), the account and groups
+	// are asked every third time (30 s); notifications (a friend's ask, a message) still every 10 s
 	connect(&account_timer, &QTimer::timeout, this, [this]() {
 		const bool streaming = this->hooks.session_active && this->hooks.session_active();
-		if(streaming && (++account_ticks % 3) != 0)
+		const bool away = QGuiApplication::applicationState() != Qt::ApplicationActive;
+		if((streaming || away) && (++account_ticks % 3) != 0)
 		{
 			if(configured() && !token.isEmpty())
 				fetchEvents();
 			return;
 		}
 		refresh();
+	});
+	// Back in the window after a while away: the lists are asked at once (away they are asked only every 30 s)
+	connect(qGuiApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState state) {
+		if(state == Qt::ApplicationActive && QDateTime::currentMSecsSinceEpoch() - last_refresh_ms > 5000)
+			refresh();
 	});
 	update_timer.setInterval(UPDATE_CHECK_MS);
 	connect(&update_timer, &QTimer::timeout, this, &OvioraServer::checkUpdate);
@@ -260,6 +270,8 @@ QString OvioraServer::installedVersion() const
 	if(!dev_server_version.isEmpty())
 		return dev_server_version;
 #endif
+	if(!installed_cache.isEmpty())
+		return installed_cache;
 	APP_SETTINGS(s);
 	const QString saved = s.value(QString(GROUP) + "/installed_version").toString();
 	// The package's own surum.txt (every update brings it) is the floor: an older version written to the settings
@@ -267,9 +279,8 @@ QString OvioraServer::installedVersion() const
 	QFile f(QCoreApplication::applicationDirPath() + "/surum.txt");
 	const QString file = f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()).trimmed() : QString();
 	static const QRegularExpression shape(QStringLiteral("^[0-9]{4}[.][0-9]{2}[.][0-9]{2}-[0-9]{4}$"));
-	if(shape.match(file).hasMatch() && QString::compare(file, saved) > 0)
-		return file;
-	return saved;
+	installed_cache = shape.match(file).hasMatch() && QString::compare(file, saved) > 0 ? file : saved;
+	return installed_cache;
 }
 
 bool OvioraServer::readConnectionCode(const QString &code)
@@ -501,6 +512,7 @@ void OvioraServer::loggedOut(const QString &why)
 	account_status = "none";
 	account = QJsonObject();
 	invalidateAccountCaches();
+	updateJumpList();
 	setBusy(false);
 	invite_info.clear();
 	invite_qr.clear();
@@ -838,13 +850,115 @@ void OvioraServer::takeAccount(const QJsonObject &r)
 			|| prev.value("outgoing") != r.value("outgoing");
 		if(psn_links_diff) { cache_psn_links = false; cache_psn_accounts = false; emit psnLinksChanged(); }
 		if(consoles_diff) { cache_consoles = false; emit consolesChanged(); }
-		if(available_diff) { cache_available = false; emit availableChanged(); }
+		if(available_diff) { cache_available = false; emit availableChanged(); updateJumpList(); }
 		if(friends_diff) { cache_friends = false; emit friendsChanged(); }
 		if(requests_diff) { cache_incoming = false; cache_outgoing = false; emit requestsChanged(); }
 		emit accountChanged();
 	}
 	if(r.contains("warning"))
 		emit message(tr("PSN"), r.value("warning").toString());
+	if(!quick_duid.isEmpty())
+	{
+		const QString host = quick_host, duid = quick_duid;
+		quick_host.clear();
+		quick_duid.clear();
+		emit quickConnectRequested(host, duid);
+	}
+}
+
+void OvioraServer::quickConnect(const QString &host, const QString &duid)
+{
+	if(host.isEmpty() || duid.isEmpty())
+		return;
+	if(account.contains("user") && account_status == "active")
+		emit quickConnectRequested(host, duid);
+	else
+	{
+		quick_host = host;
+		quick_duid = duid;
+	}
+}
+
+// The taskbar jump list: a task per PS5 (own first, then friends', at most 8) that starts Oviora with
+// --connect-host/--connect-duid; signed out it is emptied
+void OvioraServer::updateJumpList()
+{
+#ifdef _WIN32
+	struct Item { QString title, args; };
+	QList<Item> items;
+	for(const QJsonValue &v : account.value("available").toArray())
+	{
+		const QJsonObject o = v.toObject();
+		const QString host = o.value("host").toString(), duid = o.value("duid").toString(), name = o.value("name").toString();
+		if(host.isEmpty() || duid.isEmpty() || host.contains('"') || duid.contains('"'))
+			continue;
+		items.append({ o.value("mine").toBool() ? tr("%1 bağlan").arg(name) : tr("%1 (%2) bağlan").arg(name, host),
+			QStringLiteral("--connect-host \"%1\" --connect-duid \"%2\"").arg(host, duid) });
+		if(items.size() >= 8)
+			break;
+	}
+	QString key;
+	for(const Item &i : items)
+		key += i.title + '\n' + i.args + '\n';
+	if(key == jump_key)
+		return;
+	jump_key = key;
+	ICustomDestinationList *list = nullptr;
+	if(FAILED(CoCreateInstance(CLSID_DestinationList, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&list))))
+		return;
+	UINT max_slots = 0;
+	IObjectArray *removed = nullptr;
+	IObjectCollection *tasks = nullptr;
+	if(SUCCEEDED(list->BeginList(&max_slots, IID_PPV_ARGS(&removed)))
+		&& SUCCEEDED(CoCreateInstance(CLSID_EnumerableObjectCollection, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&tasks))))
+	{
+		const std::wstring exe = QDir::toNativeSeparators(QCoreApplication::applicationFilePath()).toStdWString();
+		// PKEY_Title (propkey.h): the task's text in the list
+		static const PROPERTYKEY title_key = { { 0xF29F85E0, 0x4FF9, 0x1068, { 0xAB, 0x91, 0x08, 0x00, 0x2B, 0x27, 0xB3, 0xD9 } }, 2 };
+		for(const Item &i : items)
+		{
+			IShellLinkW *link = nullptr;
+			if(FAILED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&link))))
+				continue;
+			link->SetPath(exe.c_str());
+			link->SetArguments(i.args.toStdWString().c_str());
+			link->SetIconLocation(exe.c_str(), 0);
+			link->SetDescription(i.title.toStdWString().c_str());
+			IPropertyStore *store = nullptr;
+			if(SUCCEEDED(link->QueryInterface(IID_PPV_ARGS(&store))))
+			{
+				PROPVARIANT pv;
+				PropVariantInit(&pv);
+				const std::wstring t = i.title.toStdWString();
+				pv.vt = VT_LPWSTR;
+				pv.pwszVal = static_cast<LPWSTR>(CoTaskMemAlloc((t.size() + 1) * sizeof(wchar_t)));
+				if(pv.pwszVal)
+				{
+					memcpy(pv.pwszVal, t.c_str(), (t.size() + 1) * sizeof(wchar_t));
+					store->SetValue(title_key, pv);
+					store->Commit();
+				}
+				PropVariantClear(&pv);
+				store->Release();
+			}
+			tasks->AddObject(link);
+			link->Release();
+		}
+		IObjectArray *array = nullptr;
+		if(SUCCEEDED(tasks->QueryInterface(IID_PPV_ARGS(&array))))
+		{
+			list->AddUserTasks(array);
+			array->Release();
+		}
+		list->CommitList();
+	}
+	if(tasks)
+		tasks->Release();
+	if(removed)
+		removed->Release();
+	list->Release();
+	qCInfo(yakamozServer) << "Jump list:" << items.size() << "PS5";
+#endif
 }
 
 void OvioraServer::requireUpdate()
@@ -885,6 +999,7 @@ void OvioraServer::refresh()
 {
 	if(!configured() || token.isEmpty())
 		return;
+	last_refresh_ms = QDateTime::currentMSecsSinceEpoch();
 	const quint64 gen = auth_gen;
 	post("me", {}, [this, gen](const QJsonObject &r, const QString &error) {
 		if(gen == auth_gen && error.isEmpty())
@@ -1676,7 +1791,8 @@ void OvioraServer::finishNetworkTest()
 
 // ---------------------------------------------------------------- Sharing 2.0
 
-void OvioraServer::setShareRules(const QString &duid, const QString &friend_name, int limitMin, bool askFirst, const QVariantList &titles)
+void OvioraServer::setShareRules(const QString &duid, const QString &friend_name, int limitMin, bool askFirst, const QVariantList &titles,
+	const QString &hours, int days, bool restOnEnd)
 {
 	if(test_psn_links && duid.startsWith(QLatin1String("test-")))
 		return;
@@ -1687,8 +1803,16 @@ void OvioraServer::setShareRules(const QString &duid, const QString &friend_name
 		list.append(QJsonObject { { "id", m.value("id").toString() }, { "name", m.value("name").toString() } });
 	}
 	setBusy(true);
-	accountCall("share_rules", { { "duid", duid }, { "friend", friend_name }, { "limit_min", limitMin }, { "ask_first", askFirst }, { "titles", list } },
-		tr("Kurallar kaydedilemedi"));
+	accountCall("share_rules", { { "duid", duid }, { "friend", friend_name }, { "limit_min", limitMin }, { "ask_first", askFirst }, { "titles", list },
+		{ "hours", hours }, { "days", days }, { "rest_on_end", restOnEnd } }, tr("Kurallar kaydedilemedi"));
+}
+
+void OvioraServer::invitePlay(const QString &duid)
+{
+	post("play_invite", { { "duid", duid } }, [this](const QJsonObject &r, const QString &error) {
+		emit message(error.isEmpty() ? tr("Arkadaşların çağrıldı") : tr("Çağrılamadı"),
+			error.isEmpty() ? tr("%n arkadaşına \"PS5'im boş, gel\" bildirimi gitti.", nullptr, r.value("sent").toInt()) : error);
+	});
 }
 
 void OvioraServer::loadOwnerTitles()
@@ -1744,6 +1868,7 @@ void OvioraServer::takeSessionInfo(const QJsonObject &r)
 	for(const QJsonValue &v : r.value("allowed_games").toArray())
 		games << v.toString();
 	const QVariantMap warning = r.value("game_warning").toObject().toVariantMap();
+	session_rest_on_end = r.value("rest_on_end").toBool();
 	// A few minutes before the end, once each: 10, 5 and 1 minute left
 	for(const int mark : { 600, 300, 60 })
 		if(remaining > 0 && remaining <= mark && (session_warned == 0 || session_warned > mark))
@@ -1764,6 +1889,7 @@ void OvioraServer::takeSessionInfo(const QJsonObject &r)
 void OvioraServer::clearSessionInfo()
 {
 	session_warned = 0;
+	session_rest_on_end = false;
 	if(session_remaining == -1 && session_allowed_games.isEmpty() && session_game_warning.isEmpty())
 		return;
 	session_remaining = -1;
@@ -2275,6 +2401,7 @@ void OvioraServer::takeManifest(const QByteArray &manifest, const QString &versi
 			}
 			APP_SETTINGS(s);
 			s.setValue(QString(GROUP) + "/installed_version", update_version);
+			installed_cache.clear();
 			update_state = "none";
 			update_text = tr("Oviora güncel (sürüm %1).").arg(update_version);
 			emit updateChanged();
@@ -2474,6 +2601,7 @@ void OvioraServer::applyUpdate()
 	QDir(stage).removeRecursively();
 	APP_SETTINGS(s);
 	s.setValue(QString(GROUP) + "/installed_version", update_version);
+	installed_cache.clear();
 	// Shown once at the next start ("Bu sürümde")
 	if(!update_notes.isEmpty())
 	{
@@ -2717,6 +2845,11 @@ void OvioraServer::takeEvent(const QJsonObject &e, bool announce)
 	{
 		title = tr("PS5'inde oturum başladı");
 		text = tr("%1, %2 adlı PS5'inde oynamaya başladı.").arg(eventField(e, "guest"), eventField(e, "console"));
+	}
+	else if(type == "play_invite")
+	{
+		title = tr("PS5 boş, gel oyna");
+		text = tr("%1, %2 adlı PS5'ine seni çağırıyor.").arg(eventField(e, "owner"), eventField(e, "console"));
 	}
 	else if(type == "console_free")
 	{

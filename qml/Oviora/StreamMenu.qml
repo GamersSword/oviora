@@ -244,6 +244,19 @@ Item {
     readonly property string liveResolution: statsShown && (stats.height || 0) > 0 ? stats.height + "p" : ""
     readonly property string liveFps: statsShown && (stats.fps || 0) > 0 ? Math.round(stats.fps).toString() : ""
     readonly property string liveMbps: statsShown ? Number(stats.mbps || 0).toFixed(1) : ""
+    // The last 60 seconds of the link, one sample a second while a PS5 stream runs (the menu need not be open)
+    property var linkHistory: []
+    Timer {
+        interval: 1000
+        repeat: true
+        running: menu.statsShown
+        onRunningChanged: if (!running) menu.linkHistory = []
+        onTriggered: {
+            const h = menu.linkHistory.slice(-59);
+            h.push({ mbps: Number(menu.stats.mbps || 0), loss: Number(menu.stats.packetLoss || 0) });
+            menu.linkHistory = h;
+        }
+    }
 
     // ── Quality presets (mapped to SR + NR without touching frame generation) ──
     readonly property var sr3Cap: (oviora.effectCapabilities || {}).sr3 || ({available: true, reason: ""})
@@ -933,6 +946,68 @@ Item {
                     tone: rtt > 80 ? Tema.danger : Tema.text
                 }
             }
+            // The last 60 seconds: received Mbps as a line, seconds with packet loss as red marks under it
+            Canvas {
+                id: linkGraph
+                Layout.fillWidth: true
+                Layout.topMargin: 10
+                Layout.preferredHeight: 54
+                visible: menu.statsShown && menu.linkHistory.length > 1
+                readonly property var samples: menu.linkHistory
+                onSamplesChanged: requestPaint()
+                onWidthChanged: requestPaint()
+                onPaint: {
+                    const ctx = getContext("2d");
+                    ctx.reset();
+                    const h = samples, n = h.length;
+                    if (n < 2) return;
+                    let top = Number(menu.stats.requestedMbps || 0);
+                    for (const s of h) top = Math.max(top, s.mbps);
+                    top = Math.max(1, top * 1.1);
+                    const step = width / 59, base = height - 6;
+                    ctx.strokeStyle = Tema.line;
+                    ctx.lineWidth = 1;
+                    ctx.beginPath(); ctx.moveTo(0, base + 0.5); ctx.lineTo(width, base + 0.5); ctx.stroke();
+                    ctx.fillStyle = Tema.danger;
+                    for (let i = 0; i < n; ++i)
+                        if (h[i].loss > 0.001) ctx.fillRect(width - (n - 1 - i) * step - 2, base + 2, 4, 4);
+                    ctx.strokeStyle = Tema.accent;
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    for (let i = 0; i < n; ++i) {
+                        const x = width - (n - 1 - i) * step, y = base - (h[i].mbps / top) * (base - 4);
+                        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+                    }
+                    ctx.stroke();
+                }
+            }
+            Label {
+                Layout.fillWidth: true
+                visible: linkGraph.visible
+                textFormat: Text.PlainText
+                text: qsTr("Son 60 saniye · kırmızı: paket kaybı")
+                font.family: Tema.body
+                font.pixelSize: 11
+                color: Tema.faint
+            }
+            // Stutters: a lower rate on the next connection, and that connection at once (the same PS5)
+            DrawerItem {
+                id: lowerQualityRow
+                readonly property real requested: Number(menu.stats.requestedMbps || 0)
+                readonly property int lower: Math.max(2, Math.round(requested * 0.6))
+                readonly property bool lossy: menu.linkHistory.slice(-15).some(s => s.loss > 0.01) || oviora.skippedFrames > 0
+                visible: menu.statsShown && requested > 2 && !!menu.owner && typeof menu.owner.lastConnect === "function"
+                text: qsTr("Kaliteyi düşür ve yeniden bağlan")
+                glyph: "sliders"
+                value: qsTr("%1 → %2 Mbps").arg(Math.round(requested)).arg(lower)
+                tone: lossy ? Tema.warm : Tema.text
+                onClicked: {
+                    const key = menu.stats.internet ? "remoteBitrateMbps" : "bitrateMbps";
+                    const n = lower;
+                    menu.hide();
+                    menu.owner.reconnectLower(key, n);
+                }
+            }
 
             Item { Layout.preferredHeight: 24 }
 
@@ -981,6 +1056,54 @@ Item {
                 glyph: "camera"
                 enabled: oviora.hasSource
                 onClicked: oviora.takeScreenshot()
+            }
+            // "Ekranı çevir": every English text on the picture once (menus, letters, item texts), in Turkish below
+            DrawerItem {
+                id: screenTranslateRow
+                readonly property string st: subtitles.screenState || ""
+                visible: subtitles.available && menu.statsShown
+                text: qsTr("Ekranı çevir")
+                glyph: "chat"
+                value: st === "reading" ? qsTr("okunuyor…") : st === "translating" ? qsTr("çevriliyor…") : ""
+                onClicked: subtitles.translateScreen()
+            }
+            Label {
+                Layout.fillWidth: true
+                visible: screenTranslateRow.visible && screenTranslateRow.st === "error"
+                textFormat: Text.PlainText
+                wrapMode: Text.WordWrap
+                text: subtitles.screenError || ""
+                font.family: Tema.body
+                font.pixelSize: 13
+                color: Tema.warm
+            }
+            Repeater {
+                model: screenTranslateRow.visible && screenTranslateRow.st === "done" ? (subtitles.screenRows || []) : []
+                delegate: ColumnLayout {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 8
+                    spacing: 0
+                    Label {
+                        Layout.fillWidth: true
+                        textFormat: Text.PlainText
+                        wrapMode: Text.WordWrap
+                        text: modelData.tr || modelData.en
+                        font.family: Tema.body
+                        font.pixelSize: 14
+                        color: Tema.text
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        visible: !!modelData.tr
+                        textFormat: Text.PlainText
+                        wrapMode: Text.WordWrap
+                        text: modelData.en
+                        font.family: Tema.body
+                        font.pixelSize: 11
+                        color: Tema.faint
+                    }
+                }
             }
             DrawerItem {
                 id: settingsRow

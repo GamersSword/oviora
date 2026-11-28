@@ -78,6 +78,9 @@ private:
 
 	QString cacheKey(const QString &sha) const { return game_key + QLatin1Char('|') + sha; }
 	void sendLookups();
+	// tm_pack: every known line of the game at once, when the game is set (no lookup wait, also offline)
+	void fetchPack();
+	QHash<QString, QString> pack_rev;	// game → the pack's rev the cache holds
 	void sendOffers();
 	void takeVariants(const QString &sha, const QJsonObject &r, const QString &error);
 	void load();

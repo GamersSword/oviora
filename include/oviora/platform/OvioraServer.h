@@ -106,6 +106,8 @@ public:
 		/** relay_sid: not empty when the server relays PSN for this lease (then token is empty) */
 		std::function<void(const QString &token, const QString &account_id, const QString &duid, int target, const QString &nickname, const QString &relay_sid)> connect_psn;
 		std::function<void()> stop_session;
+		// Ends the stream with the PS5 put to rest (the owner's rule for this friend)
+		std::function<void()> rest_session;
 		std::function<bool()> session_active;
 	};
 
@@ -119,6 +121,7 @@ public:
 	QString status() const { return account_status; }
 	QString sessionState() const { return session_state; }
 	int sessionRemaining() const { return session_remaining; }
+	bool sessionRestOnEnd() const { return session_state == "playing" && session_rest_on_end; }
 	QStringList sessionAllowedGames() const { return session_allowed_games; }
 	QVariantMap sessionGameWarning() const { return session_game_warning; }
 	QVariantList pendingAsks() const { return pending_asks; }
@@ -254,7 +257,12 @@ public:
 	/** Ends someone's session on one of my PS5s; they lose access to it until I share it again */
 	Q_INVOKABLE void kick(const QString &sid);
 	/** Sharing 2.0: the owner's rules for a friend on a console (limit 0/30/60/120/180 min; titles [{id, name}]) */
-	Q_INVOKABLE void setShareRules(const QString &duid, const QString &friend_name, int limitMin, bool askFirst, const QVariantList &titles);
+	Q_INVOKABLE void setShareRules(const QString &duid, const QString &friend_name, int limitMin, bool askFirst, const QVariantList &titles,
+		const QString &hours = QString(), int days = 127, bool restOnEnd = false);
+	// "PS5'im boş, gel": the friends this console is shared with get a notification
+	Q_INVOKABLE void invitePlay(const QString &duid);
+	// Connect to this PS5 as soon as the account is loaded (the jump list, a start with --connect-host/--connect-duid)
+	void quickConnect(const QString &host, const QString &duid);
 	Q_INVOKABLE void loadOwnerTitles();
 	/** The owner answers pendingAsks[index]: a lease (ok) or more time (ok, minutes 30/60) */
 	Q_INVOKABLE void answerAsk(int index, bool ok, int minutes = 30);
@@ -289,6 +297,8 @@ public:
 signals:
 	void changed();
 	void accountChanged();
+	// The jump list (or a second start with --connect-host/--connect-duid) asks to connect to this PS5
+	void quickConnectRequested(const QString &host, const QString &duid);
 	void busyChanged();
 	/** A groups view came from the server (also when it is the same as before; groupsChanged only on a change) */
 	void groupsTaken();
@@ -422,6 +432,7 @@ private:
 	QTimer poll_timer, account_timer, update_timer;
 	// Sharing 2.0
 	int session_remaining = -1, session_warned = 0;
+	bool session_rest_on_end = false;
 	QStringList session_allowed_games;
 	QVariantMap session_game_warning;
 	QVariantList pending_asks, owner_titles;
@@ -455,6 +466,13 @@ private:
 	// A failed check or download is tried again by itself: 10 s, after 6 failures in a row every minute
 	QTimer update_retry;
 	int update_failures = 0;
+	// installedVersion() read once (every request sends it; it read the settings file and surum.txt each time)
+	mutable QString installed_cache;
+	// When the account was last asked (coming back to the window asks again, not more often than every 5 s)
+	qint64 last_refresh_ms = 0;
+	// Quick connect waiting for the account; the PS5s the jump list shows now
+	QString quick_host, quick_duid, jump_key;
+	void updateJumpList();
 	QHash<QString, ZipEntry> gh_entries;
 	QFile *download_file = nullptr;
 	// Development build (no OVIORA_PLATFORM_UPDATES): the release the server offers, sent as ours

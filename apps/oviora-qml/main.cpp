@@ -11,6 +11,8 @@
 // window to match. That keeps the layout in QML (where it belongs) and the
 // pixels in D3D12 (where the latency budget lives).
 #include <QApplication>
+#include <QLocalServer>
+#include <QLocalSocket>
 #include <QProcess>
 #include <QThread>
 #include <QIcon>
@@ -743,6 +745,24 @@ static int runApplication(int argc, char** argv, QString& restartProgram, QStrin
     if (qEnvironmentVariableIsSet("OVIORA_TEST_TRACE_UI_STALLS")) g_traceUiStalls = true;
     if (g_traceUiStalls) SetEnvironmentVariableW(L"OVIORA_TEST_TRACE_UI_STALLS", L"1");
     TracingApplication app(argc, argv);
+    // Quick connect (the taskbar jump list): a running Oviora takes it over its pipe and this start ends
+    const auto argAfter = [&app](const char* name) {
+        const QStringList a = app.arguments();
+        const qsizetype at = a.indexOf(QLatin1String(name));
+        return at >= 0 && at + 1 < a.size() ? a.at(at + 1) : QString();
+    };
+    const QString quickHost = argAfter("--connect-host"), quickDuid = argAfter("--connect-duid");
+    const QString quickPipe = QStringLiteral("Oviora-hizli-baglan-") + qEnvironmentVariable("USERNAME");
+    if (!quickHost.isEmpty() && !quickDuid.isEmpty()) {
+        QLocalSocket running;
+        running.connectToServer(quickPipe);
+        if (running.waitForConnected(500)) {
+            running.write((quickHost + QLatin1Char('\n') + quickDuid + QLatin1Char('\n')).toUtf8());
+            running.waitForBytesWritten(1000);
+            running.disconnectFromServer();
+            return 0;
+        }
+    }
     // G-SYNC off for Oviora in the NVIDIA driver profile (gfx/NvidiaAppProfile.h); the driver database is slow
     std::thread([] { oviora::log::info("gsync-profile", oviora::gfx::ensureFixedRefreshProfile()); }).detach();
     if (g_traceUiStalls) {
@@ -945,8 +965,27 @@ static int runApplication(int argc, char** argv, QString& restartProgram, QStrin
         bridge.connectPsn(std::static_pointer_cast<const void>(std::shared_ptr<const oviora::remoteplay::PsnRoute>(route)), nickname);
     };
     platformHooks.stop_session = [&bridge] { bridge.ps5Cancel(); };
+    platformHooks.rest_session = [&bridge] { bridge.ps5Rest(); };
     platformHooks.session_active = [&bridge] { return bridge.remotePlayActive(); };
     platform = new OvioraServer(std::move(platformHooks), &app);
+    bridge.setRestOnEndHook([&platform] { return platform && platform->sessionRestOnEnd(); });
+    // Quick connect: from this start's arguments, and from later jump list picks while this Oviora runs
+    platform->quickConnect(quickHost, quickDuid);
+    auto* quickServer = new QLocalServer(&app);
+    QLocalServer::removeServer(quickPipe);
+    if (quickServer->listen(quickPipe))
+        QObject::connect(quickServer, &QLocalServer::newConnection, &app, [quickServer, platform] {
+            while (QLocalSocket* s = quickServer->nextPendingConnection()) {
+                QObject::connect(s, &QLocalSocket::disconnected, s, &QObject::deleteLater);
+                QObject::connect(s, &QLocalSocket::readyRead, s, [s, platform] {
+                    if (!s->canReadLine()) return;
+                    const QString host = QString::fromUtf8(s->readLine()).trimmed();
+                    const QString duid = QString::fromUtf8(s->readLine()).trimmed();
+                    if (host.size() <= 64 && duid.size() <= 64) platform->quickConnect(host, duid);
+                    s->disconnectFromServer();
+                });
+            }
+        });
     // A downloaded release is installed at once (Oviora restarts by itself); during a PS5 session
     // applyUpdate() waits, and the server announces it again when the session has ended.
     QObject::connect(platform, &OvioraServer::updateReady, &app, [platform] { platform->applyUpdate(); }, Qt::QueuedConnection);

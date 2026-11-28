@@ -119,6 +119,8 @@ public:
 
     void translate(const QString &source, const Params &p);
     void warm(const Params &p);
+    // "Ekranı çevir": the next whole-picture sample goes through the OCR as it is (no subtitle filters)
+    void wantScreen() { screenWanted = true; }
     void ensureLocalServer(const Params &p);
     void stopLocalServer();
 
@@ -130,6 +132,8 @@ signals:
                    qint64 sampleMs, double score, bool fresh);
     void translated(const QString &source, const QString &translation, const QString &error);
     void status(const QString &status);
+    // rows: [{en, x, y, w, h}] normalized to the frame; joined: their texts, one per line (what gets translated)
+    void screenRead(const QVariantList &rows, const QString &joined, const QString &error);
 
 private:
     struct CandidateRow
@@ -167,6 +171,8 @@ private:
     QProcess *localServer = nullptr;
     PaddleOcr paddle;
     bool paddleFailed = false;
+    bool screenWanted = false;
+    void processScreen(const engine::SubtitleSample &sample);
     double detectScale = 1.0; // the detector's input size for the current picture
     QImage prevGray;          // the middle band (or the region) at the last read
     std::vector<uint8_t> prevRawSig;   // a sparse look at the raw region at the last sample
@@ -255,11 +261,19 @@ QImage Worker::toRgb(const engine::SubtitleSample &s)
 
 void Worker::poll()
 {
-    if (!active->loadRelaxed())
+    if (!active->loadRelaxed() && !screenWanted)
         return;
     engine::SubtitleSample sample;
     if (!engine.takeSubtitleSample(sample))
         return;
+    if (screenWanted) {
+        // Only the whole picture (a sample of the subtitle region copied before the change is skipped)
+        if (sample.x == 0 && sample.y == 0 && sample.width + 2 >= sample.frameWidth && sample.height + 2 >= sample.frameHeight) {
+            screenWanted = false;
+            processScreen(sample);
+        }
+        return;
+    }
     // Test runs: OVIORA_TEST_SUBTITLE_IMAGE=<png> stands in for the region of every copy, so the
     // whole chain (OCR, filters, translation, overlay) runs on a known subtitle during a stream
     static const QString testImagePath = qEnvironmentVariable("OVIORA_TEST_SUBTITLE_IMAGE");
@@ -434,6 +448,40 @@ QRectF Worker::mapBox(const QRect &boxImg, const QString &text, const QRect &cro
         return QRectF();
     const QRectF box(crop.x() + boxImg.x() / scale, crop.y() + boxImg.y() / scale, boxImg.width() / scale, boxImg.height() / scale);
     return QRectF(box.x() / frameW, box.y() / frameH, box.width() / frameW, box.height() / frameH);
+}
+
+void Worker::processScreen(const engine::SubtitleSample &sample)
+{
+    if (!ensurePaddle()) {
+        emit screenRead({}, QString(), tr("OCR dosyaları yüklenemedi."));
+        return;
+    }
+    QImage rgb = toRgb(sample);
+    if (rgb.isNull()) {
+        emit screenRead({}, QString(), tr("Görüntü okunamadı."));
+        return;
+    }
+    // Read at 1080p size at most (a 4K picture at half size): menu letters stay readable, the OCR stays quick
+    const double scale = rgb.height() > 1200 ? 1080.0 / rgb.height() : 1.0;
+    if (scale < 1.0)
+        rgb = rgb.scaled(int(std::lround(rgb.width() * scale)), int(std::lround(rgb.height() * scale)), Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    QElapsedTimer took;
+    took.start();
+    static const QRegularExpression letters(QStringLiteral("[A-Za-z]{2}"));
+    QVariantList rows;
+    QStringList texts;
+    for (const PaddleOcr::Line &l : paddle.run(rgb)) {
+        const QString t = l.text.simplified();
+        if (t.size() < 2 || !t.contains(letters) || l.score < 0.6)
+            continue;
+        rows << QVariantMap { { "en", t }, { "x", double(l.box.x()) / rgb.width() }, { "y", double(l.box.y()) / rgb.height() },
+                              { "w", double(l.box.width()) / rgb.width() }, { "h", double(l.box.height()) / rgb.height() } };
+        texts << t;
+        if (rows.size() >= 60)
+            break;
+    }
+    logInfo(QStringLiteral("screen read: %1 texts in %2 ms").arg(rows.size()).arg(took.elapsed()));
+    emit screenRead(rows, texts.join(QLatin1Char('\n')), rows.isEmpty() ? tr("Ekranda okunacak yazı bulunamadı.") : QString());
 }
 
 bool Worker::ensurePaddle()
@@ -1098,6 +1146,13 @@ SubtitleTranslator::SubtitleTranslator(engine::EngineController &engine, HWND vi
     connect(worker, &Worker::ocrResult, this, &SubtitleTranslator::onOcrResult);
     connect(worker, &Worker::translated, this, &SubtitleTranslator::onTranslated);
     connect(worker, &Worker::status, this, &SubtitleTranslator::setStatus);
+    connect(worker, &Worker::screenRead, this, &SubtitleTranslator::onScreenRead);
+    screen_timeout = new QTimer(this);
+    screen_timeout->setSingleShot(true);
+    connect(screen_timeout, &QTimer::timeout, this, [this] {
+        if (screen_state == QLatin1String("reading") || screen_state == QLatin1String("translating"))
+            finishScreen(tr("Ekran okunamadı, tekrar dene."));
+    });
     workerThread->start(QThread::LowPriority);
     QMetaObject::invokeMethod(worker, [w = worker] { w->start(); }, Qt::QueuedConnection);
 
@@ -1839,8 +1894,72 @@ void SubtitleTranslator::requestTranslation(const QString &source)
     QMetaObject::invokeMethod(worker, [w = worker, source, params] { w->translate(source, params); }, Qt::QueuedConnection);
 }
 
+void SubtitleTranslator::translateScreen()
+{
+    if (!streamingFlag || !ocrAvailable) {
+        screen_rows.clear();
+        screen_state = QStringLiteral("error");
+        screen_error = !ocrAvailable ? tr("OCR dosyaları yok.") : tr("Önce bir PS5'e bağlan.");
+        emit screenChanged();
+        return;
+    }
+    if (screen_state == QLatin1String("reading") || screen_state == QLatin1String("translating"))
+        return;
+    screen_rows.clear();
+    screen_error.clear();
+    screen_source.clear();
+    screen_state = QStringLiteral("reading");
+    emit screenChanged();
+    // The engine copies the whole picture once; the subtitle region (or nothing) again after the read
+    engine.subtitleTap(true, 0.0f, 0.0f, 1.0f, 1.0f, 100);
+    QMetaObject::invokeMethod(worker, [w = worker] { w->wantScreen(); }, Qt::QueuedConnection);
+    screen_timeout->start(15000);
+}
+
+void SubtitleTranslator::onScreenRead(const QVariantList &rows, const QString &joined, const QString &error)
+{
+    updateTap();   // back to the subtitle region (or off)
+    if (screen_state != QLatin1String("reading"))
+        return;
+    if (!error.isEmpty() || joined.isEmpty())
+        return finishScreen(error.isEmpty() ? tr("Ekranda okunacak yazı bulunamadı.") : error);
+    screen_rows = rows;
+    screen_source = joined;
+    screen_state = QStringLiteral("translating");
+    emit screenChanged();
+    const Params params = snapshotParams();
+    QMetaObject::invokeMethod(worker, [w = worker, joined, params] { w->translate(joined, params); }, Qt::QueuedConnection);
+}
+
+void SubtitleTranslator::finishScreen(const QString &error)
+{
+    screen_timeout->stop();
+    screen_error = error;
+    screen_state = error.isEmpty() ? QStringLiteral("done") : QStringLiteral("error");
+    emit screenChanged();
+}
+
 void SubtitleTranslator::onTranslated(const QString &source, const QString &translation, const QString &error)
 {
+    // "Ekranı çevir": one request for all the texts, a line each way
+    if (!screen_source.isEmpty() && source == screen_source && screen_state == QLatin1String("translating")) {
+        screen_source.clear();
+        if (!error.isEmpty())
+            return finishScreen(error);
+        const QStringList out = translation.split(QLatin1Char('\n'));
+        for (int i = 0; i < screen_rows.size(); ++i) {
+            QVariantMap m = screen_rows.at(i).toMap();
+            m.insert(QStringLiteral("tr"), out.size() == screen_rows.size() ? out.at(i).trimmed() : QString());
+            screen_rows[i] = m;
+        }
+        // The line count did not survive the translation: the whole text in the first row
+        if (out.size() != screen_rows.size() && !screen_rows.isEmpty()) {
+            QVariantMap m = screen_rows.first().toMap();
+            m.insert(QStringLiteral("tr"), translation);
+            screen_rows[0] = m;
+        }
+        return finishScreen(QString());
+    }
     const auto it = pending.constFind(source);
     if (it == pending.constEnd())
         return;  // cleared meanwhile (region or engine changed, stream ended)

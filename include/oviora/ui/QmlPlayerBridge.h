@@ -650,6 +650,8 @@ public:
     Q_INVOKABLE void ps5OpenAccountChecker();
     Q_INVOKABLE void ps5SendLoginPin(const QString& pin);
     Q_INVOKABLE void ps5Cancel();
+    // Ends the stream only (a reconnect follows): never the owner's rest rule
+    Q_INVOKABLE void ps5Disconnect();
     Q_INVOKABLE void ps5Calibrate();
     bool gameKeysAllowed() const;
     void setGameKeysAllowed(bool on);
@@ -1064,6 +1066,8 @@ public:
     // surface that never recovers. The UI supplies this hook so the geometry is
     // settled at the one moment that matters, instead of racing a timer.
     void setPreOpenHook(std::function<void()> hook);
+    // The owner's rule for this friend's session: ending it (Kes, closing the window) rests the PS5 instead
+    void setRestOnEndHook(std::function<bool()> hook);
 
     // --- commands exposed to QML -------------------------------------------
     // Every one returns immediately; none touches the GPU or waits for the

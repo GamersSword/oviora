@@ -5,6 +5,7 @@
 #include "oviora/pipeline/ColorMetadata.h"
 
 #include <algorithm>
+#include <thread>
 #include <chrono>
 #include <cstring>
 #include <cmath>
@@ -239,8 +240,11 @@ bool RemotePlaySource::openDecoder(remoteplay::Codec codec, std::uint32_t width,
     codecContext_->pkt_timebase = codecContext_->time_base;
     // Allow the 1088-line coded padding of 1080p H.264; bound allocation before decode.
     codecContext_->max_pixels = 1920LL * 1088;
+    // Every frame out as soon as it is decoded (the PS5 sends no B-frames); software decoding splits a frame over
+    // slice threads, never frame threads (those hold frames back)
+    codecContext_->flags |= AV_CODEC_FLAG_LOW_DELAY;
     codecContext_->thread_count = 1;
-    codecContext_->thread_type = FF_THREAD_FRAME | FF_THREAD_SLICE;
+    codecContext_->thread_type = FF_THREAD_SLICE;
 #ifdef _WIN32
     if(decodeMode_!=RemotePlayConnectDesc::DecodeMode::Software&&!hardwareFallback_&&decodeDevice_){
         AVBufferRef* device=av_hwdevice_ctx_alloc(AV_HWDEVICE_TYPE_D3D12VA);
@@ -267,6 +271,9 @@ bool RemotePlaySource::openDecoder(remoteplay::Codec codec, std::uint32_t width,
         }
     }
 #endif
+    // Software decoding: up to 4 slice threads (one thread could not keep up with 1080p60)
+    if(!codecContext_->hw_device_ctx)
+        codecContext_->thread_count = int(std::clamp(std::thread::hardware_concurrency(), 1u, 4u));
     const int opened = avcodec_open2(codecContext_, decoder, nullptr);
     if (opened < 0) {
         oviora::log::error("remoteplay", std::format("FFmpeg remote decoder open failed code={}", opened));

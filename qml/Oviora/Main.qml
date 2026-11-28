@@ -34,6 +34,19 @@ Window {
     property string page: "home"
     readonly property var knownPages: ["home", "min", "set"]
     property var lastConnect: null
+    // Ctrl+O "Kaliteyi düşür ve yeniden bağlan": the stream ends, then the same PS5 again with the lower rate
+    function reconnectLower(key, mbps) {
+        if (typeof root.lastConnect !== "function")
+            return;
+        oviora.ps5Set(key, mbps);
+        oviora.ps5Disconnect();
+        reconnectLowerTimer.restart();
+    }
+    Timer {
+        id: reconnectLowerTimer
+        interval: 1500
+        onTriggered: if (typeof root.lastConnect === "function") root.lastConnect()
+    }
     property bool pendingReport: false
     function openProblemReport() {
         goPage("set")

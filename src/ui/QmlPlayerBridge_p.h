@@ -261,6 +261,7 @@ struct QmlPlayerBridge::Impl {
     // this GUI thread, as SetThreadExecutionState requires.
     PlaybackPowerGuard power;
     std::function<void()> preOpen;
+    std::function<bool()> restOnEnd;
 
     engine::PlayerOptions options;
     QString initialPageOverride;

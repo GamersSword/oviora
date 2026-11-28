@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtQuick.Controls.Basic as Basic
+import "ayar"
 
 
 // Home of a platform package: nothing works before signing in. Then a greeting, the PS5s this
@@ -240,6 +241,9 @@ Pane {
                 rules.push(qsTr("önce sorulur"));
             if (c.allowed_games && c.allowed_games.length)
                 rules.push(qsTr("yalnız: %1").arg(c.allowed_games.join(", ")));
+            // Sharing 2.1: the hours it is shared in, and whether now is one of them
+            if (c.hours_text)
+                rules.push(c.open_now === false ? qsTr("şu an kapalı (%1)").arg(c.hours_text) : c.hours_text);
             if (rules.length)
                 line += " · " + rules.join(" · ");
         }
@@ -557,6 +561,17 @@ Pane {
             enabled: !home.server.busy
             text: qsTr("Adını değiştir")
             onClicked: home.showConsoleRename(pa.c.duid, pa.c.name)
+        }
+        // My free PS5, shared with friends: "PS5'im boş, gel" to all of them (Sharing 2.1)
+        TextButton {
+            compact: pa.compact
+            kind: "quiet"
+            tone: Tema.accentText
+            visible: pa.kick && !!pa.mine && !pa.taken && (pa.mine.shared || []).length > 0
+            text: qsTr("Arkadaşlarını çağır")
+            onClicked: home.showConfirmDialog(qsTr("Arkadaşlarını çağır"),
+                qsTr("%1 paylaştığın %2 arkadaşına \"PS5'im boş, gel\" bildirimi gönderilsin mi?").arg(pa.c.name).arg((pa.mine.shared || []).length),
+                () => home.server.invitePlay(pa.c.duid))
         }
         // Waiting for the owner's yes (Sharing 2.0): stop waiting
         TextButton {
@@ -3195,9 +3210,10 @@ Pane {
             const f = home.server.friends || [];
             // Without an own PS5 a made-up one (its "test-" row is never sent)
             const con = home.server.consoles.length > 0 ? home.server.consoles[0] : { duid: "test-ps5", name: "PS5 Main" };
-            if (f.length > 0)
-                home.openShareRules(con, f[0].name,
-                    { limit_min: 60, ask_first: true, titles: [{ id: "PPSA01342", name: "Marvel's Spider-Man 2" }, { id: "PPSA03420", name: "GTA V" }] });
+            // Signed out (a test copy without an account): a made-up friend
+            home.openShareRules(con, f.length > 0 ? f[0].name : "Arkadaş",
+                    { limit_min: 60, ask_first: true, titles: [{ id: "PPSA01342", name: "Marvel's Spider-Man 2" }, { id: "PPSA03420", name: "GTA V" }],
+                      hours: "19-23", days: 31, rest_on_end: true });
         }
     }
     // Testing: --dialog psnlink shows the "PSN hesabını bağla" popup only (no sign-in address is asked for,
@@ -3217,7 +3233,29 @@ Pane {
         parts.push(limit > 0 ? (limit >= 60 ? qsTr("Süre: %1 saat").arg(limit / 60) : qsTr("Süre: %1 dk").arg(limit)) : qsTr("Süre: sınırsız"));
         parts.push(r && r.ask_first ? qsTr("önce sana sorulur") : qsTr("sorulmadan bağlanır"));
         parts.push(r && r.titles && r.titles.length ? qsTr("yalnız %1").arg(r.titles.map(t => t.name).join(", ")) : qsTr("tüm oyunlar"));
+        const hm = /^(\d+)-(\d+)$/.exec((r && r.hours) || "");
+        const d = r && r.days ? r.days : 127;
+        if (hm || d !== 127) {
+            const names = [qsTr("Pzt"), qsTr("Sal"), qsTr("Çar"), qsTr("Per"), qsTr("Cum"), qsTr("Cmt"), qsTr("Paz")];
+            const dayText = d === 127 ? "" : d === 31 ? qsTr("hafta içi") : d === 96 ? qsTr("hafta sonu") : names.filter((n, i) => d & (1 << i)).join(", ");
+            const hourText = hm ? String(hm[1]).padStart(2, "0") + ":00–" + String(Number(hm[2]) % 24).padStart(2, "0") + ":00" : "";
+            parts.push((dayText + " " + hourText).trim());
+        }
+        if (r && r.rest_on_end)
+            parts.push(qsTr("çıkınca dinlenmeye alınır"));
         return parts.join(" · ");
+    }
+    // Quick connect (the taskbar jump list): the window comes to the front and connects like a click on "Bağlan"
+    Connections {
+        target: home.server
+        function onQuickConnectRequested(host, duid) {
+            const w = home.Window.window;
+            if (w) { w.showNormal(); w.raise(); w.requestActivate(); }
+            if (home.server.sessionState != "idle")
+                return;
+            home.connectionStarted(() => home.server.connectTo(host, duid));
+            home.server.connectTo(host, duid);
+        }
     }
     function openShareRules(con, friend, rule) {
         if (!con)
@@ -3248,6 +3286,13 @@ Pane {
                     property int limit: 0
                     property bool askFirst: false
                     property bool onlySome: false
+                    // Sharing 2.1: the friend may play only in these hours / on these days (Turkey time), and the PS5
+                    // rests when the friend leaves
+                    property bool useHours: false
+                    property int hourStart: 19
+                    property int hourEnd: 23
+                    property int days: 127   // Monday = 1 ... Sunday = 64
+                    property bool restOnEnd: false
                     property var picked: ({})   // title id -> name
                     // The games picked when the window opened: shown even when they are not among the games seen lately
                     property var pickedAtStart: ({})
@@ -3269,6 +3314,12 @@ Pane {
                         friend = f;
                         limit = rule ? rule.limit_min : 0;
                         askFirst = !!(rule && rule.ask_first);
+                        restOnEnd = !!(rule && rule.rest_on_end);
+                        const hm = /^(\d+)-(\d+)$/.exec((rule && rule.hours) || "");
+                        hourStart = hm ? Number(hm[1]) : 19;
+                        hourEnd = hm ? Number(hm[2]) : 23;
+                        days = rule && rule.days ? rule.days : 127;
+                        useHours = !!hm || days !== 127;
                         const p = {};
                         for (const t of (rule && rule.titles) || [])
                             p[t.id] = t.name;
@@ -3291,7 +3342,9 @@ Pane {
                         if (onlySome)
                             for (const id in picked)
                                 titles.push({ id: id, name: picked[id] });
-                        home.server.setShareRules(duid, friend, limit, askFirst, titles);
+                        home.server.setShareRules(duid, friend, limit, askFirst, titles,
+                                                  useHours && hourStart !== hourEnd % 24 ? hourStart + "-" + hourEnd : "",
+                                                  useHours ? days : 127, restOnEnd);
                         close();
                     }
                     background: Rectangle {
@@ -3377,6 +3430,77 @@ Pane {
                         }
                         RuleCheck {
                             Layout.fillWidth: true
+                            checked: shareRules.restOnEnd
+                            onToggled: shareRules.restOnEnd = checked
+                            text: qsTr("%1 çıkınca PS5'imi dinlenmeye al").arg(shareRules.friend)
+                            note: qsTr("Oturum bitince (kendisi çıkınca ya da süre dolunca) sırada bekleyen yoksa PS5 dinlenme moduna geçer.")
+                        }
+                        RuleCheck {
+                            Layout.fillWidth: true
+                            checked: shareRules.useHours
+                            onToggled: shareRules.useHours = checked
+                            text: qsTr("Yalnız belirli gün ve saatlerde")
+                            note: qsTr("Türkiye saatiyle. Saat dolunca oturum kapanır; %1 önceden uyarılır.").arg(shareRules.friend)
+                        }
+                        Flow {
+                            Layout.fillWidth: true
+                            Layout.leftMargin: 28
+                            visible: shareRules.useHours
+                            spacing: 6
+                            Repeater {
+                                model: [qsTr("Pzt"), qsTr("Sal"), qsTr("Çar"), qsTr("Per"), qsTr("Cum"), qsTr("Cmt"), qsTr("Paz")]
+                                delegate: TextButton {
+                                    required property var modelData
+                                    required property int index
+                                    compact: true
+                                    kind: (shareRules.days & (1 << index)) ? "primary" : "secondary"
+                                    text: modelData
+                                    onClicked: shareRules.days = shareRules.days ^ (1 << index)
+                                }
+                            }
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            Layout.leftMargin: 28
+                            visible: shareRules.useHours
+                            spacing: 2
+                            ValueSlider {
+                                Layout.fillWidth: true
+                                valueWidth: 120
+                                from: 0
+                                to: 23
+                                stepSize: 1
+                                snapMode: Slider.SnapAlways
+                                value: shareRules.hourStart
+                                valueText: qsTr("Başlangıç %1:00").arg(String(shareRules.hourStart).padStart(2, "0"))
+                                onMoved: shareRules.hourStart = Math.round(value)
+                            }
+                            ValueSlider {
+                                Layout.fillWidth: true
+                                valueWidth: 120
+                                from: 1
+                                to: 24
+                                stepSize: 1
+                                snapMode: Slider.SnapAlways
+                                value: shareRules.hourEnd
+                                valueText: qsTr("Bitiş %1:00").arg(String(shareRules.hourEnd % 24).padStart(2, "0"))
+                                onMoved: shareRules.hourEnd = Math.round(value)
+                            }
+                            Label {
+                                textFormat: Text.PlainText
+                                Layout.fillWidth: true
+                                wrapMode: Text.WordWrap
+                                visible: shareRules.hourEnd <= shareRules.hourStart
+                                text: shareRules.hourStart === shareRules.hourEnd % 24
+                                      ? qsTr("Başlangıç ve bitiş aynı olamaz.")
+                                      : qsTr("Gece yarısını geçer: başladığı günün gecesi sayılır.")
+                                font.family: Tema.body
+                                font.pixelSize: 12
+                                color: shareRules.hourStart === shareRules.hourEnd % 24 ? Tema.danger : Tema.faint
+                            }
+                        }
+                        RuleCheck {
+                            Layout.fillWidth: true
                             checked: shareRules.onlySome
                             onToggled: shareRules.onlySome = checked
                             text: qsTr("Yalnız seçtiğim oyunlar")
@@ -3419,7 +3543,8 @@ Pane {
                             TextButton {
                                 kind: "primary"
                                 text: qsTr("Kaydet")
-                                enabled: !shareRules.onlySome || Object.keys(shareRules.picked).length > 0
+                                enabled: (!shareRules.onlySome || Object.keys(shareRules.picked).length > 0)
+                                         && (!shareRules.useHours || (shareRules.days > 0 && shareRules.hourStart !== shareRules.hourEnd % 24))
                                 onClicked: shareRules.save()
                             }
                         }

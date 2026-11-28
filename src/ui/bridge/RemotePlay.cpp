@@ -401,6 +401,8 @@ bool QmlPlayerBridge::ps5Connect() {
             loadGameInput();
             if (!i.controllerTimer) {
                 i.controllerTimer = new QTimer(this);
+                // 8 ms: a coarse Windows timer would fire every ~15.6 ms and sample the pad at 64 Hz
+                i.controllerTimer->setTimerType(Qt::PreciseTimer);
                 connect(i.controllerTimer, &QTimer::timeout, this, [this] {
                     auto& j = *impl_;
                     const auto s = j.engine.snapshot();
@@ -795,7 +797,12 @@ void QmlPlayerBridge::ps5Cancel() {
     // Cancelling while waiting for a woken console only stops the wait
     if (!impl_->wakeWaitKey.isEmpty()) { impl_->wakeWaitKey.clear(); updateConnection(); return; }
     if (impl_->ps5Busy && impl_->ps5Worker.joinable()) { impl_->ps5Worker.request_stop(); return; }
+    // A friend's PS5 whose owner wants it resting after the friend leaves (Sharing 2.1)
+    if (impl_->restOnEnd && impl_->snapshot.remotePlay && impl_->snapshot.running && impl_->restOnEnd()) { ps5Rest(); return; }
     if (impl_->snapshot.remotePlay || impl_->openingSource || !impl_->pendingLiveText.isEmpty()) stopPlayback();
+}
+void QmlPlayerBridge::ps5Disconnect() {
+    if (impl_->snapshot.remotePlay || impl_->openingSource) stopPlayback();
 }
 void QmlPlayerBridge::ps5Calibrate() {
 #ifdef OVIORA_ENABLE_REMOTEPLAY

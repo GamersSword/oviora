@@ -70,6 +70,11 @@ class SubtitleTranslator : public QObject
     Q_PROPERTY(QString game READ game WRITE setGame NOTIFY gameChanged)
     // The last 40 lines shown in this stream, newest first: [{en, tr, at (ms)}] (Ctrl+O > Altyazı > Son satırlar)
     Q_PROPERTY(QVariantList history READ history NOTIFY historyChanged)
+    // "Ekranı çevir": the texts of the whole picture, [{en, tr, x, y, w, h}] (normalized), and its state:
+    // "" (nothing yet), reading, translating, done, error (screenError)
+    Q_PROPERTY(QVariantList screenRows READ screenRows NOTIFY screenChanged)
+    Q_PROPERTY(QString screenState READ screenState NOTIFY screenChanged)
+    Q_PROPERTY(QString screenError READ screenError NOTIFY screenChanged)
 
 public:
     SubtitleTranslator(engine::EngineController &engine, HWND video, const QString &configPath, QObject *parent = nullptr);
@@ -86,6 +91,9 @@ public:
     void setSelecting(bool on);
     QString game() const { return gameId; }
     QVariantList history() const { return lineHistory; }
+    QVariantList screenRows() const { return screen_rows; }
+    QString screenState() const { return screen_state; }
+    QString screenError() const { return screen_error; }
     void setGame(const QString &titleId);
     bool enabled() const { return cfg->value(QStringLiteral("enabled")).toBool(); }
 
@@ -109,6 +117,8 @@ public:
     Q_INVOKABLE void loadVariants(const QString &english);
     Q_INVOKABLE void correct(const QString &english, const QString &translation);
     Q_INVOKABLE void vote(double id, int value, const QString &english);
+    // Reads and translates every text on the picture once (works with the subtitles off too)
+    Q_INVOKABLE void translateScreen();
 
 signals:
     void textChanged();
@@ -118,6 +128,7 @@ signals:
     void availableChanged();
     void gameChanged();
     void historyChanged();
+    void screenChanged();
     void correctionRequested(const QString &english, const QString &translation);
     void variantsLoaded(const QString &english, double shown, const QVariantList &list, const QString &error);
 
@@ -192,6 +203,11 @@ private:
     QString displayedSource;  // currently displayed source
     QString translatedText;   // currently displayed translation
     QVariantList lineHistory; // the last 40 lines shown, newest first
+    QVariantList screen_rows;
+    QString screen_state, screen_error, screen_source;
+    QTimer *screen_timeout = nullptr;
+    void onScreenRead(const QVariantList &rows, const QString &joined, const QString &error);
+    void finishScreen(const QString &error);
     QRectF ocrBox;
     int ocrLines = 0;
     QVariantList ocrRows;
