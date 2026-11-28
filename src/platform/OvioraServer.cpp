@@ -2948,6 +2948,20 @@ void OvioraServer::takeEvent(const QJsonObject &e, bool announce)
 		emit toast(title, text);
 		return;
 	}
+	showTrayMessage(title, text);
+}
+
+void OvioraServer::announceMessage(const QString &title, const QString &text)
+{
+	if(QGuiApplication::applicationState() == Qt::ApplicationActive || !QSystemTrayIcon::isSystemTrayAvailable()
+		|| qEnvironmentVariableIsSet("YAKAMOZ_TEST_TOAST_ICERDE") || !notifyEnabled(QStringLiteral("message")))
+		return;
+	qCInfo(yakamozServer) << "message notification";
+	showTrayMessage(title, text);
+}
+
+void OvioraServer::showTrayMessage(const QString &title, const QString &text)
+{
 	auto icon = qobject_cast<QSystemTrayIcon *>(tray);
 	if(!icon)
 	{

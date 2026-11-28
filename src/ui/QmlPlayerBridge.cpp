@@ -83,6 +83,7 @@ QmlPlayerBridge::QmlPlayerBridge(engine::EngineController& engine, std::filesyst
     // Before anything opens: the renderer reads the output choice at start().
     applyPreference(QStringLiteral("language"));
     applyPreference(QStringLiteral("audioDevice"));
+    applyPreference(QStringLiteral("ambientBars"));
     applyPreference(QStringLiteral("audioForceStereo"));
     loadGameInput();
     // The PC going to sleep during a PS5 stream (Genel → Oyunu bırakınca), and auto connect

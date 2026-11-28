@@ -56,6 +56,29 @@ SettingsPage {
                 }
             }
         }
+        // Ambient bars: the black side (or top) bars of a wider/taller screen glow with the picture's edge
+        SettingRow {
+            title: qsTr("Kenar ambiyansı")
+            help: qsTr("Geniş ekranda görüntünün yanındaki siyah alanlar, görüntünün kenar renkleriyle yumuşakça aydınlanır. Ctrl+O menüsünden de açılıp kapanır. Varsayılan kapalı.")
+            Toggle {
+                checked: oviora.preferences.ambientBarsOn === true
+                onToggled: oviora.setPreference("ambientBarsOn", checked)
+            }
+        }
+        SettingRow {
+            visible: oviora.preferences.ambientBarsOn === true
+            title: qsTr("Ambiyans gücü")
+            ValueSlider {
+                implicitWidth: 320
+                valueWidth: 52
+                from: 10
+                to: 100
+                stepSize: 5
+                value: oviora.preferences.ambientBars !== undefined ? oviora.preferences.ambientBars : 50
+                valueText: "%" + value.toFixed(0)
+                onMoved: oviora.setPreference("ambientBars", Math.round(value))
+            }
+        }
         SettingRow {
             title: qsTr("Çift tıklayınca tam ekran")
             help: qsTr("Oyun ekranına çift tıklayarak tam ekrana geçip çıkarsın.")

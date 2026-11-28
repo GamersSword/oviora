@@ -1009,6 +1009,10 @@ static int runApplication(int argc, char** argv, QString& restartProgram, QStrin
     }
     // End-to-end encrypted messages between friends (the same server actions as the old Oviora)
     auto* messages = new MessageCenter(platform, &app);
+    // A message while Oviora is not in front: a Windows notification (in front the window's own card shows it)
+    QObject::connect(messages, &MessageCenter::incoming, &app, [platform](const QString& from, const QString& preview, int group, const QString& groupName) {
+        platform->announceMessage(group ? groupName + QStringLiteral(" · ") + from : QObject::tr("%1 mesaj gönderdi").arg(from), preview);
+    });
     engine.rootContext()->setContextProperty(QStringLiteral("messages"), messages);
     subtitles = std::make_unique<oviora::subtitle::SubtitleTranslator>(controller, g_video,
         QString::fromStdWString((dataDirectory / L"altyazi.json").wstring()));

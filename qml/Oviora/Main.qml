@@ -1274,14 +1274,19 @@ Window {
             }
         }
     }
-    // Old networkIndicator: while the packet loss is above Ses ve ağ → Zayıf bağlantı uyarısı (3%)
+    // Old networkIndicator: while the packet loss stays above Ses ve ağ → Zayıf bağlantı uyarısı (5%) for 2 s
     Rectangle {
         id: weakLink
         objectName: "weak-link"
-        readonly property real limit: ((oviora.preferences && oviora.preferences.weakLinkWarning !== undefined) ? oviora.preferences.weakLinkWarning : 3) * 0.01
+        readonly property real limit: ((oviora.preferences && oviora.preferences.weakLinkWarning !== undefined) ? oviora.preferences.weakLinkWarning : 5) * 0.01
         // --dialog weaklink (test runs) shows it without a lossy line
         property bool forced: false
-        readonly property bool weak: forced || root.liveOnScreen && (root.liveStats.packetLoss || 0) > limit
+        // The loss the PS5 reports is a short window's: a single spike (mostly repaired by the error correction, unseen
+        // on the picture) no longer shows it, only loss above the limit for 2 s in a row
+        readonly property bool over: root.liveOnScreen && (root.liveStats.packetLoss || 0) > limit
+        onOverChanged: if (over) weakSustain.restart(); else weakSustain.stop()
+        Timer { id: weakSustain; interval: 2000 }
+        readonly property bool weak: forced || (over && !weakSustain.running)
         readonly property bool videoCover: visible
         property real coverRadius: 24
         onWeakChanged: if (weak) { weakHold.restart(); oviora.logUi("ui-weak-link", "packet loss " + ((root.liveStats.packetLoss || 0) * 100).toFixed(1) + "% above " + (limit * 100).toFixed(0) + "%") }
@@ -1677,6 +1682,7 @@ Window {
             preview = (p || "").replace(/\s+/g, " ")
             shown = true
             messageToastTimer.restart()
+            messageToastPulse.restart()
             oviora.logUi("ui-message-toast", "shown")
         }
         readonly property bool videoCover: visible
@@ -1688,12 +1694,13 @@ Window {
         // Under the weak-connection pill when that is up, under the statistics panel otherwise
         anchors.topMargin: weakLink.visible ? weakLink.y + weakLink.height + 12
             : (statsOverlay.wanted && statsOverlay.area.height > 0 ? statsOverlay.area.y + statsOverlay.area.height + 12 : 24)
-        width: Math.min(360, parent.width - 48)
-        height: messageToastColumn.implicitHeight + 28
+        // Over a game it has to be seen: wider, the accent edge, two lines of the message, 8 seconds
+        width: Math.min(440, parent.width - 48)
+        height: messageToastColumn.implicitHeight + 32
         radius: Tema.radiusPanel
         color: Tema.surface
-        border.width: 1
-        border.color: messageToastArea.containsMouse ? Tema.accent : Tema.lineStrong
+        border.width: 2
+        border.color: Tema.accent
         opacity: shown && allowed ? 1 : 0
         visible: opacity > 0
         Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
@@ -1701,7 +1708,14 @@ Window {
             x: messageToast.shown ? 0 : 18
             Behavior on x { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
         }
-        Timer { id: messageToastTimer; interval: 5000; onTriggered: if (!messageToast.forced) messageToast.shown = false }
+        Timer { id: messageToastTimer; interval: 8000; onTriggered: if (!messageToast.forced) messageToast.shown = false }
+        // A short pulse when it comes, so a glance catches it
+        SequentialAnimation on scale {
+            id: messageToastPulse
+            running: false
+            NumberAnimation { to: 1.06; duration: 140; easing.type: Easing.OutCubic }
+            NumberAnimation { to: 1.0; duration: 260; easing.type: Easing.OutBack }
+        }
         MouseArea {
             id: messageToastArea
             anchors.fill: parent
@@ -1718,19 +1732,19 @@ Window {
         ColumnLayout {
             id: messageToastColumn
             anchors.fill: parent
-            anchors.margins: 14
-            spacing: 3
+            anchors.margins: 16
+            spacing: 4
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
-                Rectangle { implicitWidth: 8; implicitHeight: 8; radius: 4; color: Tema.accent }
+                Rectangle { implicitWidth: 10; implicitHeight: 10; radius: 5; color: Tema.accent }
                 Label {
                     textFormat: Text.PlainText
                     Layout.fillWidth: true
                     text: messageToast.group ? messageToast.groupName + " · " + messageToast.from : messageToast.from
                     elide: Text.ElideRight
                     font.family: Tema.body
-                    font.pixelSize: 15
+                    font.pixelSize: 17
                     font.weight: Font.DemiBold
                     color: Tema.text
                 }
@@ -1739,11 +1753,12 @@ Window {
                 textFormat: Text.PlainText
                 Layout.fillWidth: true
                 text: messageToast.preview
+                wrapMode: Text.WordWrap
                 elide: Text.ElideRight
-                maximumLineCount: 1
+                maximumLineCount: 2
                 font.family: Tema.body
-                font.pixelSize: 14
-                color: Tema.muted
+                font.pixelSize: 16
+                color: Tema.text
             }
             Label {
                 textFormat: Text.PlainText

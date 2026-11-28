@@ -151,14 +151,14 @@ SettingsPage {
         }
         SettingRow {
             title: qsTr("Zayıf bağlantı uyarısı")
-            help: qsTr("Kaybolan paketler bu oranı geçince ekranda uyarı çıkar. Varsayılan %3.")
+            help: qsTr("Kaybolan paketler 2 saniye boyunca bu oranın üstünde kalınca ekranda uyarı çıkar. Varsayılan %5.")
             ValueSlider {
                 implicitWidth: 320
                 valueWidth: 52
-                from: 0
-                to: 100
+                from: 1
+                to: 20
                 stepSize: 1
-                value: oviora.preferences.weakLinkWarning !== undefined ? oviora.preferences.weakLinkWarning : 3
+                value: oviora.preferences.weakLinkWarning !== undefined ? oviora.preferences.weakLinkWarning : 5
                 valueText: "%" + value.toFixed(0)
                 onMoved: oviora.setPreference("weakLinkWarning", Math.round(value))
             }

@@ -1057,6 +1057,16 @@ Item {
                 enabled: oviora.hasSource
                 onClicked: oviora.takeScreenshot()
             }
+            // Ambient bars on/off (the strength is in Görüntü): the black side bars glow with the picture's edge
+            DrawerItem {
+                id: ambientRow
+                readonly property bool on: oviora.preferences.ambientBarsOn === true
+                visible: menu.statsShown
+                text: qsTr("Kenar ambiyansı")
+                glyph: "sliders"
+                value: on ? qsTr("Açık") : qsTr("Kapalı")
+                onClicked: oviora.setPreference("ambientBarsOn", !on)
+            }
             // "Ekranı çevir": every English text on the picture once (menus, letters, item texts), in Turkish below
             DrawerItem {
                 id: screenTranslateRow

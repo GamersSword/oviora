@@ -1,5 +1,6 @@
 // QML bridge: Preferences responsibilities.
 #include "../QmlPlayerBridge_p.h"
+#include "oviora/engine/AmbientBars.h"
 #include "oviora/ngx/AnrProvider.h"
 #include <QRegularExpression>
 
@@ -177,8 +178,8 @@ bool QmlPlayerBridge::setPreference(const QString& key, const QVariant& value) {
                                                           {"streamWindow", {"normal", "maximized", "fullscreen"}},
                                                           {"streamMenuSide", {"right", "left"}},
                                                           {"gyroAim", {"off", "l2", "always"}}};
-    static const QHash<QString, std::pair<int, int>> streamRanges{{"weakLinkWarning", {0, 100}}, {"hideCursorSeconds", {1, 10}}};
-    static const QStringList streamFlags{"showStreamStats", "micStartOn", "fullscreenDoubleClick", "hideCursor", "fgHintShown"};
+    static const QHash<QString, std::pair<int, int>> streamRanges{{"weakLinkWarning", {1, 20}}, {"hideCursorSeconds", {1, 10}}, {"ambientBars", {10, 100}}};
+    static const QStringList streamFlags{"showStreamStats", "ambientBarsOn", "micStartOn", "fullscreenDoubleClick", "hideCursor", "fgHintShown"};
     static const QStringList flags{"subtitleEnabled", "subtitleBackground", "subtitleFit",
                                    "subtitleSecondLanguage", "audioForceStereo", "holdCompare",
                                    "cinePillHidden", "obsGameCapture", "fullscreenMemoryProtection", "hdrFgCompatibility", "computeOnMonitorGpu",
@@ -375,6 +376,9 @@ void QmlPlayerBridge::applyPreference(const QString& key) {
                                            "keyboardMouse", "keyboardPlay", "keyMap", "mouseAim", "mouseTouch"};
     if (gameInputKeys.contains(key)) loadGameInput();
     if (key == QLatin1String("autoConnect")) emit lanChanged();
+    // Ambient bars: on/off from Ctrl+O (off by default), the strength in Görüntü
+    if (key == QLatin1String("ambientBars") || key == QLatin1String("ambientBarsOn"))
+        engine::setAmbientBars(impl_->prefBool("ambientBarsOn", false) ? impl_->prefInt("ambientBars", 50) : 0);
     if(key==QLatin1String("hdrFgCompatibility")){
         impl_->presentation.hdrFgCompatibility=impl_->prefBool("hdrFgCompatibility",false);
         impl_->engine.requestPresentation(impl_->presentation);

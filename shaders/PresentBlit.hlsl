@@ -15,7 +15,7 @@ cbuffer PresentBlitConstants : register(b0)
     // encode. See oviora/engine/HdrOutputTuning.h for the contract; every field is
     // a no-op at its default (lift 0, mid 203, start 0, cap 0).
     float4 curve0;  // x=shadow lift EV, y=shadow range nits, z=mid-gray nits, w=highlight start nits
-    float4 curve1;  // x=roll-off scale nits, y=peak cap nits (0 = off)
+    float4 curve1;  // x=roll-off scale nits, y=peak cap nits (0 = off), z=ambient bars strength (0 = black bars)
 };
 
 // Lift the shadows without touching the highlights, move the mid-gray reference
@@ -105,21 +105,46 @@ float4 FineSample(float2 uv)
     return clamp(result,min(min(a,b),min(c,d)),max(max(a,b),max(c,d)));
 }
 
+// Custom: ambient bars. A bar pixel takes the picture's edge next to it: a wide window just inside the edge (7x7 taps,
+// 18 % of the picture across, centred 9 % inside), so the light follows the picture along the edge and changes softly.
+float4 AmbientSample(float2 uv,uint rotation)
+{
+    const float2 edge=clamp(uv,0.0,1.0);
+    const float2 center=clamp(edge-sign(uv-edge)*0.09,0.0,1.0);
+    float4 sum=0;
+    [unroll]for(int y=-3;y<=3;++y){
+        [unroll]for(int x=-3;x<=3;++x)
+            sum+=sourceTex.SampleLevel(linearClamp,PresentationSourceUv(clamp(center+float2(x,y)*0.03,0.0,1.0),rotation),0);
+    }
+    return sum/49.0;
+}
+
 float4 psMain(VSOut input) : SV_Target
 {
     // zoom==0 retains the original contract for diagnostic harness callers.
     float2 uv=input.uv;
+    uint flags=uint(srcDims.z+0.5);
+    float ambient=0;
     if(srcDims.w>0){
         float fit=min(dstDims.x/srcDims.x,dstDims.y/srcDims.y)*srcDims.w;
         uv=(input.uv-.5)*dstDims.xy/(srcDims.xy*fit)+dstDims.zw;
-        if(any(uv<0)||any(uv>1))return float4(0,0,0,(uint(srcDims.z+0.5)&256)?0:1);
+        if(any(uv<0)||any(uv>1)){
+            if((flags&256)||curve1.z<=0)return float4(0,0,0,(flags&256)?0:1);
+            // Dimmer away from the picture (distance in picture heights, so both bar kinds fade alike)
+            const float2 outside=(uv-clamp(uv,0.0,1.0))*float2(srcDims.x/max(srcDims.y,1.0),1.0);
+            ambient=curve1.z*exp(-length(outside)*3.0);
+        }
     }
-    uint flags=uint(srcDims.z+0.5);
-    uv=PresentationSourceUv(uv,(flags>>6)&3);
-    float4 color=(flags&2)?FineSample(uv):sourceTex.SampleLevel(linearClamp,uv,0);
+    float4 color;
+    if(ambient>0)color=AmbientSample(uv,(flags>>6)&3);
+    else{
+        uv=PresentationSourceUv(uv,(flags>>6)&3);
+        color=(flags&2)?FineSample(uv):sourceTex.SampleLevel(linearClamp,uv,0);
+    }
     if((flags&256)&&color.a>1e-6)color.rgb/=color.a;
     if(flags&32)color.rgb=HdrDecodePq(color.rgb);
     if(flags&8)color.rgb*=203.0/80.0; // SDR comparison white in an HDR output.
+    if(ambient>0){color.rgb*=ambient;color.a=1;}
     // Custom: static HDR curve, on absolute nits (the working space is linear
     // scRGB, 1.0 = 80 nits), before the transfer function is encoded.
     if(flags&16)color.rgb=HdrCurve(color.rgb*80.0,curve0,curve1)/80.0;

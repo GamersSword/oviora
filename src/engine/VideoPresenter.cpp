@@ -1,12 +1,17 @@
 #include "oviora/engine/VideoPresenter.h"
+#include "oviora/engine/AmbientBars.h"
 #include "oviora/engine/PresentationGeometry.h"
 #include "oviora/pipeline/EnhanceGraph.h"
 #include "oviora/gfx/D3D12DeviceContext.h"
 #include "oviora/gfx/CommandSlotRing.h"
 #include "oviora/sink/ImageExportSink.h"
+#include <algorithm>
 #include <array>
+#include <atomic>
 #include <memory>
 namespace oviora::engine {
+namespace { std::atomic<int> g_ambientBars{0}; }
+void setAmbientBars(int percent){g_ambientBars.store(std::clamp(percent,0,100),std::memory_order_relaxed);}
 bool VideoPresenter::beginSourceInput(uint64_t stallUs){
     if(!reflexInputFrame_&&reflex_.active())reflexInputFrame_=reflex_.begin(stallUs);
     auto* xess=sink_.xess();if(!xess)return true;
@@ -312,7 +317,8 @@ bool VideoPresenter::present(gfx::D3D12DeviceContext& ctx,gfx::CommandSlotRing& 
         dims[12]=std::max(1.0f,peak-start)*float(hdrCurve.rollOffPercent)/100.0f;
         dims[13]=float(hdrCurve.peakCapNits);
     }
-    dims[14]=0.0f;dims[15]=0.0f;
+    // Custom: ambient bars (Görüntü → Kenar ambiyansı); the comparison passes below draw inside the picture only
+    dims[14]=float(g_ambientBars.load(std::memory_order_relaxed))/100.0f;dims[15]=0.0f;
     list->SetGraphicsRoot32BitConstants(0,16,dims,0);
     list->SetGraphicsRootDescriptorTable(1,{pass_.heap->GetGPUDescriptorHandleForHeapStart().ptr+size_t(slot+(generated?2:0))*pass_.increment});
     list->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);list->DrawInstanced(3,1,0,0);

@@ -3289,6 +3289,7 @@ Pane {
                     // Sharing 2.1: the friend may play only in these hours / on these days (Turkey time), and the PS5
                     // rests when the friend leaves
                     property bool useHours: false
+                    property bool limitHours: false   // inside the section: hours too, or the chosen days all day
                     property int hourStart: 19
                     property int hourEnd: 23
                     property int days: 127   // Monday = 1 ... Sunday = 64
@@ -3320,6 +3321,7 @@ Pane {
                         hourEnd = hm ? Number(hm[2]) : 23;
                         days = rule && rule.days ? rule.days : 127;
                         useHours = !!hm || days !== 127;
+                        limitHours = !!hm;
                         const p = {};
                         for (const t of (rule && rule.titles) || [])
                             p[t.id] = t.name;
@@ -3343,7 +3345,7 @@ Pane {
                             for (const id in picked)
                                 titles.push({ id: id, name: picked[id] });
                         home.server.setShareRules(duid, friend, limit, askFirst, titles,
-                                                  useHours && hourStart !== hourEnd % 24 ? hourStart + "-" + hourEnd : "",
+                                                  useHours && limitHours && hourStart !== hourEnd % 24 ? hourStart + "-" + hourEnd : "",
                                                   useHours ? days : 127, restOnEnd);
                         close();
                     }
@@ -3459,10 +3461,19 @@ Pane {
                                 }
                             }
                         }
-                        ColumnLayout {
+                        RuleCheck {
                             Layout.fillWidth: true
                             Layout.leftMargin: 28
                             visible: shareRules.useHours
+                            checked: shareRules.limitHours
+                            onToggled: shareRules.limitHours = checked
+                            text: qsTr("Saatleri de sınırla")
+                            note: qsTr("Kapalıyken seçili günlerde gün boyu bağlanabilir.")
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            Layout.leftMargin: 28
+                            visible: shareRules.useHours && shareRules.limitHours
                             spacing: 2
                             ValueSlider {
                                 Layout.fillWidth: true
@@ -3544,7 +3555,7 @@ Pane {
                                 kind: "primary"
                                 text: qsTr("Kaydet")
                                 enabled: (!shareRules.onlySome || Object.keys(shareRules.picked).length > 0)
-                                         && (!shareRules.useHours || (shareRules.days > 0 && shareRules.hourStart !== shareRules.hourEnd % 24))
+                                         && (!shareRules.useHours || (shareRules.days > 0 && (!shareRules.limitHours || shareRules.hourStart !== shareRules.hourEnd % 24)))
                                 onClicked: shareRules.save()
                             }
                         }

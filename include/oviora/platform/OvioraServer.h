@@ -263,6 +263,9 @@ public:
 	Q_INVOKABLE void invitePlay(const QString &duid);
 	// Connect to this PS5 as soon as the account is loaded (the jump list, a start with --connect-host/--connect-duid)
 	void quickConnect(const QString &host, const QString &duid);
+	// A new message (MessageCenter): a Windows notification when Oviora is not the window in front (inside it the
+	// window shows its own card); off with the "message" switch of the notification settings
+	void announceMessage(const QString &title, const QString &text);
 	Q_INVOKABLE void loadOwnerTitles();
 	/** The owner answers pendingAsks[index]: a lease (ok) or more time (ok, minutes 30/60) */
 	Q_INVOKABLE void answerAsk(int index, bool ok, int minutes = 30);
@@ -473,6 +476,7 @@ private:
 	// Quick connect waiting for the account; the PS5s the jump list shows now
 	QString quick_host, quick_duid, jump_key;
 	void updateJumpList();
+	void showTrayMessage(const QString &title, const QString &text);
 	QHash<QString, ZipEntry> gh_entries;
 	QFile *download_file = nullptr;
 	// Development build (no OVIORA_PLATFORM_UPDATES): the release the server offers, sent as ours
