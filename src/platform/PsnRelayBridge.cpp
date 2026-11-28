@@ -10,7 +10,9 @@
 
 #include <cstdlib>
 #include <cstring>
+#include <chrono>
 #include <format>
+#include <thread>
 
 PsnRelayBridge::PsnRelayBridge(OvioraServer *server, const QString &lease_sid)
 	: srv(server), sid(lease_sid)
@@ -78,11 +80,23 @@ int PsnRelayBridge::poll(std::int64_t after, char ***events, std::size_t *count,
 	const QJsonObject r = srv->callBlocking(QStringLiteral("psn_relay_poll"),
 		{ { "sid", sid }, { "after", double(after) } }, &error, 10000);
 	const qint64 ms = took.elapsed();
-	if(!error.isEmpty())
+	// A relay that ended (failed / closed) answers with its state and the reason as "error": the state counts (the
+	// library stops polling at -1; it used to retry ~3 times a second for the whole game)
+	if(!error.isEmpty() && !r.contains(QLatin1String("state")))
 	{
-		oviora::log::warn("psn-relay", std::format("poll failed after {} ms", ms));
-		return 0;	// a missed poll is retried; the library gives up on its own deadline
+		// A missed poll is retried; the library gives up on its own deadline. Logged once per reason; after three
+		// failures in a row a second's pause between tries
+		if(error != last_error || failures == 0)
+			oviora::log::warn("psn-relay", std::format("poll failed after {} ms: {}", ms, error.left(160).toStdString()));
+		last_error = error;
+		if(++failures >= 3)
+			std::this_thread::sleep_for(std::chrono::seconds(1));
+		return 0;
 	}
+	if(!error.isEmpty() && error != last_error)
+		oviora::log::info("psn-relay", std::format("relay ended: {}", error.left(160).toStdString()));
+	last_error = error;
+	failures = 0;
 	{
 		const QString st = r.value("state").toString();
 		const qsizetype n = r.value("events").toArray().size();

@@ -31,4 +31,7 @@ private:
 	// Timing logs: since the relay opened, and the last state the server reported
 	QElapsedTimer opened_at;
 	QString last_state;
+	// Polls failing one after another (the relay was closed on the server): logged once, then asked seldom
+	int failures = 0;
+	QString last_error;
 };
