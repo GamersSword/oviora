@@ -236,7 +236,7 @@ Pane {
         if (!c.mine) {
             const rules = [];
             if (c.limit_min > 0)
-                rules.push(c.limit_min >= 60 ? qsTr("%1 saat").arg(c.limit_min / 60) : qsTr("%1 dk").arg(c.limit_min));
+                rules.push(home.durationText(c.limit_min));
             if (c.ask_first)
                 rules.push(qsTr("önce sorulur"));
             if (c.allowed_games && c.allowed_games.length)
@@ -3212,7 +3212,7 @@ Pane {
             const con = home.server.consoles.length > 0 ? home.server.consoles[0] : { duid: "test-ps5", name: "PS5 Main" };
             // Signed out (a test copy without an account): a made-up friend
             home.openShareRules(con, f.length > 0 ? f[0].name : "Arkadaş",
-                    { limit_min: 60, ask_first: true, titles: [{ id: "PPSA01342", name: "Marvel's Spider-Man 2" }, { id: "PPSA03420", name: "GTA V" }],
+                    { limit_min: 90, ask_first: true, titles: [{ id: "PPSA01342", name: "Marvel's Spider-Man 2" }, { id: "PPSA03420", name: "GTA V" }],
                       hours: "19-23", days: 31, rest_on_end: true });
         }
     }
@@ -3227,10 +3227,15 @@ Pane {
         }
     }
     // Sharing 2.0: "Süre: sınırsız · Önce sorulmaz · Tüm oyunlar"
+    // A session limit in words: 45 dk, 1 saat, 1 sa 30 dk, 24 saat
+    function durationText(min) {
+        const h = Math.floor(min / 60), m = min % 60;
+        return h === 0 ? qsTr("%1 dk").arg(m) : m === 0 ? qsTr("%1 saat").arg(h) : qsTr("%1 sa %2 dk").arg(h).arg(m);
+    }
     function ruleSummary(r) {
         const parts = [];
         const limit = r ? r.limit_min : 0;
-        parts.push(limit > 0 ? (limit >= 60 ? qsTr("Süre: %1 saat").arg(limit / 60) : qsTr("Süre: %1 dk").arg(limit)) : qsTr("Süre: sınırsız"));
+        parts.push(limit > 0 ? qsTr("Süre: %1").arg(home.durationText(limit)) : qsTr("Süre: sınırsız"));
         parts.push(r && r.ask_first ? qsTr("önce sana sorulur") : qsTr("sorulmadan bağlanır"));
         parts.push(r && r.titles && r.titles.length ? qsTr("yalnız %1").arg(r.titles.map(t => t.name).join(", ")) : qsTr("tüm oyunlar"));
         const hm = /^(\d+)-(\d+)$/.exec((r && r.hours) || "");
@@ -3284,6 +3289,16 @@ Pane {
                     property string consoleName: ""
                     property string friend: ""
                     property int limit: 0
+                    // "Özel": a limit typed in (minutes or hours), 5 min .. 24 h
+                    readonly property var presets: [0, 30, 60, 120, 180]
+                    property bool custom: false
+                    property bool customHours: false
+                    property string customText: ""
+                    readonly property int customMinutes: {
+                        const n = Number(customText.replace(",", "."));
+                        return isFinite(n) && customText.trim().length > 0 ? Math.round(customHours ? n * 60 : n) : -1;
+                    }
+                    readonly property bool customValid: customMinutes >= 5 && customMinutes <= 1440
                     property bool askFirst: false
                     property bool onlySome: false
                     // Sharing 2.1: the friend may play only in these hours / on these days (Turkey time), and the PS5
@@ -3314,6 +3329,9 @@ Pane {
                         consoleName = con.name;
                         friend = f;
                         limit = rule ? rule.limit_min : 0;
+                        custom = presets.indexOf(limit) < 0;
+                        customHours = custom && limit % 60 === 0;
+                        customText = custom ? String(customHours ? limit / 60 : limit) : "";
                         askFirst = !!(rule && rule.ask_first);
                         restOnEnd = !!(rule && rule.rest_on_end);
                         const hm = /^(\d+)-(\d+)$/.exec((rule && rule.hours) || "");
@@ -3344,7 +3362,7 @@ Pane {
                         if (onlySome)
                             for (const id in picked)
                                 titles.push({ id: id, name: picked[id] });
-                        home.server.setShareRules(duid, friend, limit, askFirst, titles,
+                        home.server.setShareRules(duid, friend, custom ? customMinutes : limit, askFirst, titles,
                                                   useHours && limitHours && hourStart !== hourEnd % 24 ? hourStart + "-" + hourEnd : "",
                                                   useHours ? days : 127, restOnEnd);
                         close();
@@ -3407,16 +3425,59 @@ Pane {
                                 delegate: TextButton {
                                     required property var modelData
                                     compact: true
-                                    kind: shareRules.limit === modelData[0] ? "primary" : "secondary"
+                                    kind: !shareRules.custom && shareRules.limit === modelData[0] ? "primary" : "secondary"
                                     text: modelData[1]
-                                    onClicked: shareRules.limit = modelData[0]
+                                    onClicked: { shareRules.custom = false; shareRules.limit = modelData[0]; }
                                 }
+                            }
+                            TextButton {
+                                compact: true
+                                kind: shareRules.custom ? "primary" : "secondary"
+                                text: qsTr("Özel")
+                                onClicked: {
+                                    shareRules.custom = true;
+                                    if (shareRules.customText === "") { shareRules.customHours = false; shareRules.customText = "45"; }
+                                    customField.forceActiveFocus();
+                                }
+                            }
+                        }
+                        // The typed-in limit: a number and its unit (hours may be 1,5)
+                        RowLayout {
+                            Layout.fillWidth: true
+                            visible: shareRules.custom
+                            spacing: 8
+                            InputField {
+                                id: customField
+                                implicitWidth: 90
+                                text: shareRules.customText
+                                onTextEdited: shareRules.customText = text
+                                invalid: !shareRules.customValid
+                            }
+                            TextButton {
+                                compact: true
+                                kind: shareRules.customHours ? "secondary" : "primary"
+                                text: qsTr("dakika")
+                                onClicked: shareRules.customHours = false
+                            }
+                            TextButton {
+                                compact: true
+                                kind: shareRules.customHours ? "primary" : "secondary"
+                                text: qsTr("saat")
+                                onClicked: shareRules.customHours = true
+                            }
+                            Label {
+                                textFormat: Text.PlainText
+                                Layout.fillWidth: true
+                                text: shareRules.customValid ? "= " + home.durationText(shareRules.customMinutes) : qsTr("5 dakika ile 24 saat arası")
+                                font.family: Tema.body
+                                font.pixelSize: 12
+                                color: shareRules.customValid ? Tema.faint : Tema.danger
                             }
                         }
                         Label {
                             textFormat: Text.PlainText
                             Layout.fillWidth: true
-                            visible: shareRules.limit > 0
+                            visible: shareRules.custom || shareRules.limit > 0
                             wrapMode: Text.WordWrap
                             text: qsTr("Süre bitmeden %1 senden ek süre isteyebilir. Süre dolunca oturum kapanır; yeniden bağlanmak için yarım saat beklemesi gerekir.").arg(shareRules.friend)
                             font.family: Tema.body
@@ -3554,7 +3615,8 @@ Pane {
                             TextButton {
                                 kind: "primary"
                                 text: qsTr("Kaydet")
-                                enabled: (!shareRules.onlySome || Object.keys(shareRules.picked).length > 0)
+                                enabled: (!shareRules.custom || shareRules.customValid)
+                                         && (!shareRules.onlySome || Object.keys(shareRules.picked).length > 0)
                                          && (!shareRules.useHours || (shareRules.days > 0 && (!shareRules.limitHours || shareRules.hourStart !== shareRules.hourEnd % 24)))
                                 onClicked: shareRules.save()
                             }
