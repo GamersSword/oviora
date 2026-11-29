@@ -1113,6 +1113,8 @@ static int runApplication(int argc, char** argv, QString& restartProgram, QStrin
                         const QVariantMap c = v.toMap();
                         if (id.isEmpty() || c.value(QStringLiteral("duid")).toString().compare(id, Qt::CaseInsensitive) != 0) continue;
                         if (game.isEmpty()) game = c.value(QStringLiteral("app")).toMap().value(QStringLiteral("name")).toString();
+                        // The game's cover as PSN showed it on that PS5 (also a friend's): Discord's large picture
+                        if (icon.isEmpty()) icon = c.value(QStringLiteral("app")).toMap().value(QStringLiteral("icon")).toString();
                         if (!psnLink) psnLink = c.value(QStringLiteral("psn_link")).toInt();
                         if (c.contains(QStringLiteral("mine")) && !c.value(QStringLiteral("mine")).toBool()) {
                             friendConsole = true;
