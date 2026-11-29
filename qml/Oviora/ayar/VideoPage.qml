@@ -59,7 +59,7 @@ SettingsPage {
         // Ambient bars: the black side (or top) bars of a wider/taller screen glow with the picture's edge
         SettingRow {
             title: qsTr("Kenar ambiyansı")
-            help: qsTr("Geniş ekranda görüntünün yanındaki siyah alanlar, görüntünün kenar renkleriyle yumuşakça aydınlanır. Ctrl+O menüsünden de açılıp kapanır. Varsayılan kapalı.")
+            help: qsTr("16:9'dan geniş ekranlarda (21:9 / 32:9 ultra geniş monitör ya da görüntüden geniş bir pencere) oyunun yanında kalan siyah boşluklar, görüntünün kenar renkleriyle yumuşak bir ışık gibi aydınlanır; monitörün arkasındaki ambiyans ışığı gibi. Ekranı tam dolduran görüntüde siyah boşluk olmadığından görünmez. Ctrl+O menüsünden de açılıp kapanır. Varsayılan kapalı.")
             Toggle {
                 checked: oviora.preferences.ambientBarsOn === true
                 onToggled: oviora.setPreference("ambientBarsOn", checked)

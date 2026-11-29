@@ -1067,6 +1067,17 @@ Item {
                 value: on ? qsTr("Açık") : qsTr("Kapalı")
                 onClicked: oviora.setPreference("ambientBarsOn", !on)
             }
+            Label {
+                Layout.fillWidth: true
+                Layout.leftMargin: 8
+                visible: ambientRow.visible
+                textFormat: Text.PlainText
+                wrapMode: Text.WordWrap
+                text: qsTr("16:9'dan geniş ekranlarda görüntünün yanındaki siyah boşlukları oyunun kenar renkleriyle aydınlatır.")
+                font.family: Tema.body
+                font.pixelSize: 11
+                color: Tema.faint
+            }
             // "Ekranı çevir": every English text on the picture once (menus, letters, item texts), in Turkish below
             DrawerItem {
                 id: screenTranslateRow
