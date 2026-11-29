@@ -107,25 +107,29 @@ float4 FineSample(float2 uv)
 
 // Custom: ambient bars. A bar pixel takes the picture's edge next to it: a wide window just inside the edge (7x7 taps,
 // 18 % of the picture across, centred 9 % inside), so the light follows the picture along the edge and changes softly.
-// dist: how far outside the picture (picture heights). The window grows with it, so the light near the picture
-// follows its edge and further out melts into a smooth glow (a fixed window drew the edge's rows as streaks).
-float4 AmbientSample(float2 uv,uint rotation,float dist)
+// dist: how far outside the picture (picture heights); pos: the screen pixel. The window grows with the distance,
+// so the light near the picture follows its edge and further out melts into a soft glow. The taps lie on a Vogel
+// spiral turned by its own angle in every pixel: neighbouring pixels never share a sample pattern, so the game's
+// horizontal detail cannot line up into streaks (a fixed grid did); what is left is fine noise the dither hides.
+float4 AmbientSample(float2 uv,uint rotation,float dist,float2 pos)
 {
     const float2 edge=clamp(uv,0.0,1.0);
     const float2 inward=-sign(uv-edge);
     const float grow=saturate(dist*2.5);
-    // Across the edge: from 12 % to 35 % of the picture; along it: from 10 % to 60 %
     const float2 along=abs(inward.x)>0?float2(0,1):float2(1,0);
-    const float spanIn=lerp(0.12,0.35,grow),spanAlong=lerp(0.10,0.60,grow);
+    // Across the edge: from 14 % to 40 % of the picture; along it: from 14 % to 80 %
+    const float spanIn=lerp(0.14,0.40,grow),spanAlong=lerp(0.14,0.80,grow);
     const float2 center=clamp(edge+inward*spanIn*0.5,0.0,1.0);
+    const float turn=6.2831853*frac(52.9829189*frac(dot(pos,float2(0.06711056,0.00583715))));
     float4 sum=0;float total=0;
-    [unroll]for(int a=-4;a<=4;++a){
-        [unroll]for(int b=-2;b<=2;++b){
-            const float w=exp(-(a*a)/10.0-(b*b)/4.0);
-            const float2 p=center+along*(a/4.0)*spanAlong*0.5+inward*(b/2.0)*spanIn*0.5;
-            sum+=w*sourceTex.SampleLevel(linearClamp,PresentationSourceUv(clamp(p,0.0,1.0),rotation),0);
-            total+=w;
-        }
+    [unroll]for(int i=0;i<64;++i){
+        const float r=sqrt((i+0.5)/64.0);
+        const float a=i*2.39996323+turn;
+        const float2 d=float2(cos(a),sin(a))*r;
+        const float w=exp(-2.0*r*r);
+        const float2 p=center+along*d.x*spanAlong*0.5+inward*d.y*spanIn*0.5;
+        sum+=w*sourceTex.SampleLevel(linearClamp,PresentationSourceUv(clamp(p,0.0,1.0),rotation),0);
+        total+=w;
     }
     return sum/total;
 }
@@ -154,7 +158,7 @@ float4 psMain(VSOut input) : SV_Target
         }
     }
     float4 color;
-    if(ambient>0)color=AmbientSample(uv,(flags>>6)&3,ambientDist);
+    if(ambient>0)color=AmbientSample(uv,(flags>>6)&3,ambientDist,input.pos.xy);
     else{
         uv=PresentationSourceUv(uv,(flags>>6)&3);
         color=(flags&2)?FineSample(uv):sourceTex.SampleLevel(linearClamp,uv,0);
