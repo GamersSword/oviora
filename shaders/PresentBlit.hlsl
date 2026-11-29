@@ -107,16 +107,33 @@ float4 FineSample(float2 uv)
 
 // Custom: ambient bars. A bar pixel takes the picture's edge next to it: a wide window just inside the edge (7x7 taps,
 // 18 % of the picture across, centred 9 % inside), so the light follows the picture along the edge and changes softly.
-float4 AmbientSample(float2 uv,uint rotation)
+// dist: how far outside the picture (picture heights). The window grows with it, so the light near the picture
+// follows its edge and further out melts into a smooth glow (a fixed window drew the edge's rows as streaks).
+float4 AmbientSample(float2 uv,uint rotation,float dist)
 {
     const float2 edge=clamp(uv,0.0,1.0);
-    const float2 center=clamp(edge-sign(uv-edge)*0.09,0.0,1.0);
-    float4 sum=0;
-    [unroll]for(int y=-3;y<=3;++y){
-        [unroll]for(int x=-3;x<=3;++x)
-            sum+=sourceTex.SampleLevel(linearClamp,PresentationSourceUv(clamp(center+float2(x,y)*0.03,0.0,1.0),rotation),0);
+    const float2 inward=-sign(uv-edge);
+    const float grow=saturate(dist*2.5);
+    // Across the edge: from 12 % to 35 % of the picture; along it: from 10 % to 60 %
+    const float2 along=abs(inward.x)>0?float2(0,1):float2(1,0);
+    const float spanIn=lerp(0.12,0.35,grow),spanAlong=lerp(0.10,0.60,grow);
+    const float2 center=clamp(edge+inward*spanIn*0.5,0.0,1.0);
+    float4 sum=0;float total=0;
+    [unroll]for(int a=-4;a<=4;++a){
+        [unroll]for(int b=-2;b<=2;++b){
+            const float w=exp(-(a*a)/10.0-(b*b)/4.0);
+            const float2 p=center+along*(a/4.0)*spanAlong*0.5+inward*(b/2.0)*spanIn*0.5;
+            sum+=w*sourceTex.SampleLevel(linearClamp,PresentationSourceUv(clamp(p,0.0,1.0),rotation),0);
+            total+=w;
+        }
     }
-    return sum/49.0;
+    return sum/total;
+}
+
+// Under one 8-bit step of noise: dark soft gradients without visible bands
+float AmbientDither(float2 pos)
+{
+    return frac(52.9829189*frac(dot(pos,float2(0.06711056,0.00583715))))-0.5;
 }
 
 float4 psMain(VSOut input) : SV_Target
@@ -124,7 +141,7 @@ float4 psMain(VSOut input) : SV_Target
     // zoom==0 retains the original contract for diagnostic harness callers.
     float2 uv=input.uv;
     uint flags=uint(srcDims.z+0.5);
-    float ambient=0;
+    float ambient=0,ambientDist=0;
     if(srcDims.w>0){
         float fit=min(dstDims.x/srcDims.x,dstDims.y/srcDims.y)*srcDims.w;
         uv=(input.uv-.5)*dstDims.xy/(srcDims.xy*fit)+dstDims.zw;
@@ -132,11 +149,12 @@ float4 psMain(VSOut input) : SV_Target
             if((flags&256)||curve1.z<=0)return float4(0,0,0,(flags&256)?0:1);
             // Dimmer away from the picture (distance in picture heights, so both bar kinds fade alike)
             const float2 outside=(uv-clamp(uv,0.0,1.0))*float2(srcDims.x/max(srcDims.y,1.0),1.0);
-            ambient=curve1.z*exp(-length(outside)*3.0);
+            ambientDist=length(outside);
+            ambient=curve1.z*exp(-ambientDist*3.0);
         }
     }
     float4 color;
-    if(ambient>0)color=AmbientSample(uv,(flags>>6)&3);
+    if(ambient>0)color=AmbientSample(uv,(flags>>6)&3,ambientDist);
     else{
         uv=PresentationSourceUv(uv,(flags>>6)&3);
         color=(flags&2)?FineSample(uv):sourceTex.SampleLevel(linearClamp,uv,0);
@@ -151,5 +169,6 @@ float4 psMain(VSOut input) : SV_Target
     if(flags&1){float3 c=max(color.rgb,0);color.rgb=lerp(1.055*pow(c,1.0/2.4)-0.055,c*12.92,step(c,0.0031308));}
     if(flags&4)color.rgb=HdrEncodePq(color.rgb);
     if(flags&256)color.rgb*=color.a;
+    if(ambient>0)color.rgb+=AmbientDither(input.pos.xy)/255.0;
     return color;
 }
