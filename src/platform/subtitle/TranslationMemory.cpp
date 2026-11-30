@@ -37,9 +37,9 @@ static QString cache_path()
 TranslationMemory::TranslationMemory(QObject *parent)
 	: QObject(parent)
 {
-	// Lines are collected for a moment so one request carries several
+	// Lines asked in the same moment go in one request; a live subtitle line is not kept waiting (it was 300 ms)
 	lookup_timer.setSingleShot(true);
-	lookup_timer.setInterval(300);
+	lookup_timer.setInterval(10);
 	connect(&lookup_timer, &QTimer::timeout, this, &TranslationMemory::sendLookups);
 	offer_timer.setSingleShot(true);
 	offer_timer.setInterval(2000);

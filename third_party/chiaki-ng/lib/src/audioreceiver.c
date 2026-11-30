@@ -29,6 +29,7 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_audio_receiver_init(ChiakiAudioReceiver *au
 	audio_receiver->frame_index_startup = true;
 	audio_receiver->jitter_buffer_count = 0;
 	memset(audio_receiver->jitter_buffer, 0, sizeof(audio_receiver->jitter_buffer));
+	audio_receiver->concealed_frames = 0;
 
 	ChiakiErrorCode err = chiaki_mutex_init(&audio_receiver->mutex, false);
 	if(err != CHIAKI_ERR_SUCCESS)
@@ -39,6 +40,8 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_audio_receiver_init(ChiakiAudioReceiver *au
 
 CHIAKI_EXPORT void chiaki_audio_receiver_fini(ChiakiAudioReceiver *audio_receiver)
 {
+	CHIAKI_LOGI(audio_receiver->log, "Audio receiver: %llu frames concealed (lost beyond the FEC copies)",
+		(unsigned long long)audio_receiver->concealed_frames);
 	chiaki_audio_receiver_clear_jitter_buffer(audio_receiver);
 	chiaki_mutex_fini(&audio_receiver->mutex);
 }
@@ -118,8 +121,12 @@ CHIAKI_EXPORT void chiaki_audio_receiver_av_packet(ChiakiAudioReceiver *audio_re
 	if(packet->frame_index > (1 << 15))
 		audio_receiver->frame_index_startup = false;
 
-	for(size_t i = 0; i < source_units_count + fec_units_count; i++)
+	// Oviora: the FEC units (copies of the frames before this packet) first, then the new ones. The other way round,
+	// a lost frame's gap was seen while storing the new frame and concealed at once (Opus PLC: a crackle), and the
+	// lost frame's own copy, a few units later in this very packet, was dropped as late.
+	for(size_t n = 0; n < (size_t)source_units_count + fec_units_count; n++)
 	{
+		size_t i = n < fec_units_count ? source_units_count + n : n - fec_units_count;
 		ChiakiSeqNum16 frame_index;
 		if(i < source_units_count)
 			frame_index = packet->frame_index + i;
@@ -236,6 +243,7 @@ static void chiaki_audio_receiver_frame(ChiakiAudioReceiver *audio_receiver, Chi
 				}
 				if(can_conceal_loss)
 				{
+					audio_receiver->concealed_frames++;
 					frame_cb = audio_receiver->session->audio_sink.frame_cb;
 					frame_cb_user = audio_receiver->session->audio_sink.user;
 					deliver_buf = NULL;

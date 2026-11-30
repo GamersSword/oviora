@@ -215,6 +215,7 @@ public:
     // Oviora: a region of the processed frames for the subtitle translation (SubtitleTap.h). Any thread.
     void subtitleTap(bool enabled,float x,float y,float w,float h,unsigned intervalMs){subtitleTap_->configure(enabled,x,y,w,h,intervalMs);}
     bool takeSubtitleSample(SubtitleSample& out){return subtitleTap_->take(out);}
+    void subtitleReadyNotify(std::function<void()> notify){subtitleTap_->setReadyNotify(std::move(notify));}
     // Oviora: the stream menu's live backdrop, the same kind of region copy (the strip under the drawer). Any thread.
     void backdropTap(bool enabled,float x,float y,float w,float h,unsigned intervalMs){backdropTap_->configure(enabled,x,y,w,h,intervalMs);}
     bool takeBackdropSample(SubtitleSample& out){return backdropTap_->take(out);}

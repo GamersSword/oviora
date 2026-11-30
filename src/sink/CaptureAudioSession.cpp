@@ -368,7 +368,8 @@ struct CaptureAudioSession::Impl : AudioPcmSource {
                 if(appliedMode==0&&fresh&&std::isfinite(audioPts)&&observed>=nextCorrection){
                     const double error=audioPts-(double(observed)/10000-mapping);
                     filteredError=.75*filteredError+.25*error;nextCorrection=observed+2500000;
-                    if(observed-lastReset>10000000&&std::abs(error)>60){
+                    // Oviora: only a lasting offset (the smoothed error too) re-anchors; one jittery reading does not
+                    if(observed-lastReset>10000000&&std::abs(error)>60&&std::abs(filteredError)>60){
                         renderer.fadeAndReset(*this,stop);lastReset=hostTime();filteredError=correctionPpm=0;
                         if(!clearCorrection()){fail(L"音频漂移校正重置失败");break;}
                         std::lock_guard lock(mutex);++state.resets;

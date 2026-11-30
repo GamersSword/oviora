@@ -5,6 +5,7 @@
 #include "oviora/Log.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <format>
@@ -62,10 +63,16 @@ void SubtitleTap::service(gfx::D3D12DeviceContext& ctx,gfx::CommandSlotRing& rin
     if(fence_){
         if(ctx.fenceCompletedValue()<fence_)return;
         fence_=0;
-        std::lock_guard lock(shared_->mutex_);
-        if(!shared_->enabled_)return;
-        shared_->ready_.buffer=buffer_;shared_->ready_.offset=offset_;shared_->ready_.rowPitch=rowPitch_;
-        shared_->ready_.meta=meta_;shared_->hasReady_=true;
+        std::function<void()> notify;
+        {
+            std::lock_guard lock(shared_->mutex_);
+            if(!shared_->enabled_)return;
+            shared_->ready_.buffer=buffer_;shared_->ready_.offset=offset_;shared_->ready_.rowPitch=rowPitch_;
+            shared_->ready_.meta=meta_;shared_->hasReady_=true;
+            notify=shared_->notify_;
+        }
+        // The consumer takes it at once instead of at its next poll
+        if(notify)notify();
         return;
     }
     // 2) Start the next copy when it is time and the last one was taken
@@ -121,6 +128,7 @@ void SubtitleTap::service(gfx::D3D12DeviceContext& ctx,gfx::CommandSlotRing& rin
     offset_=fp.Offset;rowPitch_=fp.Footprint.RowPitch;
     meta_={};meta_.serial=++serial_;meta_.frameWidth=fw;meta_.frameHeight=fh;meta_.x=x0;meta_.y=y0;meta_.width=cw;meta_.height=ch;
     meta_.format=uint32_t(format);meta_.bytesPerPixel=bpp;
+    meta_.capturedMs=std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
     if(serial_==1)oviora::log::info("subtitle-tap",std::format("first region copy frame={}x{} region={},{} {}x{} format={}",fw,fh,x0,y0,cw,ch,unsigned(format)));
 }
 

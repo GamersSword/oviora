@@ -11,9 +11,19 @@ class CaptureSyncTarget {
 public:
     struct Result {double targetMs=0,rawMs=0,localMs=0;bool fallback=false,limited=false;};
     void reset(){*this={};}
-    void invalidate(){count_=cursor_=0;recoverySince_.reset();}
+    void invalidate(){count_=cursor_=0;rawCount_=rawCursor_=0;recoverySince_.reset();}
     Result observe(double rawMs,double hostMs,std::optional<double> arrivalMs){
-        if(!arrivalMs){reset();return {std::isfinite(rawMs)?rawMs:0,rawMs,0,false};}
+        if(!arrivalMs){
+            // Oviora: Remote Play has no capture arrival time. The raw value still moves with every frame's
+            // network and presentation jitter; following it unfiltered re-anchored (cut) the sound every few
+            // seconds. A median of the last 9 video frames (~150 ms) keeps the real changes.
+            fallback_=false;recoverySince_.reset();count_=cursor_=0;
+            raw_[rawCursor_]=std::isfinite(rawMs)?std::clamp(rawMs,0.0,1500.0):0;rawCursor_=(rawCursor_+1)%raw_.size();
+            rawCount_=std::min(rawCount_+1,raw_.size());
+            auto sorted=raw_;std::sort(sorted.begin(),sorted.begin()+rawCount_);
+            return {sorted[rawCount_/2],rawMs,0,false};
+        }
+        rawCount_=rawCursor_=0;
         const bool valid=std::isfinite(hostMs)&&std::isfinite(*arrivalMs)&&*arrivalMs>0&&*arrivalMs<=hostMs;
         const double local=valid?hostMs-*arrivalMs:lastLocal_;
         // 80 ms is a confidence bound, not measured hardware latency. Larger
@@ -39,6 +49,8 @@ public:
 private:
     std::array<double,5> samples_{};
     size_t count_=0,cursor_=0;
+    std::array<double,9> raw_{};
+    size_t rawCount_=0,rawCursor_=0;
     double lastLocal_=0;
     bool fallback_=false;
     std::optional<double> recoverySince_;

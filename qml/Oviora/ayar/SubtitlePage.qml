@@ -396,11 +396,11 @@ SettingsPage {
             }
             SettingRow {
                 title: qsTr("Okuma sıklığı")
-                help: qsTr("Ekranın ne kadar sık okunacağı. Daha kısa süre daha çabuk tepki verir ama işlemciyi yorar. Varsayılan 150 ms.")
+                help: qsTr("Ekranın ne kadar sık okunacağı. Daha kısa süre daha çabuk tepki verir ama işlemciyi yorar. Varsayılan 100 ms.")
                 ValueSlider {
                     implicitWidth: 300
                     valueWidth: 70
-                    from: 100
+                    from: 50
                     to: 1000
                     stepSize: 50
                     value: page.cfg.intervalMs

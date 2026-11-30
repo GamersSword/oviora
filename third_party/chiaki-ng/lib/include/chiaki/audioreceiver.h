@@ -45,6 +45,7 @@ typedef struct chiaki_audio_receiver_t
 		size_t buf_size;
 	} jitter_buffer[8];
 	size_t jitter_buffer_count;
+	uint64_t concealed_frames; // Oviora: frames replaced by Opus loss concealment
 } ChiakiAudioReceiver;
 
 CHIAKI_EXPORT ChiakiErrorCode chiaki_audio_receiver_init(ChiakiAudioReceiver *audio_receiver, struct chiaki_session_t *session, ChiakiPacketStats *packet_stats);

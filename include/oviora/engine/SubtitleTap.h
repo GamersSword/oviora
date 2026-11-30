@@ -9,6 +9,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <functional>
 #include <mutex>
 #include <vector>
 
@@ -22,6 +23,7 @@ struct SubtitleSample {
     uint32_t x=0,y=0,width=0,height=0;     // the region inside it, pixels
     uint32_t format=0;                     // DXGI_FORMAT of the pixels
     uint32_t bytesPerPixel=4;
+    int64_t capturedMs=0;                  // wall clock (ms since 1970) when the copy was recorded
     std::vector<uint8_t> pixels;           // tight rows, width * bytesPerPixel each
 };
 
@@ -32,6 +34,8 @@ public:
     void configure(bool enabled,float x,float y,float w,float h,unsigned intervalMs);
     // The newest finished copy, if any; false otherwise. Any thread except the engine's.
     bool take(SubtitleSample& out);
+    // Called on the engine thread when a copy is ready (keep it short: post to the consumer's thread). Empty: none.
+    void setReadyNotify(std::function<void()> notify){std::lock_guard lock(mutex_);notify_=std::move(notify);}
 
 private:
     friend class SubtitleTap;
@@ -44,6 +48,7 @@ private:
     bool enabled_=false;float x_=0,y_=0,w_=0,h_=0;unsigned intervalMs_=250;
     bool hasReady_=false,consumerBusy_=false;
     Ready ready_;
+    std::function<void()> notify_;
 };
 
 // Engine thread side: lives in EngineController::run.

@@ -136,6 +136,7 @@ private:
     struct PendingTranslation
     {
         quint64 seq = 0;
+        QString text;  // the English as sent (the map is keyed by its normalized form)
         QRectF box;
         int lines = 0;
         QVariantList rows;
@@ -150,6 +151,7 @@ private:
 
     void loadConfig();
     void saveConfig();
+    bool knownLine(const QString &text) const;
     void requestEarly(const QString &source, const QRectF &box, int lines, const QVariantList &rows, double score);
     void offerFastLine(const QString &source, const QString &translation, const QString &engine, double score);
     void applyConfig();
@@ -222,9 +224,9 @@ private:
     int emptyStreak = 0;
     // Reading pace: the set interval while a line is up or a new one is being confirmed; twice that
     // (at least 300 ms) after 2 s without any text, so a busy scene with no subtitle costs less
-    qint64 lastTextMs = 0;
-    bool relaxedTap = false;
-    void paceTap(bool textNow);
+    bool burstTap = false;
+    unsigned tapInterval() const;
+    void paceTap(bool burst);
     // A new read waits for a second, alike one at about the same place before it is shown
     QString candidateText;
     QRectF candidateBox;
@@ -232,6 +234,9 @@ private:
     int candidateHits = 0;
     qint64 candidateSinceMs = 0;  // sample time of the candidate's first read
     qint64 lineSinceMs = 0;       // ... of the line being translated / shown (latency in the log)
+    qint64 lastEmptySampleMs = 0; // capture time of the last read with no text
+    qint64 candidatePrevEmptyMs = 0, linePrevEmptyMs = 0;  // ... before the candidate's / line's first read
+    QString shownVia;             // where the Turkish about to be shown came from (log)
     QHash<QString, QString> cache;
     QHash<QString, PendingTranslation> pending;
     // Shared memory quality gate: normalized English read clean twice in a row, the translations

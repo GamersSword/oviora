@@ -68,7 +68,9 @@ CHIAKI_EXPORT void chiaki_packet_stats_get(ChiakiPacketStats *stats, bool reset,
 	//		(unsigned long long)stats->gen_lost);
 
 	// seq
-	uint64_t seq_diff = stats->seq_max - stats->seq_min; // overflow on purpose if max < min
+	// Oviora: the 16-bit difference (the operands are promoted to int, so a wrap went negative and the window
+	// counted ~1.8e19 lost packets)
+	uint64_t seq_diff = (ChiakiSeqNum16)(stats->seq_max - stats->seq_min);
 	uint64_t seq_lost = stats->seq_received > seq_diff ? seq_diff : seq_diff - stats->seq_received;
 	*received += stats->seq_received;
 	*lost += seq_lost;

@@ -939,6 +939,9 @@ bool AudioRenderer::pumpOnce(AudioPcmSource& pipeline, double* firstWrittenPtsMs
     } else {
         std::memset(dest, 0, static_cast<size_t>(written) * outputFormat_.channels*4);
         if(started_&&!padSilence)emptyPulls_.fetch_add(1);
+        // Oviora: the endpoint ran completely dry (even for one period): the sound that comes next fades in
+        // (5 ms) instead of starting at full level mid-wave, which clicked
+        if(started_&&!padSilence&&!padding)fadeInRemaining_=240;
         if(padSilence){
             underruns_.fetch_add(1);
             underrunFrames_.fetch_add(written);
