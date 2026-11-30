@@ -143,11 +143,15 @@ private:
         // Asked at a line's first read, before it was confirmed: only cached when it comes back,
         // shown only if the line was confirmed meanwhile
         bool early = false;
+        // The first read's OCR confidence (fresh reads only, 0 otherwise): a fast line gone before its
+        // second read is shared when this is very high
+        double score = 0;
     };
 
     void loadConfig();
     void saveConfig();
-    void requestEarly(const QString &source, const QRectF &box, int lines, const QVariantList &rows);
+    void requestEarly(const QString &source, const QRectF &box, int lines, const QVariantList &rows, double score);
+    void offerFastLine(const QString &source, const QString &translation, const QString &engine, double score);
     void applyConfig();
     void onConfigValueChanged(const QString &key, const QVariant &value);
     void setValue(const QString &key, const QVariant &value);
@@ -240,6 +244,7 @@ private:
     QSet<QString> cleanReads;
     QHash<QString, SubmitWaiting> submitWaiting;
     QHash<QString, double> bestPairScore;
+    QHash<QString, double> bestSingleScore;  // the best fresh read of a line, for fast lines
     QString lastFreshNorm;
     double lastFreshScore = 0;
     quint64 nextSeq = 1;

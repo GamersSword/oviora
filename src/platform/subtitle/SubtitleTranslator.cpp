@@ -9,6 +9,7 @@
 
 #include "oviora/Log.h"
 #include "oviora/engine/EngineController.h"
+#include "oviora/engine/SubtitleCover.h"
 #include "oviora/platform/OvioraServer.h"
 
 #include <QCoreApplication>
@@ -83,7 +84,7 @@ static QVariantMap defaultConfig()
         { "sharedMemory", true },
         { "intervalMs", 150 },
         { "fontRel", 1.0 },
-        { "boxOpacity", 92 },
+        { "boxOpacity", 0 },
         { "coverOriginal", true },
         { "showRegion", false },
         { "showSource", false },
@@ -154,6 +155,7 @@ private:
     void logReject(const QString &text, const QString &reason);
     void dumpDebug(const QImage &rgb, const QString &log);
     void translateRace(const QString &source, const Params &p, bool google, bool local);
+    void translateBing(const QString &source, const Params &p, std::function<void(const QString &, const QString &)> done);
     QNetworkReply *postLocal(const QString &source, const Params &p);
     static QImage toRgb(const engine::SubtitleSample &s);
     static int binarize(const QImage &gray, int threshold, bool requireOutline, QImage *out, int pad);
@@ -168,6 +170,12 @@ private:
     std::function<Params()> params;
     QTimer *poller = nullptr;
     QNetworkAccessManager *nam = nullptr;
+    // Bing's web translator: the page's session values, good for about an hour
+    struct BingSession
+    {
+        QString ig, iid, key, token;
+        qint64 untilMs = 0;
+    } bing;
     QProcess *localServer = nullptr;
     PaddleOcr paddle;
     bool paddleFailed = false;
@@ -792,6 +800,36 @@ QUrl Worker::googleUrl(bool single, const QString &text, const Params &p, bool g
     return url;
 }
 
+// Chrome's page translation (translate-pa): the text goes as HTML, so it is escaped and the answer unescaped.
+// The key is the public one of Google's own web translation script, not an account's.
+static QNetworkRequest googlePageRequest()
+{
+    QNetworkRequest req(QUrl(QStringLiteral("https://translate-pa.googleapis.com/v1/translateHtml")));
+    req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json+protobuf"));
+    req.setRawHeader("X-Goog-API-Key", "AIzaSyATBXajvzQLTDHEQbcpq0Ihe0vWDHmO520");
+    return req;
+}
+
+static QString htmlUnescaped(QString t)
+{
+    static const QRegularExpression numeric(QStringLiteral("&#(x?)([0-9a-fA-F]+);"));
+    QString out;
+    qsizetype pos = 0;
+    for (auto it = numeric.globalMatch(t); it.hasNext();) {
+        const auto m = it.next();
+        bool ok = false;
+        const uint code = m.captured(2).toUInt(&ok, m.captured(1).isEmpty() ? 10 : 16);
+        out += t.mid(pos, m.capturedStart() - pos);
+        out += ok && code ? QString::fromUcs4(reinterpret_cast<const char32_t *>(&code), 1) : m.captured(0);
+        pos = m.capturedEnd();
+    }
+    out += t.mid(pos);
+    out.replace(QLatin1String("&lt;"), QLatin1String("<")).replace(QLatin1String("&gt;"), QLatin1String(">"))
+        .replace(QLatin1String("&quot;"), QLatin1String("\"")).replace(QLatin1String("&apos;"), QLatin1String("'"))
+        .replace(QLatin1String("&nbsp;"), QLatin1String(" ")).replace(QLatin1String("&amp;"), QLatin1String("&"));
+    return out;
+}
+
 // "localhost" first tries IPv6 ::1, which Ollama doesn't listen on; measured +2 s per request
 QUrl Worker::localUrl(const QString &url)
 {
@@ -908,8 +946,8 @@ QNetworkReply *Worker::postLocal(const QString &source, const Params &p)
     return nam->post(req, QJsonDocument(body).toJson(QJsonDocument::Compact));
 }
 
-// Asks several translators at once and shows the first usable answer. Google has two public
-// endpoints; the local model has no network wait at all. MyMemory only when every racer failed.
+// Asks several translators at once and shows the first usable answer. Google has three public
+// endpoints (one of them asked two ways); the local model has no network wait at all. MyMemory only when every racer failed.
 void Worker::translateRace(const QString &source, const Params &p, bool google, bool local)
 {
     struct Race
@@ -919,8 +957,8 @@ void Worker::translateRace(const QString &source, const Params &p, bool google, 
         QString lastError;
     };
     auto race = std::make_shared<Race>();
-    // Google three ways (a new sentence takes it 0.5-1.5 s, differently each time; the first answer wins)
-    race->left = (google ? 3 : 0) + (local ? 1 : 0);
+    // Google four ways (a new sentence takes it 0.3-1.9 s, differently each time and way; the first answer wins)
+    race->left = (google ? 4 : 0) + (local ? 1 : 0);
     auto finish = [this, race, source, p, google](const QString &result, const QString &error) {
         if (race->done)
             return;
@@ -935,14 +973,28 @@ void Worker::translateRace(const QString &source, const Params &p, bool google, 
             return;
         race->done = true;
         if (google) {
-            // Every racer failed (e.g. Google's captcha page): fall back to MyMemory
-            Params fallback = p;
-            fallback.engine = 3;
-            translate(source, fallback);
+            // Every racer failed (e.g. Google's captcha page): Bing, then MyMemory
+            translateBing(source, p, [this, source, p](const QString &result, const QString &error) {
+                if (!result.trimmed().isEmpty()) {
+                    emit translated(source, result.trimmed(), QString());
+                    return;
+                }
+                logWarn(QStringLiteral("bing failed: ") + error);
+                Params fallback = p;
+                fallback.engine = 3;
+                translate(source, fallback);
+            });
         } else {
             emit translated(source, QString(), tr("Yerel model cevap vermedi: %1").arg(race->lastError));
         }
     };
+    // Test runs: OVIORA_TEST_GOOGLE_FAILS=1 skips Google, as if every way failed (tries the fallbacks)
+    static const bool googleFails = qEnvironmentVariableIntValue("OVIORA_TEST_GOOGLE_FAILS") > 0;
+    if (google && googleFails) {
+        race->left = 1;
+        finish(QString(), QStringLiteral("test"));
+        return;
+    }
     if (google) {
         const ProtectedText prot = p.glossary ? protectTerms(source, *p.glossary, p.targetLang == QLatin1String("tr")) : ProtectedText { source };
         for (const int way : { 0, 1, 2 }) {
@@ -972,6 +1024,26 @@ void Worker::translateRace(const QString &source, const Params &p, bool google, 
                 finish(restoreTerms(result, prot), reply->errorString());
             });
         }
+        // Chrome's page translation: its own servers, steady while the others were slow
+        {
+            QNetworkRequest req = googlePageRequest();
+            req.setTransferTimeout(8000);
+            const QJsonArray body { QJsonArray { QJsonArray { prot.text.toHtmlEscaped() },
+                                                 p.sourceLang.isEmpty() ? QStringLiteral("auto") : p.sourceLang, p.targetLang },
+                                    QStringLiteral("wt_lib") };
+            QNetworkReply *reply = nam->post(req, QJsonDocument(body).toJson(QJsonDocument::Compact));
+            QElapsedTimer took;
+            took.start();
+            connect(reply, &QNetworkReply::finished, this, [reply, finish, took, prot]() {
+                reply->deleteLater();
+                logInfo(QStringLiteral("google page answered in %1 ms (http2=%2, error=%3)").arg(took.elapsed())
+                            .arg(reply->attribute(QNetworkRequest::Http2WasUsedAttribute).toBool()).arg(int(reply->error())));
+                QString result;
+                if (reply->error() == QNetworkReply::NoError)
+                    result = htmlUnescaped(QJsonDocument::fromJson(reply->readAll()).array().at(0).toArray().at(0).toString());
+                finish(restoreTerms(result, prot), reply->errorString());
+            });
+        }
     }
     if (local) {
         QNetworkReply *reply = postLocal(source, p);
@@ -991,6 +1063,66 @@ void Worker::translateRace(const QString &source, const Params &p, bool google, 
             finish(result, reply->errorString());
         });
     }
+}
+
+void Worker::translateBing(const QString &source, const Params &p, std::function<void(const QString &, const QString &)> done)
+{
+    static const QByteArray agent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    if (bing.token.isEmpty() || now >= bing.untilMs) {
+        // The translator page carries the session values (its cookies stay in the manager's jar)
+        QNetworkRequest req(QUrl(QStringLiteral("https://www.bing.com/translator")));
+        req.setRawHeader("User-Agent", agent);
+        req.setTransferTimeout(6000);
+        QNetworkReply *reply = nam->get(req);
+        connect(reply, &QNetworkReply::finished, this, [this, reply, source, p, done, now]() {
+            reply->deleteLater();
+            const QString page = QString::fromUtf8(reply->readAll());
+            static const QRegularExpression ig(QStringLiteral("IG:\"([0-9A-F]+)\""));
+            static const QRegularExpression iid(QStringLiteral("data-iid=\"([^\"]+)\""));
+            static const QRegularExpression abuse(QStringLiteral("params_AbusePreventionHelper\\s*=\\s*\\[(\\d+),\"([^\"]+)\",(\\d+)\\]"));
+            const auto a = abuse.match(page), g = ig.match(page), i = iid.match(page);
+            if (reply->error() != QNetworkReply::NoError || !a.hasMatch() || !g.hasMatch()) {
+                done(QString(), reply->error() != QNetworkReply::NoError ? reply->errorString() : QStringLiteral("no session on the page"));
+                return;
+            }
+            // A little before the page's own expiry
+            bing = BingSession { g.captured(1), i.hasMatch() ? i.captured(1) : QStringLiteral("translator.5023"), a.captured(1), a.captured(2),
+                                 now + qMax<qint64>(60000, a.captured(3).toLongLong() - 120000) };
+            translateBing(source, p, done);
+        });
+        return;
+    }
+    const ProtectedText prot = p.glossary ? protectTerms(source, *p.glossary, p.targetLang == QLatin1String("tr")) : ProtectedText { source };
+    QUrl url(QStringLiteral("https://www.bing.com/ttranslatev3"));
+    QUrlQuery q;
+    q.addQueryItem(QStringLiteral("isVertical"), QStringLiteral("1"));
+    q.addQueryItem(QStringLiteral("IG"), bing.ig);
+    q.addQueryItem(QStringLiteral("IID"), bing.iid + QStringLiteral(".1"));
+    url.setQuery(q);
+    QNetworkRequest req(url);
+    req.setRawHeader("User-Agent", agent);
+    req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/x-www-form-urlencoded"));
+    req.setTransferTimeout(8000);
+    QUrlQuery form;
+    form.addQueryItem(QStringLiteral("fromLang"), p.sourceLang.isEmpty() ? QStringLiteral("auto-detect") : p.sourceLang);
+    form.addQueryItem(QStringLiteral("to"), p.targetLang);
+    form.addQueryItem(QStringLiteral("text"), prot.text);
+    form.addQueryItem(QStringLiteral("token"), bing.token);
+    form.addQueryItem(QStringLiteral("key"), bing.key);
+    QNetworkReply *reply = nam->post(req, form.toString(QUrl::FullyEncoded).replace(QLatin1Char('+'), QLatin1String("%2B")).toUtf8());
+    QElapsedTimer took;
+    took.start();
+    connect(reply, &QNetworkReply::finished, this, [this, reply, done, took, prot]() {
+        reply->deleteLater();
+        const QJsonDocument doc = QJsonDocument::fromJson(reply->readAll());
+        const QString result = doc.array().at(0).toObject().value("translations").toArray().at(0).toObject().value("text").toString();
+        logInfo(QStringLiteral("bing answered in %1 ms (error=%2, empty=%3)").arg(took.elapsed()).arg(int(reply->error())).arg(result.isEmpty()));
+        // A refused session (expired early, captcha) is fetched again next time
+        if (result.isEmpty())
+            bing.token.clear();
+        done(restoreTerms(result, prot), result.isEmpty() ? QStringLiteral("empty answer (HTTP %1)").arg(reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt()) : QString());
+    });
 }
 
 // The Ollama downloaded next to Oviora (Altyazı → Yerel çeviri yapay zekası) is started when no
@@ -1094,6 +1226,7 @@ void Worker::warm(const Params &p)
         // Bare connections to both race hosts: no text is sent until a subtitle is read
         preconnect(nam, QStringLiteral("translate.googleapis.com"));
         preconnect(nam, QStringLiteral("clients5.google.com"));
+        preconnect(nam, QStringLiteral("translate-pa.googleapis.com"));
         break;
     }
 }
@@ -1237,6 +1370,11 @@ void SubtitleTranslator::loadConfig()
         if (cfg->value(QStringLiteral("intervalMs")).toInt() == 250)
             cfg->insert(QStringLiteral("intervalMs"), 150);
     }
+    // The old default black box (92 %) gives way to the Turkish written on the cleaned picture; a value the user chose stays
+    if (!saved.value(QStringLiteral("cleanCover")).toBool()) {
+        if (cfg->value(QStringLiteral("boxOpacity")).toInt() == 92)
+            cfg->insert(QStringLiteral("boxOpacity"), 0);
+    }
     applyConfig();
 }
 
@@ -1250,6 +1388,7 @@ void SubtitleTranslator::saveConfig()
         all.insert(key, QJsonValue::fromVariant(cfg->value(key)));
     }
     all.insert(QStringLiteral("speed2"), true);
+    all.insert(QStringLiteral("cleanCover"), true);
     if (testOn) {
         QFile f(configFile);
         if (f.open(QIODevice::ReadOnly))
@@ -1576,7 +1715,9 @@ void SubtitleTranslator::vote(double id, int value, const QString &english)
 void SubtitleTranslator::pollStream()
 {
     const auto snap = engine.snapshot();
-    const bool live = snap.running && (snap.remotePlay || snap.capture) && !snap.image;
+    // Test runs: OVIORA_TEST_SUBTITLE_FILE=1 reads a played file (--test-video) like a stream
+    static const bool fileLive = qEnvironmentVariableIntValue("OVIORA_TEST_SUBTITLE_FILE") > 0;
+    const bool live = snap.running && (snap.remotePlay || snap.capture || fileLive) && !snap.image;
     const QSize size(int(snap.metrics.resolution.output.width), int(snap.metrics.resolution.output.height));
     if (size.isValid() && size != frameSize)
         frameSize = size;
@@ -1712,7 +1853,7 @@ void SubtitleTranslator::onOcrResult(const QString &text, int frameW, int frameH
         // usually back (from the cache then). Not for lines the dictionaries, the cache or the shared
         // memory already have, nor for crumbs
         if (candidateHits == 1 && text.count(QLatin1Char(' ')) >= 1 && text.size() >= 8)
-            requestEarly(text, box, lines, rows);
+            requestEarly(text, box, lines, rows, fresh ? score : 0.0);
         if (++emptyStreak >= 2 && !ocrText.isEmpty()) {
             ocrText.clear();
             requestClear();
@@ -1847,7 +1988,10 @@ QString SubtitleTranslator::findInDictionary(const QString &text) const
 }
 
 // A line read once, not confirmed yet: its translation asked for now (see onOcrResult)
-void SubtitleTranslator::requestEarly(const QString &source, const QRectF &box, int lines, const QVariantList &rows)
+// A fast line (gone before its second read) is shared on one read this sure; the usual way needs two clean reads
+static constexpr double kSubmitSingleScore = 0.96;
+
+void SubtitleTranslator::requestEarly(const QString &source, const QRectF &box, int lines, const QVariantList &rows, double score)
 {
     if (pending.contains(source) || cache.contains(normalizeForCompare(source)))
         return;
@@ -1863,6 +2007,7 @@ void SubtitleTranslator::requestEarly(const QString &source, const QRectF &box, 
     p.rows = rows;
     p.startedMs = QDateTime::currentMSecsSinceEpoch();
     p.early = true;
+    p.score = score;
     pending.insert(source, p);
     const Params params = snapshotParams();
     QMetaObject::invokeMethod(worker, [w = worker, source, params] { w->translate(source, params); }, Qt::QueuedConnection);
@@ -1976,8 +2121,14 @@ void SubtitleTranslator::onTranslated(const QString &source, const QString &tran
     const qint64 tookMs = QDateTime::currentMSecsSinceEpoch() - p.startedMs;
     // Asked at the first read and the line was not confirmed (yet): kept in the cache only, never offered
     // to the shared memory. If it is confirmed later, the cache answers at once
+    // A line that went by too fast to be confirmed (a quick scene) is still kept for the next time: shared
+    // too when its one read was very sure, so it comes at once when the scene is played again, also for others
     if (p.early && !textsSimilar(ocrText, source)) {
         logInfo(QStringLiteral("early translation kept for later (%1 ms)").arg(tookMs));
+        if (tm && tm->active() && p.score >= kSubmitSingleScore) {
+            const int engineId = snapshotParams().engine;
+            offerFastLine(source, translation, engineId == 2 || engineId == 4 ? QStringLiteral("llm") : QStringLiteral("google"), p.score);
+        }
         return;
     }
     // Offered to the shared memory (sent only if the server has none for this line), but only a
@@ -2008,6 +2159,11 @@ static constexpr double kSubmitMinScore = 0.90;
 void SubtitleTranslator::noteCleanRead(const QString &text, double score)
 {
     const QString norm = text.isEmpty() ? QString() : normalizeForCompare(text);
+    if (!norm.isEmpty()) {
+        if (bestSingleScore.size() > 2000)
+            bestSingleScore.clear();
+        bestSingleScore.insert(norm, qMax(bestSingleScore.value(norm), score));
+    }
     if (!norm.isEmpty() && norm == lastFreshNorm) {
         const double pairScore = qMin(score, lastFreshScore);
         if (pairScore >= kSubmitMinScore) {
@@ -2031,6 +2187,14 @@ void SubtitleTranslator::noteCleanRead(const QString &text, double score)
     for (auto it = submitWaiting.begin(); it != submitWaiting.end();) {
         if (now - it.value().sinceMs > 15000) {
             const double best = bestPairScore.value(it.key(), -1);
+            // Gone before a second clean read (a fast line): one very sure read is enough
+            if (const double single = bestSingleScore.value(it.key()); single >= kSubmitSingleScore) {
+                const SubmitWaiting w = it.value();
+                bestPairScore.remove(it.key());
+                it = submitWaiting.erase(it);
+                offerFastLine(w.source, w.translation, w.engine, single);
+                continue;
+            }
             logInfo(QStringLiteral("shared memory: not submitted (%1): \"%2\"")
                         .arg(best >= 0 ? QStringLiteral("OCR guveni dusuk, en iyi %1%").arg(int(best * 100))
                                        : QStringLiteral("ikinci temiz okuma yok"),
@@ -2060,6 +2224,19 @@ void SubtitleTranslator::offerToMemory(const QString &source, const QString &tra
         return;
     }
     logInfo(QStringLiteral("shared memory: clean read, offered: \"%1\"").arg(source.left(100)));
+    tm->offer(source, translation, engine);
+}
+
+void SubtitleTranslator::offerFastLine(const QString &source, const QString &translation, const QString &engine, double score)
+{
+    if (!tm || !tm->active())
+        return;
+    const QString reason = submitReason(source);
+    if (!reason.isEmpty()) {
+        logInfo(QStringLiteral("shared memory: not submitted (%1): \"%2\"").arg(reason, source.left(100)));
+        return;
+    }
+    logInfo(QStringLiteral("shared memory: fast line, one sure read (%1%), offered: \"%2\"").arg(int(score * 100)).arg(source.left(100)));
     tm->offer(source, translation, engine);
 }
 
@@ -2229,6 +2406,28 @@ void SubtitleTranslator::refreshOverlay(bool force)
 {
     Q_UNUSED(force);
     const bool want = (enabled() && streamingFlag) || selectingFlag;
+    // The game's own subtitle rows under the Turkish: the present pass fills them from the picture around them
+    {
+        std::array<float, 16> rects{};
+        int count = 0;
+        if (want && !selectingFlag && !translatedText.isEmpty() && cfg->value("coverOriginal").toBool()) {
+            QList<QRectF> rows;
+            for (const QVariant &v : displayRows)
+                rows << v.toRectF();
+            if (rows.isEmpty() && displayBox.width() > 0 && displayBox.height() > 0)
+                rows << displayBox;
+            for (const QRectF &r : rows) {
+                if (count == 4 || r.width() <= 0 || r.height() <= 0)
+                    continue;
+                rects[count * 4] = float(r.left());
+                rects[count * 4 + 1] = float(r.top());
+                rects[count * 4 + 2] = float(r.right());
+                rects[count * 4 + 3] = float(r.bottom());
+                count++;
+            }
+        }
+        engine::setSubtitleCover(rects.data(), count);
+    }
     if (!want) {
         if (overlay)
             overlay->hide();

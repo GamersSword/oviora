@@ -462,7 +462,7 @@ SettingsPage {
         }
         SettingRow {
             title: qsTr("Arka plan koyuluğu")
-            help: qsTr("Türkçe yazının arkasındaki kutu. Varsayılan %92.")
+            help: qsTr("Türkçe yazının arkasındaki kutu. Varsayılan %0: yazı, oyunun kendi altyazısı gibi doğrudan görüntünün üstünde.")
             ValueSlider {
                 implicitWidth: 300
                 valueWidth: 56
@@ -476,7 +476,7 @@ SettingsPage {
         }
         SettingRow {
             title: qsTr("İngilizce altyazıyı kapat")
-            help: qsTr("Türkçe yazı, oyunun kendi altyazısının üstünü örter.")
+            help: qsTr("Oyunun İngilizce altyazısı, çevresindeki görüntüyle yumuşakça doldurulur; altyazı hiç yokmuş gibi görünür ve Türkçe onun yerinde çıkar.")
             Toggle {
                 checked: page.cfg.coverOriginal
                 onToggled: page.cfg.coverOriginal = checked

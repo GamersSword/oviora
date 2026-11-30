@@ -15,7 +15,8 @@ cbuffer PresentBlitConstants : register(b0)
     // encode. See oviora/engine/HdrOutputTuning.h for the contract; every field is
     // a no-op at its default (lift 0, mid 203, start 0, cap 0).
     float4 curve0;  // x=shadow lift EV, y=shadow range nits, z=mid-gray nits, w=highlight start nits
-    float4 curve1;  // x=roll-off scale nits, y=peak cap nits (0 = off), z=ambient bars strength (0 = black bars)
+    float4 curve1;  // x=roll-off scale nits, y=peak cap nits (0 = off), z=ambient bars strength (0 = black bars), w=subtitle rows (+16: the frame is PQ)
+    float4 cover[4]; // Custom: the game's subtitle rows (normalized frame x0,y0,x1,y1) filled from the picture around them
 };
 
 // Lift the shadows without touching the highlights, move the mid-gray reference
@@ -134,6 +135,133 @@ float4 AmbientSample(float2 uv,uint rotation,float dist,float2 pos)
     return sum/total;
 }
 
+// Custom: translated subtitles. Only the game's letters are removed, the picture around them stays sharp: inside a
+// row of the game's subtitle a pixel counts as letter when a white, nearly grey pixel is within the outline's reach
+// (so the dark outline goes too), and such a pixel takes the picture next to the letters: a ring of taps around it
+// that skips letter and outline taps. Where the ring finds nothing (a large bright area), the picture just above and
+// below the row, blurred. uv: source frame; aspect: frame width / height; bright: a letter's least brightness in the
+// encoded frame; amount: how much was filled.
+float CoverLetter(float4 c,float bright)
+{
+    const float l=dot(c.rgb,float3(0.2126,0.7152,0.0722));
+    const float spread=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));
+    return smoothstep(bright-0.08,bright+0.04,l)*(1.0-smoothstep(0.12,0.25,spread));
+}
+
+float4 SubtitleCover(float4 color,float2 uv,float aspect,float2 pos,float bright,out float amount)
+{
+    amount=0;
+    const uint count=min(uint(curve1.w+0.5)&15u,4u);
+    int best=-1;
+    float gate=0,soft=0;
+    for(uint i=0;i<count;++i){
+        const float4 r=cover[i];
+        const float h=max(r.w-r.y,1e-4);
+        const float2 grow=float2(0.35*h/aspect,0.25*h);
+        const float2 outside=max(max(r.xy-grow-uv,uv-r.zw-grow),0.0)*float2(aspect,1.0);
+        const float m=1.0-smoothstep(0.0,0.1*h,length(outside));
+        // The frosted glass: a little wider than the row, then fading out over 0.9 row heights (rounded, no edge)
+        const float2 glass=max(max(r.xy-float2(0.4*h/aspect,0.15*h)-uv,uv-r.zw-float2(0.4*h/aspect,0.15*h)),0.0)*float2(aspect,1.0);
+        const float f=1.0-smoothstep(0.0,0.9*h,length(glass));
+        if(f>soft||m>gate){gate=max(gate,m);soft=max(soft,f);best=int(i);}
+    }
+    if(best<0||(gate<=0&&soft<=0))return color;
+    const float4 r=cover[best];
+    const float h=max(r.w-r.y,1e-4);
+    // A letter within reach: the stroke's own pixel and rings at half and full outline reach; "near": 16 ways
+    // at 1.5 and 2.2 reaches (the outline's outer edge)
+    const float reach=0.10*h;
+    float letter=CoverLetter(color,bright);
+    [unroll]for(int k=0;k<8;++k){
+        const float a=k*0.78539816+0.3926991;
+        const float2 d=float2(cos(a)/aspect,sin(a))*reach;
+        letter=max(letter,CoverLetter(sourceTex.SampleLevel(linearClamp,uv+d*0.5,0),bright));
+        letter=max(letter,CoverLetter(sourceTex.SampleLevel(linearClamp,uv+d,0),bright));
+    }
+    float near=letter;
+    [unroll]for(int n=0;n<16;++n){
+        const float a=n*0.39269908;
+        const float2 d=float2(cos(a)/aspect,sin(a))*reach;
+        near=max(near,CoverLetter(sourceTex.SampleLevel(linearClamp,uv+d*1.5,0),bright));
+        near=max(near,CoverLetter(sourceTex.SampleLevel(linearClamp,uv+d*2.2,0),bright));
+    }
+    if(gate*near<=0.05&&soft<=0)return color;
+    // The frosted glass: the picture around, blurred over about a row's height
+    const float turn=6.2831853*frac(52.9829189*frac(dot(pos,float2(0.06711056,0.00583715))));
+    float4 frosted=0;float fw=0;
+    if(soft>0){
+        [unroll]for(int b=0;b<48;++b){
+            const float rr=sqrt((b+0.5)/48.0);
+            const float a=b*2.39996323+turn;
+            const float2 at=clamp(uv+float2(cos(a)*1.1*h/aspect,sin(a)*0.8*h)*rr,0.0,1.0);
+            const float4 c=sourceTex.SampleLevel(linearClamp,at,0);
+            float w=exp(-2.0*rr*rr)*(1.0-CoverLetter(c,bright));
+            w*=1.0-CoverLetter(sourceTex.SampleLevel(linearClamp,at+float2(reach/aspect,0),0),bright);
+            w*=1.0-CoverLetter(sourceTex.SampleLevel(linearClamp,at-float2(reach/aspect,0),0),bright);
+            w*=1.0-CoverLetter(sourceTex.SampleLevel(linearClamp,at+float2(0,reach),0),bright);
+            w*=1.0-CoverLetter(sourceTex.SampleLevel(linearClamp,at-float2(0,reach),0),bright);
+            frosted+=w*c;fw+=w;
+        }
+    }
+    if(gate*near<=0.05){
+        // Away from the letters: only the glass
+        if(fw<=0.05)return color;
+        amount=0.9*soft;
+        return lerp(color,float4(frosted.rgb/fw*0.78,color.a),amount);
+    }
+    // The picture next to the letters: three rings of taps, each kept only where no letter is around it
+    // (8 ways at 1.2 reaches); then taps darker than the kept average are left out (the outline's soft edge)
+    float4 taps[36];float keep[36];
+    float4 sum=0;float weight=0;
+    [unroll]for(int j=0;j<36;++j){
+        const float a=j*2.39996323;
+        const float rr=(j<12?0.35:(j<24?0.6:0.9))*h;
+        const float2 at=clamp(uv+float2(cos(a)/aspect,sin(a))*rr,0.0,1.0);
+        taps[j]=sourceTex.SampleLevel(linearClamp,at,0);
+        float clean=1.0-CoverLetter(taps[j],bright);
+        [unroll]for(int q=0;q<8;++q){
+            const float b=q*0.78539816;
+            clean*=1.0-CoverLetter(sourceTex.SampleLevel(linearClamp,at+float2(cos(b)/aspect,sin(b))*reach*1.2,0),bright);
+        }
+        keep[j]=clean;
+        sum+=clean*taps[j];weight+=clean;
+    }
+    const float roughL=weight>0?dot(sum.rgb/weight,float3(0.2126,0.7152,0.0722)):0;
+    sum=0;weight=0;
+    [unroll]for(int j2=0;j2<36;++j2){
+        const float l=dot(taps[j2].rgb,float3(0.2126,0.7152,0.0722));
+        const float w=keep[j2]*(1.0-smoothstep(0.015,0.06,roughL-l));
+        sum+=w*taps[j2];weight+=w;
+    }
+    float4 fill=weight>0?sum/weight:color;
+    if(weight<3.0){
+        // Hardly any clean picture around (a large bright area): the row's surroundings above and below, blurred
+        const float top=r.y-0.6*h,bottom=r.w+0.6*h;
+        const float t=top>0.0&&bottom<1.0?smoothstep(0.0,1.0,saturate((uv.y-top)/(bottom-top))):(top>0.0?0.0:1.0);
+        float4 above=0,below=0;float total=0;
+        [unroll]for(int k2=0;k2<12;++k2){
+            const float rr=sqrt((k2+0.5)/12.0);
+            const float a=k2*2.39996323+turn;
+            const float2 d=float2(cos(a),sin(a))*rr*float2(1.2*h/aspect,0.4*h);
+            const float w=exp(-2.0*rr*rr);
+            above+=w*sourceTex.SampleLevel(linearClamp,clamp(float2(uv.x+d.x,top-abs(d.y)),0.0,1.0),0);
+            below+=w*sourceTex.SampleLevel(linearClamp,clamp(float2(uv.x+d.x,bottom+abs(d.y)),0.0,1.0),0);
+            total+=w;
+        }
+        fill=lerp(lerp(above,below,t)/total,fill,saturate(weight/3.0));
+    }
+    // The letter itself, or a darker pixel close to one (its outline)
+    const float fillL=dot(fill.rgb,float3(0.2126,0.7152,0.0722));
+    const float dark=smoothstep(0.015,0.06,fillL-dot(color.rgb,float3(0.2126,0.7152,0.0722)));
+    const float letters=gate*max(smoothstep(0.05,0.4,letter),dark*smoothstep(0.05,0.4,near));
+    const float4 cleaned=lerp(color,fill,letters);
+    // Behind the Turkish: the clean picture around, softly blurred and a little darker (frosted glass)
+    const float frost=0.9*soft;
+    amount=max(letters,frost);
+    const float4 glass=fw>0.05?frosted/fw:fill;
+    return lerp(cleaned,float4(glass.rgb*0.78,cleaned.a),frost);
+}
+
 // Under one 8-bit step of noise: dark soft gradients without visible bands
 float AmbientDither(float2 pos)
 {
@@ -158,10 +286,16 @@ float4 psMain(VSOut input) : SV_Target
         }
     }
     float4 color;
+    float covered=0;
     if(ambient>0)color=AmbientSample(uv,(flags>>6)&3,ambientDist,input.pos.xy);
     else{
-        uv=PresentationSourceUv(uv,(flags>>6)&3);
+        const uint rotation=(flags>>6)&3;
+        uv=PresentationSourceUv(uv,rotation);
         color=(flags&2)?FineSample(uv):sourceTex.SampleLevel(linearClamp,uv,0);
+        if(curve1.w>0&&!(flags&256)){
+            const float aspect=(rotation&1)?srcDims.y/max(srcDims.x,1.0):srcDims.x/max(srcDims.y,1.0);
+            color=SubtitleCover(color,uv,aspect,input.pos.xy,(uint(curve1.w+0.5)&16u)?0.5:0.7,covered);
+        }
     }
     if((flags&256)&&color.a>1e-6)color.rgb/=color.a;
     if(flags&32)color.rgb=HdrDecodePq(color.rgb);
@@ -173,6 +307,6 @@ float4 psMain(VSOut input) : SV_Target
     if(flags&1){float3 c=max(color.rgb,0);color.rgb=lerp(1.055*pow(c,1.0/2.4)-0.055,c*12.92,step(c,0.0031308));}
     if(flags&4)color.rgb=HdrEncodePq(color.rgb);
     if(flags&256)color.rgb*=color.a;
-    if(ambient>0)color.rgb+=AmbientDither(input.pos.xy)/255.0;
+    if(ambient>0||covered>0)color.rgb+=AmbientDither(input.pos.xy)/255.0;
     return color;
 }

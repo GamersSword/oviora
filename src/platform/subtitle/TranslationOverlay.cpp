@@ -241,20 +241,8 @@ bool Overlay::update(const OverlayState &s, const engine::PreviewView &view, dou
 
         if (!s.text.isEmpty() && !s.selecting) {
             Font font(&family, float(fontPx), FontStyleRegular, UnitPixel);
-            // Covers over the original rows (one tight box per English row)
-            if (s.coverOriginal) {
-                QList<QRectF> covers;
-                for (const QVariant &v : s.rows)
-                    covers << v.toRectF();
-                if (covers.isEmpty() && hasBox)
-                    covers << s.textBox;
-                for (const QRectF &c : covers) {
-                    const QRectF r = toView(c);
-                    GraphicsPath path;
-                    roundedRect(path, snapped(QRectF(r.x() - pad, r.y() - pad * 0.5, r.width() + 2 * pad, r.height() + pad)), pad * 0.5);
-                    g.FillPath(&boxBrush, &path);
-                }
-            }
+            // The original rows are not boxed here: the video's present pass fills them from the picture around
+            // them every frame (SubtitleTranslator::refreshOverlay -> setSubtitleCover)
             // On a (nearly) opaque box the Turkish is drawn by GDI with ClearType, the way Windows
             // draws its own text: hinted, on whole pixels, sub-pixel sharp. GDI+'s grayscale
             // anti-aliasing (what the overlay used) left the letters visibly soft next to the
@@ -313,9 +301,11 @@ bool Overlay::update(const OverlayState &s, const engine::PreviewView &view, dou
                 const double tw = std::ceil(textWidth(lines.at(i)));
                 const double boxW = std::ceil(tw + 2 * pad);
                 const QRectF box = snapped(QRectF(anchor.center().x() - boxW / 2, blockTop + i * lineH, boxW, lineH));
-                GraphicsPath path;
-                roundedRect(path, box, pad * 0.5);
-                g.FillPath(&boxBrush, &path);
+                if (boxAlpha > 0) {
+                    GraphicsPath path;
+                    roundedRect(path, box, pad * 0.5);
+                    g.FillPath(&boxBrush, &path);
+                }
                 const double baseline = std::round(box.y() + (box.height() - cellPx) / 2 + ascentPx);
                 const double x = box.x() + std::round((box.width() - tw) / 2);
                 placed << Placed { box, x, baseline };
@@ -323,8 +313,26 @@ bool Overlay::update(const OverlayState &s, const engine::PreviewView &view, dou
                     continue;
                 const std::wstring line = wide(lines.at(i));
                 const PointF at(float(x), float(baseline - ascentPx));
-                g.DrawString(line.c_str(), int(line.size()), &font, PointF(at.X, at.Y + shadow), &plain, &raised);
-                g.DrawString(line.c_str(), int(line.size()), &font, at, &plain, &white);
+                if (boxAlpha >= 100) {
+                    g.DrawString(line.c_str(), int(line.size()), &font, PointF(at.X, at.Y + shadow), &plain, &raised);
+                    g.DrawString(line.c_str(), int(line.size()), &font, at, &plain, &white);
+                    continue;
+                }
+                // On the picture itself: white with a black outline and a soft shadow, the way the game writes its own
+                GraphicsPath textPath;
+                textPath.AddString(line.c_str(), int(line.size()), &family, FontStyleRegular, float(fontPx), at, &plain);
+                Matrix down;
+                down.Translate(0, shadow);
+                GraphicsPath shadowPath;
+                shadowPath.AddString(line.c_str(), int(line.size()), &family, FontStyleRegular, float(fontPx), at, &plain);
+                shadowPath.Transform(&down);
+                Pen soft(Color(0x70, 0, 0, 0), float(std::max(3.0, fontPx / 5.0)));
+                soft.SetLineJoin(LineJoinRound);
+                g.DrawPath(&soft, &shadowPath);
+                Pen outline(Color(0xf0, 0, 0, 0), float(std::max(2.0, fontPx / 9.0)));
+                outline.SetLineJoin(LineJoinRound);
+                g.DrawPath(&outline, &textPath);
+                g.FillPath(&white, &textPath);
             }
             if (clearType) {
                 // White on opaque black gives each colour channel its own coverage. Over the box:

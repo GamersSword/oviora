@@ -1078,54 +1078,6 @@ Item {
                 font.pixelSize: 11
                 color: Tema.faint
             }
-            // "Ekranı çevir": every English text on the picture once (menus, letters, item texts), in Turkish below
-            DrawerItem {
-                id: screenTranslateRow
-                readonly property string st: subtitles.screenState || ""
-                visible: subtitles.available && menu.statsShown
-                text: qsTr("Ekranı çevir")
-                glyph: "chat"
-                value: st === "reading" ? qsTr("okunuyor…") : st === "translating" ? qsTr("çevriliyor…") : ""
-                onClicked: subtitles.translateScreen()
-            }
-            Label {
-                Layout.fillWidth: true
-                visible: screenTranslateRow.visible && screenTranslateRow.st === "error"
-                textFormat: Text.PlainText
-                wrapMode: Text.WordWrap
-                text: subtitles.screenError || ""
-                font.family: Tema.body
-                font.pixelSize: 13
-                color: Tema.warm
-            }
-            Repeater {
-                model: screenTranslateRow.visible && screenTranslateRow.st === "done" ? (subtitles.screenRows || []) : []
-                delegate: ColumnLayout {
-                    required property var modelData
-                    Layout.fillWidth: true
-                    Layout.leftMargin: 8
-                    spacing: 0
-                    Label {
-                        Layout.fillWidth: true
-                        textFormat: Text.PlainText
-                        wrapMode: Text.WordWrap
-                        text: modelData.tr || modelData.en
-                        font.family: Tema.body
-                        font.pixelSize: 14
-                        color: Tema.text
-                    }
-                    Label {
-                        Layout.fillWidth: true
-                        visible: !!modelData.tr
-                        textFormat: Text.PlainText
-                        wrapMode: Text.WordWrap
-                        text: modelData.en
-                        font.family: Tema.body
-                        font.pixelSize: 11
-                        color: Tema.faint
-                    }
-                }
-            }
             DrawerItem {
                 id: settingsRow
                 text: qsTr("Ayarlar")

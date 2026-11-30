@@ -322,8 +322,8 @@ struct GraphicsPass {
     UINT increment = 0;
 
     // `constantCount` is the number of 32-bit root constants the pass declares at b0.
-    // PresentBlit declares 16 including the optional HDR curve; callers write
-    // all 16, including neutral values when the curve flag is off.
+    // PresentBlit declares 32 (the HDR curve, ambient bars, subtitle rows); callers write
+    // all 32, including neutral values when a feature is off.
     bool create(ID3D12Device* device, const std::vector<uint8_t>& vs,
                 const std::vector<uint8_t>& ps, UINT heapSlots, DXGI_FORMAT outputFormat=DXGI_FORMAT_R8G8B8A8_UNORM,
                 UINT constantCount=16)
