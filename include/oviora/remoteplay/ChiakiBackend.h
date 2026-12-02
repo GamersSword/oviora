@@ -117,6 +117,9 @@ public:
         MediaRelayCallbacks relay={});
     BackendResult stop(); // Does not call PS5 goto_bed; must precede inbox.finishStop().
     BackendResult requestIdr();
+    // The loss of the line after this app (the web gateway's browser), 0..1: reported to the console with our own so its
+    // encoder follows that line too (within the 5 % reported-loss cap). Only while the stream is up.
+    BackendResult setDownstreamLoss(double share);
     // Oviora: puts the PS5 into rest mode (the ctrl channel sends it; the console then ends
     // the session). The caller stops the session a moment later so the message leaves first.
     BackendResult gotoBed();

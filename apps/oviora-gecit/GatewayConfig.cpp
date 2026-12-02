@@ -69,7 +69,9 @@ GatewayConfig::GatewayConfig(GatewayConfig&& other) noexcept
       udpEnd(other.udpEnd),
       stunServers(std::move(other.stunServers)),
       maxSessions(other.maxSessions),
-      maxViewerMbps(other.maxViewerMbps),
+      uplinkKbps(other.uplinkKbps),
+      nodeName(std::move(other.nodeName)),
+      publicAddress(std::move(other.publicAddress)),
       gatewayKey(std::move(other.gatewayKey)) {
     other.wipeKey();
 }
@@ -83,7 +85,9 @@ GatewayConfig& GatewayConfig::operator=(GatewayConfig&& other) noexcept {
     udpEnd = other.udpEnd;
     stunServers = std::move(other.stunServers);
     maxSessions = other.maxSessions;
-    maxViewerMbps = other.maxViewerMbps;
+    uplinkKbps = other.uplinkKbps;
+    nodeName = std::move(other.nodeName);
+    publicAddress = std::move(other.publicAddress);
     gatewayKey = std::move(other.gatewayKey);
     other.wipeKey();
     return *this;
@@ -91,6 +95,50 @@ GatewayConfig& GatewayConfig::operator=(GatewayConfig&& other) noexcept {
 
 void GatewayConfig::wipeKey() noexcept {
     secureZeroString(gatewayKey);
+}
+
+bool isValidNodeName(std::string_view name) noexcept {
+    if (name.empty() || name.size() > 32) return false;
+    for (std::size_t i = 0; i < name.size(); ++i) {
+        const char c = name[i];
+        const bool alnum = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
+        if (!alnum && !(i > 0 && c == '-')) return false;
+    }
+    return true;
+}
+
+bool isValidIpAddress(std::string_view text) noexcept {
+    if (text.empty() || text.size() > 45) return false;
+    if (text.find(':') == std::string_view::npos) {
+        // IPv4: four decimal parts 0..255, no leading zeros
+        int parts = 0;
+        std::size_t pos = 0;
+        while (pos <= text.size()) {
+            const auto dot = text.find('.', pos);
+            const std::string_view part = text.substr(pos, dot == std::string_view::npos ? std::string_view::npos : dot - pos);
+            if (part.empty() || part.size() > 3 || (part.size() > 1 && part[0] == '0')) return false;
+            unsigned v = 0;
+            for (const char c : part) {
+                if (c < '0' || c > '9') return false;
+                v = v * 10 + unsigned(c - '0');
+            }
+            if (v > 255) return false;
+            ++parts;
+            if (dot == std::string_view::npos) break;
+            pos = dot + 1;
+        }
+        return parts == 4;
+    }
+    // IPv6: hex groups and colons (an embedded IPv4 tail allowed), at most one "::"
+    int groups = 0;
+    for (const char c : text) {
+        const bool hex = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+        if (!hex && c != ':' && c != '.') return false;
+        if (c == ':') ++groups;
+    }
+    const auto dbl = text.find("::");
+    if (dbl != std::string_view::npos && text.find("::", dbl + 1) != std::string_view::npos) return false;
+    return groups >= 2 && groups <= 7;
 }
 
 bool parseGatewayIniText(std::string_view text,
@@ -134,7 +182,23 @@ bool parseGatewayIniText(std::string_view text,
                 if (error) *error = "gecit.ini api bos olamaz";
                 return false;
             }
+            if (val.rfind("http://", 0) != 0 && val.rfind("https://", 0) != 0) {
+                if (error) *error = "gecit.ini api http:// ya da https:// ile baslamali";
+                return false;
+            }
             out.apiUrl = std::string(val);
+        } else if (key == "dugum") {
+            if (!isValidNodeName(val)) {
+                if (error) *error = "gecit.ini dugum gecersiz (kucuk harf, rakam, tire; en cok 32)";
+                return false;
+            }
+            out.nodeName = std::string(val);
+        } else if (key == "genel_adres") {
+            if (!val.empty() && !isValidIpAddress(val)) {
+                if (error) *error = "gecit.ini genel_adres bir IP adresi olmali";
+                return false;
+            }
+            out.publicAddress = std::string(val);
         } else if (key == "anahtar_dosyasi") {
             if (val.empty()) {
                 if (error) *error = "gecit.ini anahtar_dosyasi bos olamaz";
@@ -164,18 +228,18 @@ bool parseGatewayIniText(std::string_view text,
             }
         } else if (key == "en_cok_oturum") {
             std::size_t n = 0;
-            if (!parseSize(val, n) || n == 0 || n > 64) {
-                if (error) *error = "gecit.ini en_cok_oturum 1..64 olmali";
+            if (!parseSize(val, n) || n == 0 || n > 200) {
+                if (error) *error = "gecit.ini en_cok_oturum 1..200 olmali";
                 return false;
             }
             out.maxSessions = n;
-        } else if (key == "en_cok_izleyici_mbps") {
-            std::size_t mbps = 0;
-            if (!parseSize(val, mbps) || mbps == 0 || mbps > 100000) {
-                if (error) *error = "gecit.ini en_cok_izleyici_mbps 1..100000 olmali";
+        } else if (key == "uplink_kbps") {
+            std::size_t kbps = 0;
+            if (!parseSize(val, kbps) || kbps < 1000 || kbps > 100000000) {
+                if (error) *error = "gecit.ini uplink_kbps 1000..100000000 olmali";
                 return false;
             }
-            out.maxViewerMbps = mbps;
+            out.uplinkKbps = kbps;
         }
     }
     return true;
@@ -192,8 +256,10 @@ bool loadGatewayConfig(const std::filesystem::path& iniPath,
     out.udpBegin = 50000;
     out.udpEnd = 50100;
     out.stunServers = {"stun:stun.l.google.com:19302"};
-    out.maxSessions = 4;
-    out.maxViewerMbps = 700;
+    out.maxSessions = 40;
+    out.uplinkKbps = 1000000;
+    out.nodeName = "ana";
+    out.publicAddress.clear();
 
     std::error_code ec;
     if (std::filesystem::exists(iniPath, ec)) {

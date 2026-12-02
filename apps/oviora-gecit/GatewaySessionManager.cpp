@@ -7,7 +7,10 @@
 #include "oviora/remoteplay/StreamRecovery.h"
 
 #include <QMetaObject>
+#include <winsock2.h>
+#include <ws2ipdef.h>
 #include <windows.h>
+#include <iphlpapi.h>
 
 #include <algorithm>
 #include <atomic>
@@ -16,9 +19,32 @@
 #include <fstream>
 #include <format>
 #include <thread>
+#include <utility>
+
+#pragma comment(lib, "iphlpapi.lib")
 
 namespace oviora::gecit {
 namespace {
+
+std::atomic<int> g_mockOwnerExitDelayMs{0};
+
+// Bytes the server's network cards sent so far (hardware interfaces that are up, no loopback or filter layers);
+// nullopt when Windows does not tell
+std::optional<std::uint64_t> nicOutOctets() {
+    PMIB_IF_TABLE2 table = nullptr;
+    if (GetIfTable2(&table) != NO_ERROR || !table) return std::nullopt;
+    std::uint64_t sum = 0;
+    bool any = false;
+    for (ULONG i = 0; i < table->NumEntries; ++i) {
+        const MIB_IF_ROW2& row = table->Table[i];
+        if (row.Type == IF_TYPE_SOFTWARE_LOOPBACK || row.OperStatus != IfOperStatusUp) continue;
+        if (!row.InterfaceAndOperStatusFlags.HardwareInterface || row.InterfaceAndOperStatusFlags.FilterInterface) continue;
+        sum += row.OutOctets;
+        any = true;
+    }
+    FreeMibTable(table);
+    return any ? std::optional<std::uint64_t>(sum) : std::nullopt;
+}
 
 std::string mapFailureMessage(const oviora::remoteplay::NativeSnapshot& native,
                               const oviora::remoteplay::SessionInbox::Snapshot& inbox) {
@@ -49,22 +75,101 @@ std::string mapFailureMessage(const oviora::remoteplay::NativeSnapshot& native,
     return "PS5 bağlantısı kurulamadı veya kesildi.";
 }
 
-std::vector<AnnexBTestFrame> loadMockH264(const std::filesystem::path& path) {
+// Contract v3 G: how long the PS5 start waits for the browser's offer to pick the codec.
+constexpr auto kCodecDecisionWait = std::chrono::milliseconds(2000);
+
+std::vector<AnnexBTestFrame> loadMockStream(const std::filesystem::path& path, VideoCodec codec) {
     std::ifstream f(path, std::ios::binary);
     if (!f) return {};
     std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
-    return splitAnnexBFrames(bytes);
+    return splitAnnexBFrames(bytes, codec);
+}
+
+bool isHevcPath(const std::filesystem::path& path) {
+    std::string ext = path.extension().string();
+    for (char& c : ext) c = static_cast<char>((c >= 'A' && c <= 'Z') ? c - 'A' + 'a' : c);
+    return ext == ".h265" || ext == ".hevc" || ext == ".265";
 }
 
 } // namespace
 
+CapacityEstimator::CapacityEstimator(std::uint64_t uplinkKbps, std::size_t maxSessions)
+    : uplinkKbps_(std::max<std::uint64_t>(uplinkKbps, 1000)), maxSessions_(maxSessions) {}
+
+std::uint64_t CapacityEstimator::reserveKbps(std::uint32_t sessionKbps) {
+    return static_cast<std::uint64_t>(std::ceil(double(sessionKbps) * kReserveFactor));
+}
+
+bool CapacityEstimator::sessionCongested(int rttMs, int bestRttMs, double loss) {
+    if (loss > 0.10) return true;
+    return rttMs > 0 && bestRttMs > 0 && rttMs > std::max(bestRttMs * 2, bestRttMs + 80);
+}
+
+void CapacityEstimator::tick(double seconds, std::uint64_t sessionBytes, std::optional<std::uint64_t> nicBytes,
+                             std::uint64_t reservedKbps, std::size_t sessions, std::size_t congestedSessions) {
+    reservedKbps_ = reservedKbps;
+    sessions_ = sessions;
+    if (seconds <= 0.05) return;
+    window_.push_back({seconds, sessionBytes, nicBytes});
+    double total = 0.0;
+    for (const auto& w : window_) total += w.seconds;
+    while (window_.size() > 1 && total - window_.front().seconds >= kWindowSeconds) {
+        total -= window_.front().seconds;
+        window_.pop_front();
+    }
+    const CapacityReport now = report();
+    // Full line: many sessions suffer at once (not one player's weak home line), or the card sends near the port speed
+    const bool manySuffer = sessions >= 3 && congestedSessions >= 2 && double(congestedSessions) > 0.3 * double(sessions);
+    const bool cardFull = now.nicUpKbps > 0 && double(now.nicUpKbps) >= 0.9 * double(uplinkKbps_);
+    saturated_ = manySuffer || cardFull;
+    if (saturated_) {
+        const std::uint64_t out = std::max(now.nicUpKbps, now.measuredUpKbps);
+        if (out > 0) {
+            const auto clean = static_cast<std::uint64_t>(std::llround(double(out) * 0.9));
+            cleanKbps_ = cleanKbps_ ? std::min(*cleanKbps_, clean) : clean;
+        }
+    } else if (cleanKbps_) {
+        const auto grown = static_cast<std::uint64_t>(double(*cleanKbps_) * 1.1) + 1;
+        if (grown >= uplinkKbps_) {
+            cleanKbps_.reset();
+        } else {
+            cleanKbps_ = grown;
+        }
+    }
+}
+
+CapacityReport CapacityEstimator::report() const {
+    CapacityReport r;
+    double seconds = 0.0, nicSeconds = 0.0;
+    std::uint64_t bytes = 0, nic = 0;
+    for (const auto& w : window_) {
+        seconds += w.seconds;
+        bytes += w.sessionBytes;
+        if (w.nicBytes) {
+            nicSeconds += w.seconds;
+            nic += *w.nicBytes;
+        }
+    }
+    r.measuredUpKbps = seconds > 0.05 ? static_cast<std::uint64_t>(double(bytes) * 8.0 / 1000.0 / seconds) : 0;
+    r.nicUpKbps = nicSeconds > 0.05 ? static_cast<std::uint64_t>(double(nic) * 8.0 / 1000.0 / nicSeconds) : 0;
+    const std::uint64_t line = cleanKbps_ ? std::min(uplinkKbps_, *cleanKbps_) : uplinkKbps_;
+    r.capKbps = static_cast<std::uint64_t>(std::llround(double(line) * kBudgetShare));
+    r.usedKbps = reservedKbps_;
+    r.sessions = sessions_;
+    r.maxSessions = maxSessions_;
+    r.saturated = saturated_;
+    return r;
+}
+
 struct GatewaySessionManager::ActiveSession {
     std::string wsid;
     std::string shortId;
+    std::uint64_t reservedKbps = 0;
+    int bestRttMs = -1;
     std::shared_ptr<WebRtcGatewaySession> webrtc;
 
     std::mutex cacheMutex;
-    H264RelayCache h264Cache;
+    VideoRelayCache videoCache; // Codec set once the session's codec is decided
 
     std::mutex inputMutex;
     KumandaSeqTracker seqTracker;
@@ -93,24 +198,59 @@ GatewaySessionManager::GatewaySessionManager(const GatewayConfig& config,
       config_(config),
       php_(phpClient),
       mockH264Path_(std::move(mockH264Path)),
-      statsTimer_(new QTimer(this)) {
+      statsTimer_(new QTimer(this)),
+      capacity_(config.uplinkKbps, config.maxSessions),
+      lastNicOctets_(nicOutOctets()) {
     if (!mockH264Path_.empty()) {
-        mockFrames_ = loadMockH264(mockH264Path_);
-        oviora::log::info("gecit", std::format("deneme-kaynak yuklendi kare={} yol_ok={}",
-                                               mockFrames_.size(), !mockFrames_.empty()));
+        // `--deneme-kaynak x.h264` (or x.h265): the sibling with the other extension, when present, is the
+        // other codec's stream, so the mock follows the same codec decision as a PS5 session.
+        const bool hevcFirst = isHevcPath(mockH264Path_);
+        auto sibling = mockH264Path_;
+        sibling.replace_extension(hevcFirst ? ".h264" : ".h265");
+        const auto& h264Path = hevcFirst ? sibling : mockH264Path_;
+        const auto& h265Path = hevcFirst ? mockH264Path_ : sibling;
+        std::error_code ec;
+        mockFrames_ = loadMockStream(h264Path, VideoCodec::H264);
+        if (std::filesystem::exists(h265Path, ec)) mockFramesH265_ = loadMockStream(h265Path, VideoCodec::H265);
+        oviora::log::info("gecit", std::format("deneme-kaynak yuklendi kare={} h265_kare={} yol_ok={}",
+                                               mockFrames_.size(), mockFramesH265_.size(),
+                                               !mockFrames_.empty() || !mockFramesH265_.empty()));
     }
     statsTimer_->setInterval(5000);
     connect(statsTimer_, &QTimer::timeout, this, &GatewaySessionManager::publishStats);
     statsTimer_->start();
+    // PHP admits by this report: the first one right away, then with every stats tick
+    QTimer::singleShot(0, this, [this]() {
+        if (!shuttingDown_) php_.sendCapacity(capacityReport());
+    });
 }
 
 GatewaySessionManager::~GatewaySessionManager() {
-    shutdownAll();
+    if (!shutdownAll()) {
+        // A session thread is stuck inside the PS5 library and still points at this object: end the process now
+        oviora::log::error("gecit", "oturum is parcaciklari durmadi, surec sonlandiriliyor");
+        oviora::Logger::instance().flush();
+        TerminateProcess(GetCurrentProcess(), 4);
+    }
 }
 
 std::size_t GatewaySessionManager::activeCount() const {
     std::lock_guard lock(sessionsMutex_);
     return sessions_.size();
+}
+
+std::size_t GatewaySessionManager::pendingStops() const {
+    std::lock_guard lock(reapers_->mutex);
+    return reapers_->running;
+}
+
+CapacityReport GatewaySessionManager::capacityReport() const {
+    std::lock_guard lock(capacityMutex_);
+    return capacity_.report();
+}
+
+void GatewaySessionManager::setMockOwnerExitDelayForTest(std::chrono::milliseconds delay) {
+    g_mockOwnerExitDelayMs.store(static_cast<int>(delay.count()));
 }
 
 void GatewaySessionManager::handleJobs(std::vector<GwJob> jobs) {
@@ -124,18 +264,6 @@ void GatewaySessionManager::handleJobs(std::vector<GwJob> jobs) {
             break;
         case GwJob::Type::Stop:
             stopSession(job.stop.wsid, job.stop.reason, true);
-            break;
-        case GwJob::Type::IzletStart:
-            startIzletBroadcast(job.izletStart);
-            break;
-        case GwJob::Type::IzleJoin:
-            joinIzletViewer(job.izleJoin);
-            break;
-        case GwJob::Type::IzleLeave:
-            leaveIzletViewer(job.izleLeave.iid, job.izleLeave.reason, true);
-            break;
-        case GwJob::Type::IzletStop:
-            stopIzletBroadcast(job.izletStop.yid, job.izletStop.reason, true);
             break;
         }
     }
@@ -177,6 +305,7 @@ void GatewaySessionManager::startSession(GwStartJob job) {
     auto session = std::make_shared<ActiveSession>();
     session->wsid = job.wsid;
     session->shortId = shortId;
+    session->reservedKbps = CapacityEstimator::reserveKbps(job.bitrateKbps);
 
     WebRtcSessionCallbacks cb;
     cb.onLocalSignal = [this, wsid = job.wsid](const std::string& signalJson) {
@@ -215,14 +344,22 @@ void GatewaySessionManager::startSession(GwStartJob job) {
     };
 
     session->webrtc = std::make_shared<WebRtcGatewaySession>(job.wsid, config_, std::move(cb));
+    // Contract v3 G: before any signal of this wsid is handled (same thread), so the first offer decides.
+    const VideoCodec wantedCodec = parseVideoCodec(job.codec).value_or(VideoCodec::H264);
+    session->webrtc->setRequestedVideoCodec(wantedCodec);
 
     {
         std::lock_guard lock(sessionsMutex_);
         sessions_.emplace(job.wsid, session);
     }
 
-    oviora::log::info("gecit", std::format("wsid={} starting ({}x{}@{} {}kbps mock={})",
-                                           shortId, job.width, job.height, job.fps, job.bitrateKbps, mockMode));
+    // The ladder step snapped to what the PS5 can produce, for both sources; the congestion check suggests the next
+    // lower step from it
+    normalizeStartVideo(job);
+    session->webrtc->setVideoProfileHint(job.width, job.height, job.fps, job.bitrateKbps);
+    oviora::log::info("gecit", std::format("wsid={} starting ({}x{}@{} {}kbps codec={} mock={})",
+                                           shortId, job.width, job.height, job.fps, job.bitrateKbps,
+                                           videoCodecName(wantedCodec), mockMode));
     php_.sendState(job.wsid, "baglaniyor", "");
 
     session->ownerThread = std::jthread([this, session, startJob = std::move(job), mockMode](std::stop_token) mutable {
@@ -235,46 +372,10 @@ void GatewaySessionManager::startSession(GwStartJob job) {
 }
 
 void GatewaySessionManager::signalSession(const GwSignalJob& job) {
-    if (job.targetKind == SignalTargetKind::Yid) {
-        std::shared_ptr<IzletBroadcastSession> b;
-        {
-            std::lock_guard lock(sessionsMutex_);
-            const auto it = izletBroadcasts_.find(job.targetId);
-            if (it == izletBroadcasts_.end()) return;
-            b = it->second;
-        }
-        std::string err;
-        if (!b->handlePublisherSignal(job.data, &err)) {
-            oviora::log::warn("izlet-sfu", std::format("yid={} pub signal rejected: {}", shortWsid(job.targetId), err));
-            php_.sendStateFor("yid", job.targetId, "hata", "WebRTC sinyalleşme hatası.");
-            stopIzletBroadcast(job.targetId, "publisher signal error", false);
-        }
-        return;
-    }
-
-    if (job.targetKind == SignalTargetKind::Iid) {
-        std::shared_ptr<IzletBroadcastSession> b;
-        {
-            std::lock_guard lock(sessionsMutex_);
-            const auto vIt = viewerToBroadcast_.find(job.targetId);
-            if (vIt == viewerToBroadcast_.end()) return;
-            const auto bIt = izletBroadcasts_.find(vIt->second);
-            if (bIt == izletBroadcasts_.end()) return;
-            b = bIt->second;
-        }
-        std::string err;
-        if (!b->handleViewerSignal(job.targetId, job.data, &err)) {
-            oviora::log::warn("izlet-sfu", std::format("iid={} viewer signal rejected: {}", shortWsid(job.targetId), err));
-            php_.sendStateFor("iid", job.targetId, "hata", "İzleyici WebRTC sinyalleşme hatası.");
-            leaveIzletViewer(job.targetId, "viewer signal error", false);
-        }
-        return;
-    }
-
     std::shared_ptr<ActiveSession> session;
     {
         std::lock_guard lock(sessionsMutex_);
-        const auto it = sessions_.find(job.targetId);
+        const auto it = sessions_.find(job.wsid);
         if (it == sessions_.end()) return;
         session = it->second;
     }
@@ -305,16 +406,46 @@ void GatewaySessionManager::stopSession(const std::string& wsid, const std::stri
     session->stopRequested.store(true);
     session->endedByGateway.store(true);
     if (session->webrtc) {
+        // What it sent since the last stats tick still counts in the measured output
+        const auto st = session->webrtc->stats();
+        const std::uint64_t total = st.videoBytesSent + st.audioBytesSent;
+        {
+            std::lock_guard lock(capacityMutex_);
+            stoppedBytes_ += total >= session->lastStatsBytes ? total - session->lastStatsBytes : 0;
+        }
         session->webrtc->sendState("bitti");
-        session->webrtc->close();
-    }
-    if (session->ownerThread.joinable()) {
-        session->ownerThread.request_stop();
-        session->ownerThread.join();
     }
     if (notifyPhp) {
         php_.sendState(wsid, "bitti", "");
     }
+    // Closing WebRTC and waiting for the PS5 side (backend.stop() can take long) happen off this thread: gw_poll and
+    // every other session go on meanwhile (a stuck stop used to silence the gateway for PHP and fail all sessions)
+    reapAsync(std::move(session));
+}
+
+void GatewaySessionManager::reapAsync(std::shared_ptr<ActiveSession> session) {
+    {
+        std::lock_guard lock(reapers_->mutex);
+        ++reapers_->running;
+    }
+    std::thread([state = reapers_, s = std::move(session)]() mutable {
+        const auto began = std::chrono::steady_clock::now();
+        if (s->webrtc) s->webrtc->close();
+        if (s->ownerThread.joinable()) {
+            s->ownerThread.request_stop();
+            s->ownerThread.join();
+        }
+        const auto tookMs = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - began).count();
+        if (tookMs >= 2000) {
+            oviora::log::warn("gecit", std::format("wsid={} stop took {} ms", s->shortId, tookMs));
+        }
+        s.reset();
+        {
+            std::lock_guard lock(state->mutex);
+            --state->running;
+        }
+        state->cv.notify_all();
+    }).detach();
 }
 
 void GatewaySessionManager::publishStats() {
@@ -324,25 +455,27 @@ void GatewaySessionManager::publishStats() {
         double fps = 0.0;
         int rttMs = -1;
         double loss = 0.0;
-    };
-    struct IzletEntry {
-        std::string yid;
-        int kbps = 0;
-        int viewers = 0;
-        int lost = 0;
-        int inKbps = 0;
+        std::string codec;  // what the session really sends ("" until decided)
     };
     std::vector<Entry> batch;
-    std::vector<IzletEntry> izletBatch;
     const auto now = std::chrono::steady_clock::now();
+    std::uint64_t sentBytes = 0;
+    std::uint64_t reservedKbps = 0;
+    std::size_t congested = 0;
+    std::size_t sessionCount = 0;
     {
         std::lock_guard lock(sessionsMutex_);
         batch.reserve(sessions_.size());
+        sessionCount = sessions_.size();
         for (const auto& [wsid, s] : sessions_) {
             const auto st = s->webrtc->stats();
             const double sec = std::chrono::duration<double>(now - s->lastStatsAt).count();
             const std::uint64_t totalBytes = st.videoBytesSent + st.audioBytesSent;
             const std::uint64_t deltaBytes = totalBytes >= s->lastStatsBytes ? totalBytes - s->lastStatsBytes : 0;
+            sentBytes += deltaBytes;
+            reservedKbps += s->reservedKbps;
+            if (st.rttMs > 0 && (s->bestRttMs <= 0 || st.rttMs < s->bestRttMs)) s->bestRttMs = st.rttMs;
+            if (CapacityEstimator::sessionCongested(st.rttMs, s->bestRttMs, std::max(s->lastPs5Loss.load(), st.rrLoss))) ++congested;
             const std::uint64_t deltaFrames = st.videoFramesSent >= s->lastStatsFrames ? st.videoFramesSent - s->lastStatsFrames : 0;
             const int kbps = sec > 0.05 ? static_cast<int>(std::llround((double(deltaBytes) * 8.0 / 1000.0) / sec)) : 0;
             const double fps = sec > 0.05 ? (double(deltaFrames) / sec) : 0.0;
@@ -350,182 +483,65 @@ void GatewaySessionManager::publishStats() {
             s->lastStatsBytes = totalBytes;
             s->lastStatsFrames = st.videoFramesSent;
 
-            batch.push_back({wsid, kbps, std::round(fps * 10.0) / 10.0, st.rttMs, s->lastPs5Loss.load()});
+            // The browser's own loss (its receiver reports) when known, else what the PS5 path lost
+            const double loss = st.rrLoss >= 0.0 ? st.rrLoss : s->lastPs5Loss.load();
+            const auto codec = s->webrtc->videoCodec();
+            batch.push_back({wsid, kbps, std::round(fps * 10.0) / 10.0, st.rttMs, loss,
+                             codec ? (*codec == VideoCodec::H265 ? "h265" : "h264") : ""});
             oviora::log::info("gecit-stats", std::format("wsid={} kbps={} fps={:.1f} rttMs={} loss={:.3f}",
                                                          s->shortId, kbps, fps, st.rttMs, s->lastPs5Loss.load()));
         }
-
-        const double izletSec = std::chrono::duration<double>(now - lastIzletStatsAt_).count();
-        lastIzletStatsAt_ = now;
-        izletBatch.reserve(izletBroadcasts_.size());
-        for (const auto& [yid, b] : izletBroadcasts_) {
-            const auto st = b->collectStats(izletSec);
-            izletBatch.push_back({yid, st.outboundKbps, st.viewers, st.lostPackets, st.publisherKbps});
-            oviora::log::info("izlet-stats", std::format("yid={} kbps={} viewers={} inKbps={} lost={}",
-                                                         shortWsid(yid), st.outboundKbps, st.viewers, st.publisherKbps, st.lostPackets));
-        }
     }
     for (const auto& e : batch) {
-        php_.sendStats(e.wsid, e.kbps, e.fps, e.rttMs, e.loss);
-    }
-    for (const auto& iz : izletBatch) {
-        php_.sendIzletStats(iz.yid, iz.kbps, iz.viewers, iz.lost, iz.inKbps);
-    }
-}
-
-void GatewaySessionManager::startIzletBroadcast(const GwIzletStartJob& job) {
-    if (shuttingDown_) return;
-    const std::string shortId = shortWsid(job.yid);
-    const auto codecOpt = parseIzletCodec(job.codec);
-    if (!codecOpt) {
-        oviora::log::warn("izlet-sfu", std::format("yid={} unsupported codec {}", shortId, job.codec));
-        php_.sendStateFor("yid", job.yid, "hata", "Desteklenmeyen video codec'i.");
-        return;
+        php_.sendStats(e.wsid, e.kbps, e.fps, e.rttMs, e.loss, e.codec);
     }
 
+    // The admission budget (sozlesme 2 B): what went out on the sessions and on the card, over the last ~10 s
+    const auto nicNow = nicOutOctets();
+    CapacityReport cap;
     {
-        std::lock_guard lock(sessionsMutex_);
-        if (izletBroadcasts_.contains(job.yid)) {
-            oviora::log::warn("izlet-sfu", std::format("yid={} duplicate izlet_start ignored", shortId));
-            return;
+        std::lock_guard lock(capacityMutex_);
+        std::optional<std::uint64_t> nicDelta;
+        if (nicNow && lastNicOctets_ && *nicNow >= *lastNicOctets_) nicDelta = *nicNow - *lastNicOctets_;
+        lastNicOctets_ = nicNow;
+        const double sec = std::chrono::duration<double>(now - lastCapacityAt_).count();
+        lastCapacityAt_ = now;
+        const bool wasSaturated = capacity_.report().saturated;
+        capacity_.tick(sec, sentBytes + std::exchange(stoppedBytes_, 0), nicDelta, reservedKbps, sessionCount, congested);
+        cap = capacity_.report();
+        if (cap.saturated != wasSaturated) {
+            oviora::log::warn("gecit-kapasite", std::format("hat {} capKbps={} upKbps={} nicKbps={} oturum={} sikisik={}",
+                                                            cap.saturated ? "dolu" : "rahatladi", cap.capKbps, cap.measuredUpKbps,
+                                                            cap.nicUpKbps, cap.sessions, congested));
         }
     }
-
-    IzletBroadcastCallbacks cb;
-    cb.onPublisherSignal = [this](const std::string& yid, const std::string& jsonStr) {
-        QMetaObject::invokeMethod(this, [this, yid, jsonStr]() {
-            if (!shuttingDown_) php_.sendSignalFor("yid", yid, jsonStr);
-        }, Qt::QueuedConnection);
-    };
-    cb.onPublisherState = [this](const std::string& yid, const std::string& state, const std::string& err) {
-        QMetaObject::invokeMethod(this, [this, yid, state, err]() {
-            if (!shuttingDown_) php_.sendStateFor("yid", yid, state, err);
-        }, Qt::QueuedConnection);
-    };
-    cb.onPublisherEnded = [this](const std::string& yid, const std::string& reason) {
-        QMetaObject::invokeMethod(this, [this, yid, reason]() {
-            stopIzletBroadcast(yid, reason, true);
-        }, Qt::QueuedConnection);
-    };
-    cb.onViewerSignal = [this](const std::string& iid, const std::string& jsonStr) {
-        QMetaObject::invokeMethod(this, [this, iid, jsonStr]() {
-            if (!shuttingDown_) php_.sendSignalFor("iid", iid, jsonStr);
-        }, Qt::QueuedConnection);
-    };
-    cb.onViewerState = [this](const std::string& iid, const std::string& state, const std::string& err) {
-        QMetaObject::invokeMethod(this, [this, iid, state, err]() {
-            if (!shuttingDown_) php_.sendStateFor("iid", iid, state, err);
-        }, Qt::QueuedConnection);
-    };
-    cb.onViewerEnded = [this](const std::string&, const std::string& iid, const std::string& reason) {
-        QMetaObject::invokeMethod(this, [this, iid, reason]() {
-            leaveIzletViewer(iid, reason, true);
-        }, Qt::QueuedConnection);
-    };
-
-    auto broadcast = std::make_shared<IzletBroadcastSession>(job.yid, *codecOpt, config_, std::move(cb));
-    {
-        std::lock_guard lock(sessionsMutex_);
-        if (izletBroadcasts_.contains(job.yid)) return;
-        izletBroadcasts_.emplace(job.yid, broadcast);
-    }
-
-    oviora::log::info("izlet-sfu", std::format("yid={} started codec={}", shortId, izletCodecName(*codecOpt)));
-    php_.sendStateFor("yid", job.yid, "baglaniyor", "");
-}
-
-void GatewaySessionManager::joinIzletViewer(const GwIzleJoinJob& job) {
-    if (shuttingDown_) return;
-    std::shared_ptr<IzletBroadcastSession> broadcast;
-    double currentEstimatedOutMbps = 0.0;
-    {
-        std::lock_guard lock(sessionsMutex_);
-        if (viewerToBroadcast_.contains(job.iid)) {
-            return;
-        }
-        const auto it = izletBroadcasts_.find(job.yid);
-        if (it == izletBroadcasts_.end()) {
-            php_.sendStateFor("iid", job.iid, "hata", "Yayın bulunamadı veya sona erdi.");
-            return;
-        }
-        broadcast = it->second;
-        for (const auto& [_, b] : izletBroadcasts_) {
-            currentEstimatedOutMbps += b->estimatedInputMbps() * static_cast<double>(b->viewerCount());
-        }
-    }
-
-    if (!canAcceptViewerBandwidth(currentEstimatedOutMbps, broadcast->estimatedInputMbps(), config_.maxViewerMbps)) {
-        oviora::log::warn("izlet-sfu", std::format("iid={} rejected: bandwidth cap {} Mbps reached",
-                                                  shortWsid(job.iid), config_.maxViewerMbps));
-        php_.sendStateFor("iid", job.iid, "hata", "Sunucu izleyici çıkış kapasitesi dolu.");
-        return;
-    }
-
-    std::string err;
-    if (!broadcast->addViewer(job.iid, &err)) {
-        oviora::log::warn("izlet-sfu", std::format("iid={} rejected: {}", shortWsid(job.iid), err));
-        php_.sendStateFor("iid", job.iid, "hata", err.empty() ? "İzleyici eklenemedi." : err);
-        return;
-    }
-
-    {
-        std::lock_guard lock(sessionsMutex_);
-        viewerToBroadcast_[job.iid] = job.yid;
-    }
-    php_.sendStateFor("iid", job.iid, "baglaniyor", "");
-}
-
-void GatewaySessionManager::leaveIzletViewer(const std::string& iid, const std::string& reason, bool notifyPhp) {
-    std::shared_ptr<IzletBroadcastSession> broadcast;
-    {
-        std::lock_guard lock(sessionsMutex_);
-        const auto vIt = viewerToBroadcast_.find(iid);
-        if (vIt == viewerToBroadcast_.end()) return;
-        const std::string yid = vIt->second;
-        viewerToBroadcast_.erase(vIt);
-        const auto bIt = izletBroadcasts_.find(yid);
-        if (bIt != izletBroadcasts_.end()) {
-            broadcast = bIt->second;
-        }
-    }
-    if (broadcast) {
-        broadcast->removeViewer(iid, reason, notifyPhp);
-    }
-}
-
-void GatewaySessionManager::stopIzletBroadcast(const std::string& yid, const std::string& reason, bool notifyPhp) {
-    std::shared_ptr<IzletBroadcastSession> broadcast;
-    {
-        std::lock_guard lock(sessionsMutex_);
-        const auto it = izletBroadcasts_.find(yid);
-        if (it == izletBroadcasts_.end()) return;
-        broadcast = std::move(it->second);
-        izletBroadcasts_.erase(it);
-        for (auto vIt = viewerToBroadcast_.begin(); vIt != viewerToBroadcast_.end();) {
-            if (vIt->second == yid) {
-                vIt = viewerToBroadcast_.erase(vIt);
-            } else {
-                ++vIt;
-            }
-        }
-    }
-    oviora::log::info("izlet-sfu", std::format("yid={} stopping reason={}",
-                                              shortWsid(yid), reason.empty() ? "none" : reason));
-    if (broadcast) {
-        broadcast->closeAll(notifyPhp);
-    }
-    if (notifyPhp) {
-        php_.sendStateFor("yid", yid, "bitti", "");
-    }
+    if (!shuttingDown_) php_.sendCapacity(cap);
 }
 
 void GatewaySessionManager::runRealPs5Owner(const std::shared_ptr<ActiveSession>& session, GwStartJob job) {
+    // Contract v3 G: the PS5 is asked for the codec the browser's offer accepted. An H.264 job never waits;
+    // an H.265 one waits for the offer (normally already here) at most kCodecDecisionWait, then H.264.
+    const VideoCodec codec = parseVideoCodec(job.codec).value_or(VideoCodec::H264) == VideoCodec::H265
+        ? session->webrtc->waitForVideoCodec(kCodecDecisionWait)
+        : session->webrtc->lockVideoCodec(VideoCodec::H264);
+    if (session->stopRequested.load()) {
+        job.wipeToken();
+        return;
+    }
+    {
+        std::lock_guard cLock(session->cacheMutex);
+        session->videoCache.setCodec(codec);
+    }
+    oviora::log::info("gecit", std::format("wsid={} PS5 video codec {}", session->shortId, videoCodecName(codec)));
+
     oviora::remoteplay::NativeConnectRequest req;
-    req.video.width = (job.width == 1280 && job.height == 720) ? 1280u : 1920u;
-    req.video.height = (job.width == 1280 && job.height == 720) ? 720u : 1080u;
-    req.video.fps = (job.fps == 30) ? 30u : 60u;
+    // The ladder step (1080p/720p/540p, 30/60 fps) snapped to what the PS5 session can produce; the bit rate is what
+    // the admission budget counted
+    req.video.width = job.width;      // normalized in startSession
+    req.video.height = job.height;
+    req.video.fps = job.fps;
     req.video.bitrateKbps = std::clamp(job.bitrateKbps, 1000u, 100000u);
-    req.video.codec = oviora::remoteplay::Codec::H264; // Contract: always H.264.
+    req.video.codec = toRemoteplayCodec(codec); // H.264 or H.265 SDR, never HDR (contract v3 G)
     req.viewOnly = false;
     req.adaptiveResolution = false; // Contract: adaptive resolution off.
 
@@ -551,11 +567,11 @@ void GatewaySessionManager::runRealPs5Owner(const std::shared_ptr<ActiveSession>
         {
             std::lock_guard cLock(session->cacheMutex);
             if (kind == oviora::remoteplay::SampleKind::CodecConfig) {
-                session->h264Cache.setConfig(bytes);
+                session->videoCache.setConfig(bytes);
                 return;
             }
-            outPacket = session->h264Cache.processAccessUnit(bytes, idr, lostOrRecovered);
-            if (lostOrRecovered || (session->h264Cache.waitingForIdr() && !idr)) {
+            outPacket = session->videoCache.processAccessUnit(bytes, idr, lostOrRecovered);
+            if (lostOrRecovered || (session->videoCache.waitingForIdr() && !idr)) {
                 session->idrRequested.store(true, std::memory_order_relaxed);
             }
         }
@@ -606,6 +622,7 @@ void GatewaySessionManager::runRealPs5Owner(const std::shared_ptr<ActiveSession>
         &CloseHandle);
     auto nextController = std::chrono::steady_clock::now();
     auto lastIdrSent = std::chrono::steady_clock::now() - std::chrono::seconds(1);
+    auto nextLossReport = std::chrono::steady_clock::now();
 
     while (!session->stopRequested.load(std::memory_order_relaxed)) {
         const auto now = std::chrono::steady_clock::now();
@@ -613,8 +630,11 @@ void GatewaySessionManager::runRealPs5Owner(const std::shared_ptr<ActiveSession>
 
         if (session->idrRequested.exchange(false, std::memory_order_relaxed)) {
             if (now - lastIdrSent >= std::chrono::milliseconds(500)) {
-                (void)backend.requestIdr();
-                lastIdrSent = now;
+                // Refused while the PS5 stream is not up yet (PSN still punching): kept for when it is
+                if (backend.requestIdr().ok) lastIdrSent = now;
+                else session->idrRequested.store(true, std::memory_order_relaxed);
+            } else {
+                session->idrRequested.store(true, std::memory_order_relaxed);
             }
         }
 
@@ -631,6 +651,14 @@ void GatewaySessionManager::runRealPs5Owner(const std::shared_ptr<ActiveSession>
             }
             (void)backend.submitController(state);
             nextController = now + std::chrono::milliseconds(4);
+        }
+
+        // The browser's loss goes to the PS5 with the gateway's own, once a second: its encoder lowers the bit rate
+        // on a weak browser line without a reconnect (below 1 % is noise, not reported)
+        if (now >= nextLossReport) {
+            const double loss = session->webrtc->stats().rrLoss;
+            (void)backend.setDownstreamLoss(loss >= 0.01 ? loss : 0.0);
+            nextLossReport = now + std::chrono::seconds(1);
         }
 
         const auto fb = backend.takeFeedback();
@@ -682,7 +710,22 @@ void GatewaySessionManager::runRealPs5Owner(const std::shared_ptr<ActiveSession>
 
 void GatewaySessionManager::runMockSourceOwner(const std::shared_ptr<ActiveSession>& session, GwStartJob job) {
     job.wipeToken();
-    if (mockFrames_.empty()) {
+    // Same codec decision as a PS5 session when both streams exist; otherwise the one there is.
+    const bool wantH265 = parseVideoCodec(job.codec).value_or(VideoCodec::H264) == VideoCodec::H265;
+    VideoCodec codec = VideoCodec::H264;
+    if (wantH265 && !mockFramesH265_.empty() && !mockFrames_.empty()) {
+        codec = session->webrtc->waitForVideoCodec(kCodecDecisionWait);
+    } else {
+        const bool h265 = !mockFramesH265_.empty() && (wantH265 || mockFrames_.empty());
+        codec = session->webrtc->lockVideoCodec(h265 ? VideoCodec::H265 : VideoCodec::H264);
+    }
+    const auto& mockFrames = codec == VideoCodec::H265 ? mockFramesH265_ : mockFrames_;
+    {
+        std::lock_guard cLock(session->cacheMutex);
+        session->videoCache.setCodec(codec);
+    }
+    oviora::log::info("gecit", std::format("wsid={} mock video codec {}", session->shortId, videoCodecName(codec)));
+    if (mockFrames.empty()) {
         const std::string errMsg = "Deneme video dosyası yüklenemedi.";
         session->webrtc->sendError(errMsg);
         session->webrtc->sendState("hata");
@@ -716,12 +759,12 @@ void GatewaySessionManager::runMockSourceOwner(const std::shared_ptr<ActiveSessi
 
         if (session->idrRequested.exchange(false, std::memory_order_relaxed)) {
             std::lock_guard cLock(session->cacheMutex);
-            session->h264Cache.requireKeyframe();
+            session->videoCache.requireKeyframe();
             // Jump to the next IDR frame (or frame 0) so the browser gets a keyframe immediately.
             bool jumped = false;
-            for (std::size_t k = 0; k < mockFrames_.size(); ++k) {
-                const std::size_t cand = (frameIdx + k) % mockFrames_.size();
-                if (mockFrames_[cand].isIdr) {
+            for (std::size_t k = 0; k < mockFrames.size(); ++k) {
+                const std::size_t cand = (frameIdx + k) % mockFrames.size();
+                if (mockFrames[cand].isIdr) {
                     frameIdx = cand;
                     jumped = true;
                     break;
@@ -731,13 +774,13 @@ void GatewaySessionManager::runMockSourceOwner(const std::shared_ptr<ActiveSessi
         }
 
         if (now >= nextVideo) {
-            const auto& f = mockFrames_[frameIdx];
-            frameIdx = (frameIdx + 1) % mockFrames_.size();
+            const auto& f = mockFrames[frameIdx];
+            frameIdx = (frameIdx + 1) % mockFrames.size();
             std::optional<std::vector<std::uint8_t>> pkt;
             {
                 std::lock_guard cLock(session->cacheMutex);
-                if (!f.configBytes.empty()) session->h264Cache.setConfig(f.configBytes);
-                pkt = session->h264Cache.processAccessUnit(f.frameBytes, f.isIdr, false);
+                if (!f.configBytes.empty()) session->videoCache.setConfig(f.configBytes);
+                pkt = session->videoCache.processAccessUnit(f.frameBytes, f.isIdr, false);
             }
             if (pkt && !pkt->empty()) {
                 if (session->webrtc->sendVideoFrame(*pkt) && !session->canliSent.exchange(true)) {
@@ -774,26 +817,29 @@ void GatewaySessionManager::runMockSourceOwner(const std::shared_ptr<ActiveSessi
             Sleep(1);
         }
     }
+    if (const int delayMs = g_mockOwnerExitDelayMs.load(); delayMs > 0) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(delayMs));
+    }
 }
 
-void GatewaySessionManager::shutdownAll() {
+bool GatewaySessionManager::shutdownAll(std::chrono::milliseconds wait) {
     shuttingDown_ = true;
     if (statsTimer_) statsTimer_->stop();
     std::vector<std::string> ids;
-    std::vector<std::string> yids;
     {
         std::lock_guard lock(sessionsMutex_);
         ids.reserve(sessions_.size());
         for (const auto& [wsid, _] : sessions_) ids.push_back(wsid);
-        yids.reserve(izletBroadcasts_.size());
-        for (const auto& [yid, _] : izletBroadcasts_) yids.push_back(yid);
     }
     for (const auto& id : ids) {
         stopSession(id, "gateway shutdown", false);
     }
-    for (const auto& yid : yids) {
-        stopIzletBroadcast(yid, "gateway shutdown", false);
+    std::unique_lock lock(reapers_->mutex);
+    const bool done = reapers_->cv.wait_for(lock, wait, [this]() { return reapers_->running == 0; });
+    if (!done) {
+        oviora::log::warn("gecit", std::format("{} oturum {} ms icinde durmadi", reapers_->running, wait.count()));
     }
+    return done;
 }
 
 } // namespace oviora::gecit

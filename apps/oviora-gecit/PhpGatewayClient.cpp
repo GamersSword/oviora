@@ -20,6 +20,8 @@ PhpGatewayClient::PhpGatewayClient(const GatewayConfig& config, QObject* parent)
     : QObject(parent),
       apiUrl_(config.apiUrl),
       keyHeader_(QByteArray::fromStdString(config.gatewayKey)),
+      nodeHeader_(QByteArray::fromStdString(config.nodeName)),
+      publicAddress_(config.publicAddress),
       net_(new QNetworkAccessManager(this)),
       pollTimer_(new QTimer(this)) {
     pollTimer_->setSingleShot(true);
@@ -29,6 +31,24 @@ PhpGatewayClient::PhpGatewayClient(const GatewayConfig& config, QObject* parent)
 PhpGatewayClient::~PhpGatewayClient() {
     stopPolling();
     SecretWipe::wipe(keyHeader_);
+}
+
+std::vector<std::pair<QByteArray, QByteArray>> PhpGatewayClient::requestHeaders(const QByteArray& key, const QByteArray& node) {
+    std::vector<std::pair<QByteArray, QByteArray>> h;
+    h.emplace_back(QByteArrayLiteral("X-Oviora-Gecit"), key);
+    // The main node ("ana") may send its name too: PHP takes it by address + gecit.key as before
+    if (!node.isEmpty()) h.emplace_back(QByteArrayLiteral("X-Oviora-Dugum"), node);
+    // A plain name for the CDN in front of the site (a remote node comes through it)
+    h.emplace_back(QByteArrayLiteral("User-Agent"), QByteArrayLiteral("OvioraGecit/1"));
+    return h;
+}
+
+QNetworkRequest PhpGatewayClient::makeRequest(int timeoutMs) const {
+    QNetworkRequest req{QUrl(QString::fromStdString(apiUrl_))};
+    req.setHeader(QNetworkRequest::ContentTypeHeader, QByteArrayLiteral("application/json"));
+    for (const auto& [name, value] : requestHeaders(keyHeader_, nodeHeader_)) req.setRawHeader(name, value);
+    req.setTransferTimeout(timeoutMs);
+    return req;
 }
 
 void PhpGatewayClient::startPolling() {
@@ -56,10 +76,7 @@ void PhpGatewayClient::scheduleNextPoll(int delayMs) {
 void PhpGatewayClient::pollOnce() {
     if (!polling_ || activePoll_) return;
 
-    QNetworkRequest req{QUrl(QString::fromStdString(apiUrl_))};
-    req.setHeader(QNetworkRequest::ContentTypeHeader, QByteArrayLiteral("application/json"));
-    req.setRawHeader("X-Oviora-Gecit", keyHeader_);
-    req.setTransferTimeout(5000);
+    const QNetworkRequest req = makeRequest(5000);
 
     const std::string body = nlohmann::json{{"a", "gw_poll"}, {"after", lastEventId_}}.dump();
     QNetworkReply* reply = net_->post(req, QByteArray::fromStdString(body));
@@ -113,10 +130,7 @@ void PhpGatewayClient::pollOnce() {
 }
 
 void PhpGatewayClient::postAction(const std::string& jsonBody, const char* opTag, int timeoutMs) {
-    QNetworkRequest req{QUrl(QString::fromStdString(apiUrl_))};
-    req.setHeader(QNetworkRequest::ContentTypeHeader, QByteArrayLiteral("application/json"));
-    req.setRawHeader("X-Oviora-Gecit", keyHeader_);
-    req.setTransferTimeout(timeoutMs);
+    const QNetworkRequest req = makeRequest(timeoutMs);
 
     QNetworkReply* reply = net_->post(req, QByteArray::fromStdString(jsonBody));
     connect(reply, &QNetworkReply::finished, this, [reply, tag = std::string(opTag)]() {
@@ -130,15 +144,28 @@ void PhpGatewayClient::postAction(const std::string& jsonBody, const char* opTag
 }
 
 void PhpGatewayClient::sendSignal(std::string_view wsid, std::string_view dataJson) {
-    sendSignalFor("wsid", wsid, dataJson);
+    auto parsedData = nlohmann::json::parse(dataJson, nullptr, false);
+    if (parsedData.is_discarded()) return;
+    const nlohmann::json body = {
+        {"a", "gw_signal"},
+        {"wsid", wsid},
+        {"data", std::move(parsedData)}
+    };
+    postAction(body.dump(), "gw_signal");
 }
 
 void PhpGatewayClient::sendState(std::string_view wsid, std::string_view state, std::string_view error) {
-    sendStateFor("wsid", wsid, state, error);
+    const nlohmann::json body = {
+        {"a", "gw_state"},
+        {"wsid", wsid},
+        {"state", state},
+        {"error", error}
+    };
+    postAction(body.dump(), "gw_state");
 }
 
-void PhpGatewayClient::sendStats(std::string_view wsid, int kbps, double fps, int rttMs, double loss) {
-    const nlohmann::json body = {
+void PhpGatewayClient::sendStats(std::string_view wsid, int kbps, double fps, int rttMs, double loss, std::string_view codec) {
+    nlohmann::json body = {
         {"a", "gw_stats"},
         {"wsid", wsid},
         {"kbps", kbps},
@@ -146,40 +173,22 @@ void PhpGatewayClient::sendStats(std::string_view wsid, int kbps, double fps, in
         {"rtt_ms", rttMs},
         {"loss", loss}
     };
+    if (!codec.empty()) body["codec"] = codec;
     postAction(body.dump(), "gw_stats");
 }
 
-void PhpGatewayClient::sendSignalFor(std::string_view idField, std::string_view idValue, std::string_view dataJson) {
-    auto parsedData = nlohmann::json::parse(dataJson, nullptr, false);
-    if (parsedData.is_discarded()) return;
-    nlohmann::json body = {
-        {"a", "gw_signal"},
-        {"data", std::move(parsedData)}
-    };
-    body[std::string(idField)] = idValue;
-    postAction(body.dump(), "gw_signal");
-}
-
-void PhpGatewayClient::sendStateFor(std::string_view idField, std::string_view idValue, std::string_view state, std::string_view error) {
-    nlohmann::json body = {
-        {"a", "gw_state"},
-        {"state", state},
-        {"error", error}
-    };
-    body[std::string(idField)] = idValue;
-    postAction(body.dump(), "gw_state");
-}
-
-void PhpGatewayClient::sendIzletStats(std::string_view yid, int kbps, int viewers, int lost, int inKbps) {
+void PhpGatewayClient::sendCapacity(const CapacityReport& report) {
     const nlohmann::json body = {
-        {"a", "gw_stats"},
-        {"yid", yid},
-        {"kbps", kbps},
-        {"viewers", viewers},
-        {"loss", lost},
-        {"in_kbps", inKbps}
+        {"a", "gw_capacity"},
+        {"cap_kbps", report.capKbps},
+        {"used_kbps", report.usedKbps},
+        {"measured_up_kbps", report.measuredUpKbps},
+        {"nic_up_kbps", report.nicUpKbps},
+        {"sessions", report.sessions},
+        {"max_sessions", report.maxSessions},
+        {"addr", publicAddress_}
     };
-    postAction(body.dump(), "gw_stats");
+    postAction(body.dump(), "gw_capacity");
 }
 
 } // namespace oviora::gecit

@@ -19,6 +19,9 @@ typedef struct chiaki_congestion_control_t
 	ChiakiBoolPredCond stop_cond;
 	double packet_loss;
 	double packet_loss_max;
+	// Oviora: loss seen further down the line (the web gateway's browser), in 1/1000; reported when larger than our
+	// own, within packet_loss_max. An aligned 32-bit value: written by the gateway, read by the control thread.
+	volatile long downstream_loss_permille;
 } ChiakiCongestionControl;
 
 CHIAKI_EXPORT ChiakiErrorCode chiaki_congestion_control_start(ChiakiCongestionControl *control, ChiakiTakion *takion, ChiakiPacketStats *stats, double packet_loss_max);

@@ -459,8 +459,10 @@ BackendResult ChiakiBackend::start(const NativeConnectRequest& request,SessionIn
     std::memcpy(info.morning,request.credentials.sessionKey.data(),request.credentials.sessionKey.size());
     if(request.psn)std::memcpy(info.psn_account_id,request.psn->accountId.data(),request.psn->accountId.size());
     else std::memcpy(info.psn_account_id,request.credentials.accountId.data(),request.credentials.accountId.size());
+    // 540p/360p: the web gateway's lower quality steps (desktop only ever asks for 720p/1080p).
     chiaki_connect_video_profile_preset(&info.video_profile,
-        request.video.height==720?CHIAKI_VIDEO_RESOLUTION_PRESET_720p:CHIAKI_VIDEO_RESOLUTION_PRESET_1080p,
+        request.video.height==720?CHIAKI_VIDEO_RESOLUTION_PRESET_720p:request.video.height==540?CHIAKI_VIDEO_RESOLUTION_PRESET_540p:
+        request.video.height==360?CHIAKI_VIDEO_RESOLUTION_PRESET_360p:CHIAKI_VIDEO_RESOLUTION_PRESET_1080p,
         request.video.fps==30?CHIAKI_VIDEO_FPS_PRESET_30:CHIAKI_VIDEO_FPS_PRESET_60);
     info.video_profile.codec=request.video.codec==Codec::H264?CHIAKI_CODEC_H264:request.video.codec==Codec::H265Hdr?CHIAKI_CODEC_H265_HDR:CHIAKI_CODEC_H265;
     info.video_profile.bitrate=request.video.bitrateKbps;
@@ -546,8 +548,16 @@ BackendResult ChiakiBackend::stop(){
     p_.reset();return result(stopResult,"stop_join_fini");
 }
 BackendResult ChiakiBackend::requestIdr(){
-    if(!p_||!p_->onOwner()||!p_->started)return {false,-1103,"idr_without_session"};
+    // Only once the stream is up: before that the stream connection's transport is not initialized and sending to it
+    // crashed (the web gateway asks for an IDR as soon as the browser joins, while PSN is still punching)
+    if(!p_||!p_->onOwner()||!p_->started||!p_->connected)return {false,-1103,"idr_without_session"};
     return p_->record(chiaki_session_request_idr(&p_->session),"chiaki_session_request_idr");
+}
+BackendResult ChiakiBackend::setDownstreamLoss(double share){
+    if(!p_||!p_->onOwner()||!p_->started||!p_->connected)return {false,-1109,"downstream_loss_without_session"};
+    const long permille=static_cast<long>(std::lround(std::clamp(share,0.0,1.0)*1000.0));
+    p_->session.stream_connection.congestion_control.downstream_loss_permille=permille;
+    return {true,0,"downstream_loss"};
 }
 BackendResult ChiakiBackend::gotoBed(){
     if(!p_||!p_->onOwner()||!p_->started||!p_->connected)return {false,-1107,"goto_bed_without_session"};

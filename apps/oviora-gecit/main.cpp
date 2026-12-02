@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+#include "CrashLog.h"
 #include "GatewayConfig.h"
 #include "GatewaySessionManager.h"
 #include "PhpGatewayClient.h"
@@ -8,6 +9,7 @@
 
 #include <QCoreApplication>
 #include <QMetaObject>
+#include <QSslSocket>
 
 #include <windows.h>
 
@@ -16,6 +18,7 @@
 #include <format>
 #include <iostream>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -113,6 +116,13 @@ int runGateway(const CliOptions& opts, const std::filesystem::path& exeDir) {
     logger.setConsoleEnabled(!opts.serviceMode);
     logger.setRotation(20ULL * 1024ULL * 1024ULL, 20ULL * 1024ULL * 1024ULL);
     logger.openFile((exeDir / L"logs" / L"gecit.log").wstring(), true);
+    // A crash leaves its call stack next to the log (the process dies without a word otherwise)
+    oviora::gecit::installCrashLog(exeDir / L"logs" / L"gecit-cokme.txt");
+    // Test runs only: OVIORA_GECIT_TEST_COKME=1 crashes a worker thread after a second (checks the crash log)
+    char testCrash[4] = {};
+    if (GetEnvironmentVariableA("OVIORA_GECIT_TEST_COKME", testCrash, sizeof(testCrash)) && testCrash[0] == '1') {
+        std::thread([] { Sleep(1000); *static_cast<volatile int*>(nullptr) = 1; }).detach();
+    }
     logger.startAsync();
 
     oviora::gecit::GatewayConfig cfg;
@@ -139,6 +149,18 @@ int runGateway(const CliOptions& opts, const std::filesystem::path& exeDir) {
     QCoreApplication app(qtArgc, qtArgv);
     g_app.store(&app);
 
+    // A remote node talks to the site over HTTPS: Qt needs its TLS plugin next to the exe (tls\qschannelbackend.dll)
+    if (cfg.apiUsesTls()) {
+        if (!QSslSocket::supportsSsl()) {
+            oviora::log::error("gecit", "api https ama TLS destegi yuklenemedi (gecit/tls/qschannelbackend.dll eksik mi?)");
+            cfg.wipeKey();
+            g_app.store(nullptr);
+            logger.flush();
+            return 5;
+        }
+        oviora::log::info("gecit", std::format("TLS arka ucu: {}", QSslSocket::activeBackend().toStdString()));
+    }
+
     oviora::gecit::PhpGatewayClient php(cfg);
     oviora::gecit::GatewaySessionManager manager(cfg, php, opts.mockH264Path);
 
@@ -153,9 +175,11 @@ int runGateway(const CliOptions& opts, const std::filesystem::path& exeDir) {
         QMetaObject::invokeMethod(&app, &QCoreApplication::quit, Qt::QueuedConnection);
     }
 
-    oviora::log::info("gecit", std::format("baslatildi hizmet={} udp={}-{} maxOturum={} deneme={}",
-                                           opts.serviceMode, cfg.udpBegin, cfg.udpEnd,
-                                           cfg.maxSessions, !opts.mockH264Path.empty()));
+    oviora::log::info("gecit", std::format("baslatildi hizmet={} dugum={} genelAdres={} https={} udp={}-{} maxOturum={} uplinkKbps={} deneme={}",
+                                           opts.serviceMode, cfg.nodeName,
+                                           cfg.publicAddress.empty() ? std::string("-") : cfg.publicAddress, cfg.apiUsesTls(),
+                                           cfg.udpBegin, cfg.udpEnd,
+                                           cfg.maxSessions, cfg.uplinkKbps, !opts.mockH264Path.empty()));
     php.startPolling();
 
     if (opts.serviceMode) {
@@ -166,7 +190,13 @@ int runGateway(const CliOptions& opts, const std::filesystem::path& exeDir) {
 
     oviora::log::info("gecit", "kapatiliyor...");
     php.stopPolling();
-    manager.shutdownAll();
+    // Sessions stop in parallel off this thread; one stuck in the PS5 library does not hold the exit for ever
+    if (!manager.shutdownAll(std::chrono::seconds(10))) {
+        oviora::log::error("gecit", "bazi oturumlar 10 sn icinde durmadi, surec sonlandiriliyor");
+        logger.flush();
+        if (opts.serviceMode) reportServiceStatus(SERVICE_STOPPED, ERROR_SERVICE_SPECIFIC_ERROR);
+        TerminateProcess(GetCurrentProcess(), 4);
+    }
     g_app.store(nullptr);
     logger.flush();
     return rc;

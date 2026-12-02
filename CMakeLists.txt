@@ -765,10 +765,6 @@ if(OVIORA_BUILD_GECIT)
     apps/oviora-gecit/DataChannelProtocol.h
     apps/oviora-gecit/H264RelayCache.cpp
     apps/oviora-gecit/H264RelayCache.h
-    apps/oviora-gecit/IzletMediaCache.cpp
-    apps/oviora-gecit/IzletMediaCache.h
-    apps/oviora-gecit/IzletBroadcastSession.cpp
-    apps/oviora-gecit/IzletBroadcastSession.h
     apps/oviora-gecit/WebRtcGatewaySession.cpp
     apps/oviora-gecit/WebRtcGatewaySession.h
     apps/oviora-gecit/PhpGatewayClient.cpp
@@ -799,6 +795,7 @@ if(OVIORA_BUILD_GECIT)
 
   add_executable(oviora_gecit
     apps/oviora-gecit/main.cpp
+    apps/oviora-gecit/CrashLog.cpp
     ${CMAKE_CURRENT_BINARY_DIR}/oviora-gecit-version.rc
   )
   set_target_properties(oviora_gecit PROPERTIES OUTPUT_NAME "oviora-gecit")
@@ -807,6 +804,8 @@ if(OVIORA_BUILD_GECIT)
   target_compile_features(oviora_gecit PRIVATE cxx_std_20)
   target_include_directories(oviora_gecit PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
   target_link_libraries(oviora_gecit PRIVATE oviora_gecit_core advapi32)
+  # A .pdb for the crash log's offsets (kept on the build machine, not shipped)
+  target_link_options(oviora_gecit PRIVATE /DEBUG:FULL /OPT:REF /OPT:ICF)
 
   add_executable(oviora_gecit_tests
     apps/oviora-gecit/tests_main.cpp

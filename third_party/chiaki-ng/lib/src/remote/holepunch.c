@@ -83,6 +83,9 @@
 #define SESSION_CREATION_TIMEOUT_SEC 30
 #define SESSION_START_TIMEOUT_SEC 30
 #define SESSION_DELETION_TIMEOUT_SEC 3
+// Oviora: the console joining the PSN session (member created / its data) after being woken by PSN: 30 s ran out on
+// consoles that answer slowly (field report 15, the start failed with "Timed out waiting for holepunch session start")
+#define SESSION_START_JOIN_TIMEOUT_SEC 60
 // Oviora: the console's OFFER for the data connection is waited for in rounds of SESSION_START_TIMEOUT_SEC;
 // between rounds the PSN session is checked and our offer is sent once more (3 x 30 s = 90 s in total)
 #define DATA_OFFER_WAIT_ROUNDS 3
@@ -1215,7 +1218,7 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_holepunch_session_start(
                     | NOTIFICATION_TYPE_CUSTOM_DATA1_UPDATED;
     while (!finished)
     {
-        err = wait_for_notification(session, &notif, notif_query, SESSION_START_TIMEOUT_SEC * 1000);
+        err = wait_for_notification(session, &notif, notif_query, SESSION_START_JOIN_TIMEOUT_SEC * 1000);
         if (err == CHIAKI_ERR_TIMEOUT)
         {
             CHIAKI_LOGE(session->log, "chiaki_holepunch_session_start: Timed out waiting for holepunch session start notifications.");
