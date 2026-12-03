@@ -60,7 +60,9 @@ void QmlPlayerBridge::ps5Load() {
             auto saved = remoteplay::loadProfile(path, &error);
             if (saved) i.ps5ProfileList << QVariantMap{{"id", QString::fromStdWString(path.filename().wstring())},
                                                       {"label", QString::fromStdString(saved->host)},
-                                                      {"consoleId", QString::fromStdString(saved->consoleId)}};
+                                                      {"consoleId", QString::fromStdString(saved->consoleId)},
+                                                      // The PSN account it was registered with (base64, as the site keeps it)
+                                                      {"account", QString::fromStdString(remoteplay::accountIdToBase64(saved->credentials.accountId))}};
             else if (error != remoteplay::ProfileLoadError::Missing) ++failures;
         };
         add(directory / "remoteplay-profile.dat");
@@ -470,7 +472,8 @@ QVariantList QmlPlayerBridge::lanConsoles() const {
     QSet<QString> hidden;
     for (const auto& v : i.prefs.value(QStringLiteral("hiddenConsoles")).toList()) hidden.insert(v.toMap().value("id").toString());
     const QString autoConnect = i.prefString("autoConnect");
-    auto entry = [&hidden, &autoConnect](const QString& key, const QString& name, const QString& address, const remoteplay::DiscoveredConsole* f, bool registered) {
+    auto entry = [&hidden, &autoConnect](const QString& key, const QString& name, const QString& address, const remoteplay::DiscoveredConsole* f, bool registered,
+                                         const QString& account = QString()) {
         const QString id = f ? (f->consoleId.empty() ? QString::fromStdString(f->host) : QString::fromStdString(f->consoleId).toLower()) : QString();
         return QVariantMap{{"key", key}, {"name", name.isEmpty() ? QStringLiteral("PS5") : name}, {"address", address},
                            {"state", f ? (f->standby ? QStringLiteral("standby") : QStringLiteral("ready")) : QString()},
@@ -482,7 +485,7 @@ QVariantList QmlPlayerBridge::lanConsoles() const {
                            // The name the PS5 announces itself (the same as on PSN), whatever the user calls it here
                            {"hostName", f ? QString::fromStdString(f->name) : QString()},
                            {"autoConnect", registered && key == autoConnect},
-                           {"duid", QString()}, {"manual", false}};
+                           {"duid", QString()}, {"manual", false}, {"account", account}};
     };
     // Konsolu düzenle → Ad: a name the user gave a registered console, over the one it announces
     const QVariantMap names = i.prefs.value(QStringLiteral("consoleNames")).toMap();
@@ -493,7 +496,7 @@ QVariantList QmlPlayerBridge::lanConsoles() const {
         if (f) used[size_t(n)] = true;
         const QString own = names.value(p.value("id").toString()).toString();
         out << entry(p.value("id").toString(), !own.isEmpty() ? own : f ? QString::fromStdString(f->name) : QString(),
-                     f ? QString::fromStdString(f->host) : p.value("label").toString(), f, true);
+                     f ? QString::fromStdString(f->host) : p.value("label").toString(), f, true, p.value("account").toString());
     }
     for (size_t n = 0; n < i.lanFound.size(); ++n)
         if (!used[n]) out << entry(QStringLiteral("new:") + QString::fromStdString(i.lanFound[n].host), QString::fromStdString(i.lanFound[n].name),

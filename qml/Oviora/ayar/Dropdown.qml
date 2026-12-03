@@ -123,16 +123,7 @@ T.ComboBox {
             currentIndex: control.highlightedIndex
             boundsBehavior: Flickable.StopAtBounds
             highlightMoveDuration: 0
-            T.ScrollBar.vertical: T.ScrollBar {
-                id: popupBar
-                policy: T.ScrollBar.AsNeeded
-                padding: 2
-                contentItem: Rectangle {
-                    implicitWidth: 4
-                    radius: 2.5
-                    color: Tema.lineStrong
-                }
-            }
+            T.ScrollBar.vertical: VScrollBar { }
         }
         background: Rectangle {
             radius: 12

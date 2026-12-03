@@ -60,19 +60,7 @@ Flickable {
         NumberAnimation { duration: Theme.d(Tema.fast); easing.bezierCurve: Tema.easeOut }
     }
 
-    T.ScrollBar.vertical: T.ScrollBar {
-        id: bar
-        policy: T.ScrollBar.AsNeeded
-        visible: page.contentHeight > page.height + 1
-        padding: 4
-        implicitWidth: 12
-        contentItem: Rectangle {
-            implicitWidth: 8
-            radius: 3
-            color: bar.pressed ? Tema.muted : Tema.lineStrong
-            opacity: bar.active || bar.hovered ? 1 : 0.55
-        }
-    }
+    T.ScrollBar.vertical: VScrollBar { }
 
     // Centred in a wide page (the form screens); the settings panel keeps it at the left
     property bool centered: false

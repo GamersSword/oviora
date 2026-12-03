@@ -178,6 +178,17 @@ Pane {
         return (name || "").trim();
     }
 
+    // A console registered on this PC: the PSN account it was registered with, by its name on the linked accounts
+    // (the same PS5 registered with two accounts shows twice; the name tells them apart)
+    function lanAccountName(h) {
+        if (!h || !h.registered || !h.account || streamerMode)
+            return "";
+        for (const l of server.psnLinks || [])
+            if (l.account_id === h.account)
+                return (l.online_id || l.name || "").trim();
+        return "";
+    }
+
     // The one filled button of the home screen: the "Oyna" of the first PS5 that can be played now
     // ("psn:<duid>" or "lan:<key>"); "" when none (then "PSN hesabını bağla" is the primary action)
     readonly property string primaryKey: {
@@ -1597,7 +1608,7 @@ Pane {
                             spacing: 0
                             model: groupPopup.members
                             boundsBehavior: Flickable.StopAtBounds
-                            ScrollBar.vertical: ScrollBar { policy: memberList.contentHeight > memberList.height ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff }
+                            ScrollBar.vertical: VScrollBar { policy: memberList.contentHeight > memberList.height ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff }
                             delegate: Item {
                                 id: memberRow
                                 required property var modelData
@@ -1810,7 +1821,7 @@ Pane {
                             clip: true
                             model: groupCreatePopup.friends
                             boundsBehavior: Flickable.StopAtBounds
-                            ScrollBar.vertical: ScrollBar { policy: pickList.contentHeight > pickList.height ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff }
+                            ScrollBar.vertical: VScrollBar { policy: pickList.contentHeight > pickList.height ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff }
                             delegate: AbstractButton {
                                 id: pickRow
                                 required property var modelData
@@ -2302,6 +2313,7 @@ Pane {
         // PS5s to connect to
         ScrollView {
             id: consoleScroll
+            ScrollBar.vertical: VScrollBar { parent: consoleScroll; x: consoleScroll.width - width; y: consoleScroll.topPadding; height: consoleScroll.availableHeight }
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.maximumWidth: 1040
@@ -2468,6 +2480,7 @@ Pane {
                         tone: ready ? Tema.ok : resting ? Tema.warm : Tema.faint
                         light: !modelData.discovered ? "off" : ready ? "on" : resting ? "rest" : "off"
                         name: modelData.name
+                        nameNote: home.lanAccountName(modelData)
                         stateText: {
                             const h = local.modelData;
                             let parts = [h.discovered ? (local.ready ? qsTr("Açık") : local.resting ? qsTr("Dinlenme modunda") : qsTr("Durumu bilinmiyor")) : qsTr("Ağda görünmüyor")];
@@ -2538,6 +2551,7 @@ Pane {
         // Friends and sharing: a quiet column, no box
         ScrollView {
             id: friendScroll
+            ScrollBar.vertical: VScrollBar { parent: friendScroll; x: friendScroll.width - width; y: friendScroll.topPadding; height: friendScroll.availableHeight }
             Layout.preferredWidth: 360
             Layout.fillHeight: true
             contentWidth: availableWidth
@@ -3028,7 +3042,7 @@ Pane {
                     clip: true
                     contentHeight: notesColumn.implicitHeight
                     boundsBehavior: Flickable.StopAtBounds
-                    ScrollBar.vertical: ScrollBar { policy: notesFlick.contentHeight > notesFlick.height ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff }
+                    ScrollBar.vertical: VScrollBar { policy: notesFlick.contentHeight > notesFlick.height ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff }
                     ColumnLayout {
                         id: notesColumn
                         width: notesFlick.width - 10
@@ -3126,7 +3140,7 @@ Pane {
                             clip: true
                             contentHeight: whatsNewText.implicitHeight
                             boundsBehavior: Flickable.StopAtBounds
-                            ScrollBar.vertical: ScrollBar { policy: whatsNewFlick.contentHeight > whatsNewFlick.height ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff }
+                            ScrollBar.vertical: VScrollBar { policy: whatsNewFlick.contentHeight > whatsNewFlick.height ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff }
                             Label {
                                 id: whatsNewText
                                 width: whatsNewFlick.width - 10
@@ -3472,7 +3486,7 @@ Pane {
                         contentHeight: rulesBody.implicitHeight
                         clip: true
                         boundsBehavior: Flickable.StopAtBounds
-                        ScrollBar.vertical: ScrollBar { policy: rulesFlick.contentHeight > rulesFlick.height ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff }
+                        ScrollBar.vertical: VScrollBar { policy: rulesFlick.contentHeight > rulesFlick.height ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff }
                       ColumnLayout {
                         id: rulesBody
                         width: rulesFlick.width - (rulesFlick.contentHeight > rulesFlick.height ? 14 : 0)
@@ -3860,6 +3874,7 @@ Pane {
                         }
                         ScrollView {
                             id: shareScroll
+                            ScrollBar.vertical: VScrollBar { parent: shareScroll; x: shareScroll.width - width; y: shareScroll.topPadding; height: shareScroll.availableHeight }
                             visible: shareConsoles.rows.length > 0
                             Layout.fillWidth: true
                             Layout.fillHeight: true
