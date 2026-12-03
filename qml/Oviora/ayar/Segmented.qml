@@ -42,7 +42,7 @@ T.Control {
     }
 
     background: Rectangle {
-        radius: 22
+        radius: Tema.radiusControl + 2
         color: Tema.bg
         border.width: control.visualFocus ? 2 : 1
         border.color: control.visualFocus ? Tema.accent : Tema.line
@@ -67,7 +67,7 @@ T.Control {
                     control.choose(index);
                 }
                 background: Rectangle {
-                    radius: height / 2
+                    radius: Tema.radiusControl - 2
                     color: seg.selected ? Tema.accentSoft : (seg.hovered ? Tema.surface2 : "transparent")
                     Behavior on color { ColorAnimation { duration: 110 } }
                     // light bar under the chosen one

@@ -43,7 +43,10 @@ public:
     void stopPolling();
 
     void sendSignal(std::string_view wsid, std::string_view dataJson);
-    void sendState(std::string_view wsid, std::string_view state, std::string_view error);
+    // stage: while "baglaniyor", the step with the PS5 (webConnectStage: psn / uyandir / baglanti / goruntu); empty: none
+    void sendState(std::string_view wsid, std::string_view state, std::string_view error, std::string_view stage = {});
+    // The gw_state request body (pure, for the tests)
+    static std::string stateBody(std::string_view wsid, std::string_view state, std::string_view error, std::string_view stage = {});
     // codec: what the session really sends ("h264"/"h265"; empty: not decided yet)
     void sendStats(std::string_view wsid, int kbps, double fps, int rttMs, double loss, std::string_view codec = {});
     void sendCapacity(const CapacityReport& report);

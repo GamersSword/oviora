@@ -49,8 +49,8 @@ Rectangle {
         height: 24
         radius: 7
         color: Theme.card3
-        Behavior on x { NumberAnimation { duration: Theme.d(500); easing.bezierCurve: Theme.spring } }
-        Behavior on width { NumberAnimation { duration: Theme.d(500); easing.bezierCurve: Theme.spring } }
+        Behavior on x { NumberAnimation { duration: Theme.d(240); easing.bezierCurve: Theme.easeOut } }
+        Behavior on width { NumberAnimation { duration: Theme.d(240); easing.bezierCurve: Theme.easeOut } }
         // box-shadow 0 1px 0 rgba(255,255,255,.06) inset: the lit top edge.
         Rectangle {
             anchors.left: parent.left; anchors.right: parent.right

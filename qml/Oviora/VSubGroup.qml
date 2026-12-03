@@ -19,7 +19,7 @@ Rectangle {
     radius: 9
     color: Qt.rgba(1, 1, 1, 0.03)
     clip: true
-    Behavior on implicitHeight { NumberAnimation { duration: Theme.d(450); easing.bezierCurve: Theme.springSoft } }
+    Behavior on implicitHeight { NumberAnimation { duration: Theme.d(240); easing.bezierCurve: Theme.easeOut } }
 
     ColumnLayout {
         anchors.left: parent.left
@@ -56,7 +56,7 @@ Rectangle {
                     name: "down"
                     color: Theme.t3
                     rotation: sub.expanded ? 180 : 0
-                    Behavior on rotation { NumberAnimation { duration: Theme.d(300); easing.bezierCurve: Theme.spring } }
+                    Behavior on rotation { NumberAnimation { duration: Theme.d(240); easing.bezierCurve: Theme.easeOut } }
                 }
             }
             HoverHandler { cursorShape: Qt.PointingHandCursor }

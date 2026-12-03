@@ -19,7 +19,7 @@ Rectangle {
         color: sw.checked ? Theme.accentInk : "#FFFFFF"
         anchors.verticalCenter: parent.verticalCenter
         x: sw.checked ? (parent.width - width - 3) : 3
-        Behavior on x { NumberAnimation { duration: Theme.d(500); easing.bezierCurve: Theme.spring } }
+        Behavior on x { NumberAnimation { duration: Theme.d(240); easing.bezierCurve: Theme.easeOut } }
         Behavior on width { NumberAnimation { duration: Theme.d(200) } }
     }
     HoverHandler { cursorShape: Qt.PointingHandCursor }

@@ -23,7 +23,7 @@ Item {
         enterT = 0
         enterAnim.restart()
     }
-    NumberAnimation { id: enterAnim; target: scene; property: "enterT"; to: 1; duration: 900; easing.bezierCurve: Theme.springSoft }
+    NumberAnimation { id: enterAnim; target: scene; property: "enterT"; to: 1; duration: 400; easing.bezierCurve: Theme.easeOut }
     onVisibleChanged: if (visible) playEnter()
     Component.onCompleted: if (visible) playEnter()
 
@@ -42,7 +42,7 @@ Item {
         id: lineSwap
         NumberAnimation { target: scene; property: "lineT"; to: 0; duration: 140; easing.type: Easing.InCubic }
         ScriptAction { script: { scene.shownStatus = scene.status; scene.shownDetail = scene.detail } }
-        NumberAnimation { target: scene; property: "lineT"; to: 1; duration: 320; easing.bezierCurve: Theme.springSoft }
+        NumberAnimation { target: scene; property: "lineT"; to: 1; duration: 220; easing.bezierCurve: Theme.easeOut }
         // Changed again while it was coming in: once more with the newest
         onFinished: if (scene.shownStatus !== scene.status || scene.shownDetail !== scene.detail) scene.swapLines()
     }
@@ -58,7 +58,7 @@ Item {
             height: width
             travelling: scene.visible && !Theme.reduced
             opacity: Math.min(1, scene.enterT * 1.6)
-            scale: 0.82 + 0.18 * scene.enterT
+            scale: 0.94 + 0.06 * scene.enterT
         }
 
         Text {
@@ -74,6 +74,7 @@ Item {
             font.weight: Font.DemiBold
             font.letterSpacing: -0.8 * scene.scale_
             color: Tema.text
+            font.variableAxes: Tema.headingAxes
         }
 
         Text {
@@ -87,8 +88,9 @@ Item {
             opacity: Math.max(0, Math.min(1, scene.enterT * 1.4 - 0.35)) * scene.lineT
             transform: Translate { y: (1 - scene.enterT) * 18 * scene.scale_ + (1 - scene.lineT) * 8 }
             font.family: scene.showTitle ? Tema.body : Tema.display
-            font.pixelSize: (scene.showTitle ? 17 : 26) * scene.scale_
+            font.pixelSize: (scene.showTitle ? 17 : 24) * scene.scale_
             font.weight: scene.showTitle ? Font.Normal : Font.DemiBold
+            font.variableAxes: scene.showTitle ? ({}) : Tema.headingAxes
             color: scene.showTitle ? Tema.muted : Tema.text
         }
 
@@ -107,13 +109,16 @@ Item {
                 radius: 1.5
                 color: Tema.line
                 clip: true
+                // Filled by a transform, not by animating the width
                 Rectangle {
+                    id: fill
                     visible: scene.progress >= 0
-                    width: track.width * Math.max(0, Math.min(1, scene.progress))
-                    Behavior on width { NumberAnimation { duration: Theme.d(700); easing.bezierCurve: Theme.springSoft } }
+                    property real amount: Math.max(0, Math.min(1, scene.progress))
+                    Behavior on amount { NumberAnimation { duration: Theme.d(240); easing.bezierCurve: Theme.easeOut } }
+                    width: track.width
                     height: parent.height
-                    radius: 1.5
                     color: Tema.accent
+                    transform: Scale { origin.x: 0; xScale: fill.amount }
                 }
                 Rectangle {
                     id: runner

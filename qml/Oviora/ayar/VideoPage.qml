@@ -17,11 +17,11 @@ SettingsPage {
     // the picture's shape).
     SettingsCard {
         title: qsTr("Pencere")
-        description: qsTr("Oyun ekranının bilgisayarında nasıl görüneceği.")
+        description: qsTr("Oyun ekranının bilgisayarında nasıl görüneceği")
 
         SettingRow {
             title: qsTr("Görüntü düzeni")
-            help: qsTr("Tam ekran çoğu kişi için en iyisi. Yakınlaştırma oranını yayın menüsünden ayarlarsın.")
+            help: qsTr("Tam ekranda oyun bütün ekranı kaplar. Yakınlaştırma oranını yayın menüsünden ayarlarsın.")
             Dropdown {
                 readonly property var ids: ["normal", "maximized", "fullscreen"]
                 implicitWidth: 300
@@ -35,9 +35,9 @@ SettingsPage {
             title: qsTr("Pencere boyutu")
             help: qsTr("Genişlik × yükseklik, piksel olarak (en fazla 9999). Varsayılan 1920 × 1080.")
             RowLayout {
-                spacing: 10
+                spacing: 12
                 InputField {
-                    implicitWidth: 110
+                    implicitWidth: 112
                     horizontalAlignment: TextInput.AlignHCenter
                     text: "1920"
                     inputMethodHints: Qt.ImhDigitsOnly
@@ -49,7 +49,7 @@ SettingsPage {
                     color: Tema.muted
                 }
                 InputField {
-                    implicitWidth: 110
+                    implicitWidth: 112
                     horizontalAlignment: TextInput.AlignHCenter
                     text: "1080"
                     inputMethodHints: Qt.ImhDigitsOnly
@@ -81,7 +81,7 @@ SettingsPage {
         }
         SettingRow {
             title: qsTr("Çift tıklayınca tam ekran")
-            help: qsTr("Oyun ekranına çift tıklayarak tam ekrana geçip çıkarsın.")
+            help: qsTr("Oyun ekranına çift tıklayarak tam ekrana geçip çıkarsın")
             Toggle {
                 checked: oviora.preferences.fullscreenDoubleClick !== false
                 onToggled: oviora.setPreference("fullscreenDoubleClick", checked)
@@ -89,7 +89,7 @@ SettingsPage {
         }
         SettingRow {
             title: qsTr("Fare imlecini gizle")
-            help: qsTr("Oynarken fare imleci ekranda durmaz.")
+            help: qsTr("Oynarken fare imleci ekranda durmaz")
             Toggle {
                 checked: oviora.preferences.hideCursor === true
                 onToggled: oviora.setPreference("hideCursor", checked)
@@ -99,7 +99,7 @@ SettingsPage {
         SettingRow {
             visible: oviora.preferences.hideCursor === true
             title: qsTr("Gizlenme süresi")
-            help: qsTr("Fare bu kadar süre kıpırdamazsa imleç oyun ekranından kalkar; fareyi oynatınca geri gelir.")
+            help: qsTr("Fare bu kadar süre kıpırdamazsa imleç oyun ekranından kalkar; fareyi oynatınca geri gelir")
             ValueSlider {
                 implicitWidth: 320
                 valueWidth: 52
@@ -135,7 +135,7 @@ SettingsPage {
         SettingRow {
             visible: false
             title: qsTr("Özel görüntü işleme")
-            help: qsTr("Büyütme, keskinlik ve renk ayarlarını tek tek seç.")
+            help: qsTr("Büyütme, keskinlik ve renk ayarlarını tek tek seç")
             PillButton {
                 text: qsTr("Ayarları aç")
             }
@@ -144,7 +144,7 @@ SettingsPage {
         SettingRow {
             visible: false
             title: qsTr("Ekran ve HDR")
-            help: qsTr("Ekranının parlaklığına ve renk aralığına göre ayar.")
+            help: qsTr("Ekranının parlaklığına ve renk aralığına göre ayar")
             PillButton {
                 text: qsTr("Ayarları aç")
             }
@@ -152,7 +152,7 @@ SettingsPage {
         // oviora.displaySync: 0 tearing allowed, 1 V-Sync, 2 automatic. On = not tearing; turning it on picks V-Sync.
         SettingRow {
             title: qsTr("Dikey eşitleme (V-Sync)")
-            help: qsTr("Görüntüdeki yırtılmaları önler, çok az gecikme ekler.")
+            help: qsTr("Görüntüdeki yırtılmaları önler, çok az gecikme ekler")
             Toggle {
                 checked: oviora.displaySync !== 0
                 onToggled: oviora.displaySync = checked ? 1 : 0
@@ -165,7 +165,7 @@ SettingsPage {
                 title: qsTr("Donanımla çözme")
                 help: qsTr("Görüntüyü ekran kartının çözmesi. Otomatik çoğu bilgisayarda doğru seçer.")
                 RowLayout {
-                    spacing: 10
+                    spacing: 12
                     Dropdown {
                         implicitWidth: 240
                         model: [qsTr("Otomatik"), qsTr("Kapalı (işlemciyle çöz)"), qsTr("Ekran kartı")]
@@ -177,7 +177,7 @@ SettingsPage {
             // New in this app (no old row): oviora.ps5.sampling
             SettingRow {
                 title: qsTr("İnce renk örnekleme")
-                help: qsTr("Renk kenarlarını daha düzgün çizer; çok az ek iş yükü.")
+                help: qsTr("Renk kenarlarını daha düzgün çizer; çok az ek iş yükü")
                 Toggle {
                     checked: oviora.ps5.sampling === 1
                     onToggled: oviora.ps5Set("sampling", checked ? 1 : 0)
@@ -187,7 +187,7 @@ SettingsPage {
             SettingRow {
                 visible: false
                 title: qsTr("Sıfır kopya")
-                help: qsTr("Çözülen görüntü kopyalanmadan ekrana gider; bazı ekran kartlarında daha hızlıdır.")
+                help: qsTr("Çözülen görüntü kopyalanmadan ekrana gider; bazı ekran kartlarında daha hızlıdır")
                 Toggle {
                     checked: false
                 }
@@ -204,7 +204,7 @@ SettingsPage {
             SettingRow {
                 visible: false
                 title: qsTr("Kare karıştırma")
-                help: qsTr("Ekranın yenileme hızı yayından farklıysa hareketi yumuşatır.")
+                help: qsTr("Ekranın yenileme hızı yayından farklıysa hareketi yumuşatır")
                 Dropdown {
                     implicitWidth: 220
                     model: [qsTr("Yok"), qsTr("Örnekleme"), "Hermite", qsTr("Doğrusal"), qsTr("Kübik")]
@@ -223,7 +223,7 @@ SettingsPage {
             SettingRow {
                 visible: false
                 title: qsTr("Vulkan ertelenmiş takas")
-                help: qsTr("Bazı sistemlerde takılmaları azaltır.")
+                help: qsTr("Bazı sistemlerde takılmaları azaltır")
                 Toggle {
                     checked: false
                 }
@@ -237,14 +237,14 @@ SettingsPage {
         description: qsTr("Büyük NVIDIA bileşenleri güncellemeyle gelmez; kullanmak istersen buradan indir. İndirdikten sonra Oviora'yı yeniden başlat.")
         Repeater {
             model: [
-                { id: "vfg", title: qsTr("NVIDIA VFG kare üretimi"), help: qsTr("Görüntü ayarları → Kare üretimi → NVIDIA VFG için. Yaklaşık 255 MB, RTX ekran kartı gerekir.") },
-                { id: "dlssnr", title: qsTr("NVIDIA DLSS Neural Rendering"), help: qsTr("Görüntü ayarları → Neural Rendering (NR) için. Yaklaşık 420 MB, RTX ekran kartı gerekir.") }
+                { id: "vfg", title: qsTr("NVIDIA VFG kare üretimi"), help: qsTr("Görüntü ayarları › Kare üretimi › NVIDIA VFG için. Yaklaşık 255 MB, RTX ekran kartı gerekir.") },
+                { id: "dlssnr", title: qsTr("NVIDIA DLSS Neural Rendering"), help: qsTr("Görüntü ayarları › Neural Rendering (NR) için. Yaklaşık 420 MB, RTX ekran kartı gerekir.") }
             ]
             delegate: SettingRow {
                 required property var modelData
                 readonly property var c: platform.components[modelData.id] || ({})
                 title: modelData.title
-                help: c.state === "working" || c.state === "error" || c.state === "done" ? c.text : (c.installed ? qsTr("Yüklü.") : modelData.help)
+                help: c.state === "working" || c.state === "error" || c.state === "done" ? c.text : (c.installed ? qsTr("Yüklü") : modelData.help)
                 PillButton {
                     kind: c.state === "done" ? "primary" : "secondary"
                     visible: platform.configured && platform.status === "active"

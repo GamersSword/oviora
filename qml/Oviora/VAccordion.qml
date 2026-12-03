@@ -15,6 +15,8 @@ Rectangle {
     id: acc
     property string title: ""
     property string summary: ""
+    // One plain Turkish sentence on what the effect does, at the top of the open card
+    property string about: ""
     property string glyph: ""
     property color hue: Theme.accent
     property bool enabledSwitch: true
@@ -47,11 +49,11 @@ Rectangle {
         Scale { origin.x: acc.width / 2; origin.y: acc.height / 2; xScale: acc.motionS; yScale: acc.motionS },
         Translate { y: acc.motionDy }
     ]
-    Component.onCompleted: if (popIn && Theme.d(600) > 0) { motionS = 0.85; motionDy = -8; opacity = 0; popAnim.start() }
+    Component.onCompleted: if (popIn && Theme.d(600) > 0) { motionS = 0.97; motionDy = -6; opacity = 0; popAnim.start() }
     ParallelAnimation {
         id: popAnim
-        NumberAnimation { target: acc; property: "motionS"; to: 1; duration: Theme.d(600); easing.bezierCurve: Theme.spring }
-        NumberAnimation { target: acc; property: "motionDy"; to: 0; duration: Theme.d(600); easing.bezierCurve: Theme.spring }
+        NumberAnimation { target: acc; property: "motionS"; to: 1; duration: Theme.d(240); easing.bezierCurve: Theme.easeOut }
+        NumberAnimation { target: acc; property: "motionDy"; to: 0; duration: Theme.d(240); easing.bezierCurve: Theme.easeOut }
         NumberAnimation { target: acc; property: "opacity"; to: 1; duration: Theme.d(300) }
     }
     property var byeDone: null
@@ -70,7 +72,7 @@ Rectangle {
         anchors.fill: parent
         z: 10
         radius: acc.radius
-        color: Qt.rgba(1, 138 / 255, 61 / 255, 0.08 * acc.flashLevel)
+        color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.08 * acc.flashLevel)
         border.width: 2
         border.color: Theme.accent
         opacity: acc.flashLevel
@@ -91,12 +93,11 @@ Rectangle {
     // (field report 2026-10-05).
     readonly property int bodyTopGap: 8
     implicitHeight: headerHeight + (open ? body.implicitHeight + bodyTopGap + 8 : 0)
-    radius: 12
+    radius: Theme.rCard
     color: Theme.card2
     border.width: 1
     border.color: open ? Theme.stroke2 : Theme.stroke
-    Behavior on border.color { ColorAnimation { duration: Theme.d(250) } }
-    Behavior on implicitHeight { NumberAnimation { duration: Theme.d(500); easing.bezierCurve: Theme.springSoft } }
+    Behavior on border.color { ColorAnimation { duration: Theme.d(200) } }
     clip: true
 
     ColumnLayout {
@@ -127,13 +128,14 @@ Rectangle {
                     visible: !leadingTools.visible
                     implicitWidth: 26
                     implicitHeight: 26
-                    radius: 8
-                    color: Qt.rgba(acc.hue.r, acc.hue.g, acc.hue.b, 0.16)
+                    radius: Tema.radiusControl
+                    color: Theme.card3
                     VIcon {
                         anchors.centerIn: parent
                         name: acc.glyph
-                        size: 14
-                        color: acc.hue
+                        size: 16
+                        strokeWidth: 1.6
+                        color: Theme.t2
                     }
                 }
 
@@ -147,8 +149,8 @@ Rectangle {
                         color: acc.bypassed ? Theme.t3 : Theme.t1
                         font.strikeout: acc.bypassed
                         font.family: Theme.fontUi
-                        font.pixelSize: 13
-                        font.weight: Font.DemiBold; font.variableAxes: Theme.axesDemiBold
+                        font.pixelSize: Tema.smallSize
+                        font.weight: Font.Medium; font.variableAxes: Theme.axesMedium
                         elide: Text.ElideRight
                     }
                     Text {
@@ -158,7 +160,7 @@ Rectangle {
                         text: acc.summary
                         color: Theme.t3
                         font.family: Theme.fontUi
-                        font.pixelSize: 11
+                        font.pixelSize: Tema.metaSize
                         elide: Text.ElideRight
                     }
                 }
@@ -183,7 +185,7 @@ Rectangle {
                     name: "right"
                     color: Theme.t3
                     rotation: acc.open ? 90 : 0
-                    Behavior on rotation { NumberAnimation { duration: Theme.d(450); easing.bezierCurve: Theme.spring } }
+                    Behavior on rotation { NumberAnimation { duration: Theme.d(240); easing.bezierCurve: Theme.easeOut } }
                 }
             }
 
@@ -218,8 +220,20 @@ Rectangle {
                 NumberAnimation { duration: Theme.d(200) } } }
             Behavior on dy { SequentialAnimation {
                 PauseAnimation { duration: acc.open ? Theme.d(60) : 0 }
-                NumberAnimation { duration: Theme.d(450); easing.bezierCurve: Theme.spring } } }
+                NumberAnimation { duration: Theme.d(240); easing.bezierCurve: Theme.easeOut } } }
 
+            Text {
+                textFormat: Text.PlainText
+                Layout.fillWidth: true
+                Layout.bottomMargin: 8
+                visible: acc.about.length > 0
+                text: acc.about
+                wrapMode: Text.WordWrap
+                lineHeight: 1.3
+                color: Theme.t2
+                font.family: Theme.fontUi
+                font.pixelSize: Theme.fsBody
+            }
             Repeater {
                 model: acc.groups
                 delegate: VSubGroup {

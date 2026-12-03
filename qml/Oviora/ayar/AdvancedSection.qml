@@ -24,7 +24,7 @@ ColumnLayout {
     T.AbstractButton {
         id: toggle
         Layout.fillWidth: true
-        Layout.topMargin: 6
+        Layout.topMargin: 8
         implicitHeight: 48
         focusPolicy: Qt.StrongFocus
         hoverEnabled: true
@@ -49,7 +49,7 @@ ColumnLayout {
             border.color: Tema.accent
         }
         contentItem: RowLayout {
-            spacing: 10
+            spacing: 12
             Canvas {
                 Layout.preferredWidth: 12
                 Layout.preferredHeight: 12
@@ -76,7 +76,8 @@ ColumnLayout {
                 text: section.title
                 font.family: Tema.body
                 font.pixelSize: 15
-                font.weight: Font.DemiBold
+                font.weight: Font.Medium
+                font.variableAxes: Tema.mediumAxes
                 color: Tema.accentText
             }
             Label {

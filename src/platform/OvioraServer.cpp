@@ -3127,7 +3127,7 @@ void OvioraServer::sendReport(const QString &note, const QString &kind)
 			if(!error.isEmpty())
 				emit reportDone(false, error);
 			else
-				emit reportDone(true, tr("Bildirimin gönderildi (no. %1). Teşekkürler!").arg(r.value("id").toVariant().toString()));
+				emit reportDone(true, tr("Bildirimin gönderildi (no. %1). Teşekkürler.").arg(r.value("id").toVariant().toString()));
 		});
 }
 

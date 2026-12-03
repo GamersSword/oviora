@@ -13,7 +13,7 @@ import QtQuick.Controls.Basic as Basic
 
 ColumnLayout {
     id: chatView
-    spacing: 10
+    spacing: 12
     property alias field: chatField
     // Group conversations: the sender's name on top of the first bubble of each run that is not mine
     property bool showSender: messages.chatIsGroup
@@ -166,7 +166,8 @@ ColumnLayout {
                             text: row.dayHead
                             font.family: Tema.body
                             font.pixelSize: 12
-                            font.weight: Font.DemiBold
+                            font.weight: Font.Medium
+                            font.variableAxes: Tema.mediumAxes
                             color: Tema.muted
                         }
                     }
@@ -200,7 +201,8 @@ ColumnLayout {
                         elide: Text.ElideRight
                         font.family: Tema.body
                         font.pixelSize: 12
-                        font.weight: Font.DemiBold
+                        font.weight: Font.Medium
+                        font.variableAxes: Tema.mediumAxes
                         color: Tema.accentText
                     }
                     Text {
@@ -216,14 +218,14 @@ ColumnLayout {
                         lineHeight: 1.08
                         color: row.mine ? Tema.inkOnAccent : (row.failed ? Tema.warm : Tema.text)
                     }
-                    // Time, and on mine: ✓ sent, ✓✓ seen, the clock while sending
+                    // Time, and on mine: a check sent, two checks seen, a clock while sending (line icons)
                     Row {
                         id: metaRow
                         anchors.right: parent.right
-                        anchors.rightMargin: 11
+                        anchors.rightMargin: 12
                         anchors.top: bubbleText.bottom
                         anchors.topMargin: 1
-                        spacing: 5
+                        spacing: 4
                         Text {
                             textFormat: Text.PlainText
                             text: Qt.formatDateTime(new Date(row.at), "HH:mm")
@@ -232,25 +234,28 @@ ColumnLayout {
                             color: row.mine ? Tema.inkOnAccent : Tema.faint
                             opacity: 0.75
                         }
-                        Text {
+                        Row {
                             id: tick
                             visible: row.mine && !row.failed
-                            textFormat: Text.PlainText
                             readonly property bool allSeen: row.read || (row.seenOf > 0 && row.seenBy >= row.seenOf)
-                            text: row.sending ? "◷" : allSeen ? "✓✓" : row.seenBy > 0 ? "✓ " + row.seenBy : "✓"
-                            font.family: Tema.body
-                            font.pixelSize: 11
-                            font.weight: Font.DemiBold
-                            color: allSeen ? "#9FE3FF" : Tema.inkOnAccent
-                            opacity: row.sending ? 0.55 : 0.9
-                            Behavior on color { ColorAnimation { duration: 300 } }
-                            // A tick that changes pops once
-                            scale: 1
-                            onTextChanged: if (!row.sending) tickPop.restart()
-                            SequentialAnimation {
-                                id: tickPop
-                                NumberAnimation { target: tick; property: "scale"; to: 1.35; duration: 110; easing.type: Easing.OutCubic }
-                                NumberAnimation { target: tick; property: "scale"; to: 1; duration: 180; easing.type: Easing.OutBack }
+                            spacing: 2
+                            opacity: row.sending ? 0.55 : (allSeen ? 1 : 0.75)
+                            Behavior on opacity { NumberAnimation { duration: Theme.d(Tema.fast) } }
+                            VIcon {
+                                anchors.verticalCenter: parent.verticalCenter
+                                name: row.sending ? "clock" : tick.allSeen ? "checks" : "check"
+                                size: 14
+                                strokeWidth: 2
+                                color: Tema.inkOnAccent
+                            }
+                            Text {
+                                textFormat: Text.PlainText
+                                anchors.verticalCenter: parent.verticalCenter
+                                visible: !row.sending && !tick.allSeen && row.seenBy > 0
+                                text: String(row.seenBy)
+                                font.family: Tema.body
+                                font.pixelSize: 11
+                                color: Tema.inkOnAccent
                             }
                         }
                     }
@@ -349,16 +354,20 @@ ColumnLayout {
         Column {
             anchors.centerIn: parent
             width: parent.width - 40
-            spacing: 6
+            spacing: 8
             visible: bubbles.count === 0
             opacity: visible ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: 200 } }
-            Text {
-                textFormat: Text.PlainText
+            Item {
                 width: parent.width
-                horizontalAlignment: Text.AlignHCenter
-                text: "💬"
-                font.pixelSize: 30
+                height: 32
+                VIcon {
+                    anchors.centerIn: parent
+                    name: "message"
+                    size: 32
+                    strokeWidth: 1.2
+                    color: Tema.faint
+                }
             }
             Text {
                 textFormat: Text.PlainText
@@ -377,10 +386,10 @@ ColumnLayout {
             id: toEnd
             readonly property bool wanted: !chatList.atYEnd && chatList.contentHeight > chatList.height + 40
             anchors.right: parent.right
-            anchors.rightMargin: 10
+            anchors.rightMargin: 12
             anchors.bottom: parent.bottom
             anchors.bottomMargin: wanted ? 10 : -50
-            Behavior on anchors.bottomMargin { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+            Behavior on anchors.bottomMargin { NumberAnimation { duration: Theme.d(Tema.enter); easing.bezierCurve: Tema.easeOut } }
             opacity: wanted ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: 180 } }
             visible: opacity > 0
@@ -394,13 +403,13 @@ ColumnLayout {
                 color: toEnd.hovered ? Tema.lineStrong : Tema.surface2
                 border.color: Tema.line
             }
-            contentItem: Text {
-                textFormat: Text.PlainText
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-                text: "↓"
-                font.pixelSize: 18
-                color: Tema.text
+            contentItem: Item {
+                VIcon {
+                    anchors.centerIn: parent
+                    name: "down"
+                    size: 18
+                    color: Tema.text
+                }
             }
             Rectangle {
                 visible: chatView.unseenBelow > 0
@@ -418,7 +427,8 @@ ColumnLayout {
                     text: String(chatView.unseenBelow)
                     font.family: Tema.body
                     font.pixelSize: 11
-                    font.weight: Font.DemiBold
+                    font.weight: Font.Medium
+                    font.variableAxes: Tema.mediumAxes
                     color: Tema.inkOnAccent
                 }
             }
@@ -464,8 +474,8 @@ ColumnLayout {
                     selectedTextColor: Tema.inkOnAccent
                     leftPadding: 16
                     rightPadding: 16
-                    topPadding: 10
-                    bottomPadding: 10
+                    topPadding: 12
+                    bottomPadding: 12
                     background: null
                     onCursorRectangleChanged: fieldFlick.keep(cursorRectangle)
                     onTextChanged: {
@@ -490,10 +500,10 @@ ColumnLayout {
             enabled: messages.ready && chatField.text.trim().length > 0
             focusPolicy: Qt.NoFocus
             hoverEnabled: true
-            implicitWidth: 42
-            implicitHeight: 42
-            scale: down ? 0.9 : (enabled ? 1 : 0.92)
-            Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutBack } }
+            implicitWidth: 44
+            implicitHeight: 44
+            scale: down ? 0.97 : 1
+            Behavior on scale { NumberAnimation { duration: Theme.d(Tema.fast); easing.bezierCurve: Tema.easeOut } }
             onClicked: {
                 if (!enabled) return
                 messages.send(chatField.text)
@@ -504,15 +514,13 @@ ColumnLayout {
                 color: !sendButton.enabled ? Tema.surface2 : sendButton.down ? Tema.accentDown : (sendButton.hovered ? Tema.accentHover : Tema.accent)
                 Behavior on color { ColorAnimation { duration: 160 } }
             }
-            contentItem: Text {
-                textFormat: Text.PlainText
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-                text: "➤"
-                font.pixelSize: 17
-                color: sendButton.enabled ? Tema.inkOnAccent : Tema.faint
-                rotation: sendButton.enabled ? 0 : -30
-                Behavior on rotation { NumberAnimation { duration: 200; easing.type: Easing.OutBack } }
+            contentItem: Item {
+                VIcon {
+                    anchors.centerIn: parent
+                    name: "send"
+                    size: 18
+                    color: sendButton.enabled ? Tema.inkOnAccent : Tema.faint
+                }
             }
             ToolTip.visible: hovered
             ToolTip.delay: 600

@@ -98,6 +98,10 @@ struct MediaRelayCallbacks {
     // Called on Chiaki's audio thread with raw Opus packet bytes (empty span on PLC).
     std::function<void(std::span<const std::uint8_t> opusPacket,
         std::uint32_t channels,std::uint32_t rate,std::uint32_t frameSize)> onAudio;
+    // Optional: this session's connecting step whenever it is set (the owner thread inside start(), Chiaki's event
+    // thread later; Idle is not reported). Must be quick and must not call into the backend. Does not make the
+    // session a media relay by itself.
+    std::function<void(ConnectStage)> onStage;
 };
 class ChiakiBackend {
 public:

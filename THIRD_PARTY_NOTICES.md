@@ -935,3 +935,9 @@ The optional headless WebRTC gateway (`apps/oviora-gecit/`, built only when `OVI
 
 Local patch: `libjuice` applies `ipv4-interrupt.diff` (`src/conn_poll.c`) so the internal wake-up UDP socket binds `127.0.0.1` instead of `"localhost"` (avoiding ::1 loopback packet drops on Windows adapters where IPv6 loopback stalls ICE checks).
 
+## Interface review method (2026-12-03)
+
+The interface polish of the PC app (one type scale, the console light bar, quieter motion and copy) followed
+unslop by Damir Sokolovsky ([@heydamir](https://x.com/heydamir)), https://github.com/heydamir/unslop, licensed
+CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). No unslop code or asset ships with Oviora; the
+method is credited in Ayarlar › Hesap › Hakkında.

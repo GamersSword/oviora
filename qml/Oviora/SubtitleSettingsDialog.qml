@@ -42,10 +42,7 @@ DialogLayer {
         border.width: 1
         border.color: Theme.stroke
         clip: true
-        gradient: Gradient {
-            GradientStop { position: 0; color: "#1B2230" }
-            GradientStop { position: 1; color: "#0B0C10" }
-        }
+        color: Theme.videoBlack
         readonly property real scaleFactor: height / 540
         Column {
             objectName: "subtitle-preview-lines"
@@ -56,7 +53,7 @@ DialogLayer {
             spacing: 2
             Repeater {
                 model: oviora.subtitleText.length > 0 ? oviora.subtitleText.split("\n").slice(0, 2)
-                                                     : [qsTr("这是字幕预览，"), qsTr("改动会实时显示在这里。")]
+                                                     : [qsTr("Altyazı önizlemesi"), qsTr("Değişiklikler burada hemen görünür")]
                 delegate: Rectangle {
                     required property string modelData
                     anchors.horizontalCenter: parent.horizontalCenter

@@ -126,15 +126,15 @@ Popup {
     enter: Transition {
         ParallelAnimation {
             NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.d(150) }
-            NumberAnimation { target: motion; property: "s"; from: 0.9; to: 1; duration: Theme.d(450); easing.bezierCurve: Theme.spring }
-            NumberAnimation { target: motion; property: "dy"; from: 8; to: 0; duration: Theme.d(450); easing.bezierCurve: Theme.spring }
+            NumberAnimation { target: motion; property: "s"; from: 0.97; to: 1; duration: Theme.d(240); easing.bezierCurve: Theme.easeOut }
+            NumberAnimation { target: motion; property: "dy"; from: 6; to: 0; duration: Theme.d(240); easing.bezierCurve: Theme.easeOut }
         }
     }
     exit: Transition {
         ParallelAnimation {
             NumberAnimation { property: "opacity"; to: 0; duration: Theme.d(150) }
-            NumberAnimation { target: motion; property: "s"; to: 0.9; duration: Theme.d(450); easing.bezierCurve: Theme.spring }
-            NumberAnimation { target: motion; property: "dy"; to: 8; duration: Theme.d(450); easing.bezierCurve: Theme.spring }
+            NumberAnimation { target: motion; property: "s"; to: 0.97; duration: Theme.d(240); easing.bezierCurve: Theme.easeOut }
+            NumberAnimation { target: motion; property: "dy"; to: 6; duration: Theme.d(240); easing.bezierCurve: Theme.easeOut }
         }
     }
     QtObject {
@@ -314,7 +314,7 @@ Popup {
                                         opacity: on ? 1 : 0
                                         scale: on ? 1 : 0.4
                                         Behavior on opacity { NumberAnimation { duration: Theme.d(150) } }
-                                        Behavior on scale { NumberAnimation { duration: Theme.d(400); easing.bezierCurve: Theme.spring } }
+                                        Behavior on scale { NumberAnimation { duration: Theme.d(240); easing.bezierCurve: Theme.easeOut } }
                                     }
                                 }
                                 HoverHandler { id: optHover; enabled: !row.modelData.disabled; cursorShape: Qt.PointingHandCursor }

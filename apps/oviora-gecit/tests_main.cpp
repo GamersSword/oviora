@@ -5,6 +5,7 @@
 #include "PhpGatewayClient.h"
 #include "H264RelayCache.h"
 #include "WebRtcGatewaySession.h"
+#include "oviora/remoteplay/ChiakiBackend.h"
 
 #include <cstdint>
 #include <cstdlib>
@@ -19,7 +20,9 @@
 #include <chrono>
 #include <format>
 #include <fstream>
+#include <algorithm>
 #include <atomic>
+#include <memory>
 #include <iostream>
 #include <string>
 #include <string_view>
@@ -1078,6 +1081,89 @@ void testNodeConfigAndHeaders() {
 
 } // namespace
 
+// The play page's connecting steps: the backend's stage mapped to gw_state stage, the request body, and the mock source
+// reporting all four steps in order (to a fake PHP)
+void testConnectStages() {
+    using oviora::remoteplay::ConnectStage;
+    CHECK(webConnectStage(int(ConnectStage::Idle)).empty());
+    CHECK(webConnectStage(int(ConnectStage::PsnReach)) == "psn");
+    CHECK(webConnectStage(int(ConnectStage::PsnPunch)) == "uyandir");
+    CHECK(webConnectStage(int(ConnectStage::Opening)) == "baglanti");
+    CHECK(webConnectStage(int(ConnectStage::PsnData)) == "baglanti");
+    CHECK(webConnectStage(int(ConnectStage::Connected)) == "goruntu");
+    CHECK(webConnectStage(99).empty() && webConnectStage(-1).empty());
+    const auto withStage = nlohmann::json::parse(PhpGatewayClient::stateBody("abc", "baglaniyor", "", "uyandir"));
+    CHECK(withStage["a"] == "gw_state" && withStage["wsid"] == "abc" && withStage["state"] == "baglaniyor"
+          && withStage["error"] == "" && withStage["stage"] == "uyandir");
+    const auto plain = nlohmann::json::parse(PhpGatewayClient::stateBody("abc", "hata", "PS5 akışı sonlandırdı."));
+    CHECK(!plain.contains("stage") && plain["error"] == "PS5 akışı sonlandırdı.");
+
+    int argc = 1;
+    char name[] = "oviora_gecit_tests";
+    char* argv[] = {name, nullptr};
+    QCoreApplication app(argc, argv);
+    QTcpServer server;
+    CHECK(server.listen(QHostAddress::LocalHost, 0));
+    QByteArray seen;
+    QObject::connect(&server, &QTcpServer::newConnection, &server, [&server, &seen]() {
+        QTcpSocket* s = server.nextPendingConnection();
+        auto buf = std::make_shared<QByteArray>();
+        QObject::connect(s, &QTcpSocket::readyRead, s, [s, buf, &seen]() {
+            *buf += s->readAll();
+            const auto end = buf->indexOf("\r\n\r\n");
+            if (end >= 0 && buf->indexOf("}", end) > 0) {
+                seen += buf->mid(end + 4) + "\n";
+                buf->clear();
+                s->write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 11\r\nConnection: close\r\n\r\n{\"ok\":true}");
+                s->disconnectFromHost();
+            }
+        });
+    });
+    const auto h264 = std::filesystem::temp_directory_path() / L"oviora_gecit_test_stage.h264";
+    {
+        const std::uint8_t bytes[] = {0, 0, 0, 1, 0x67, 0x42, 0xC0, 0x1F, 0x8C, 0x8D, 0x40,
+                                      0, 0, 0, 1, 0x68, 0xCE, 0x3C, 0x80,
+                                      0, 0, 0, 1, 0x65, 0x88, 0x84, 0x00, 0x33, 0xFF, 0x10, 0x20};
+        std::ofstream f(h264, std::ios::binary);
+        f.write(reinterpret_cast<const char*>(bytes), sizeof(bytes));
+    }
+    GatewayConfig cfg;
+    cfg.apiUrl = std::format("http://127.0.0.1:{}/api.php", server.serverPort());
+    cfg.gatewayKey = "test-key-not-secret-0123456789abcdef";
+    cfg.stunServers.clear();
+    cfg.maxSessions = 40;
+    cfg.uplinkKbps = 1000000;
+    {
+        PhpGatewayClient php(cfg);
+        GatewaySessionManager manager(cfg, php, h264);
+        std::vector<GwJob> jobs(1);
+        jobs[0].type = GwJob::Type::Start;
+        jobs[0].start.wsid = "00112233445566778899aabbccddeeff";
+        jobs[0].start.bitrateKbps = 6000;
+        manager.handleJobs(std::move(jobs));
+        const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+        while (!seen.contains("\"stage\":\"goruntu\"") && std::chrono::steady_clock::now() < until) {
+            QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+        }
+        CHECK(manager.shutdownAll(std::chrono::seconds(5)));
+        for (int i = 0; i < 10; ++i) QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+    }
+    std::vector<std::string> stages;
+    for (const auto& line : seen.split('\n')) {
+        if (line.trimmed().isEmpty()) continue;
+        const auto j = nlohmann::json::parse(line.toStdString(), nullptr, false);
+        if (j.is_object() && j.value("a", "") == "gw_state" && j.contains("stage")) {
+            CHECK(j.value("state", "") == "baglaniyor" && j.value("wsid", "") == "00112233445566778899aabbccddeeff");
+            stages.push_back(j.value("stage", ""));
+        }
+    }
+    std::sort(stages.begin(), stages.end());
+    std::cout << "  mock stages reported: " << stages.size() << "\n";
+    CHECK((stages == std::vector<std::string>{"baglanti", "goruntu", "psn", "uyandir"}));
+    std::error_code ec;
+    std::filesystem::remove(h264, ec);
+}
+
 int main() {
     testKumandaBinaryParsing();
     testH264RelayCache();
@@ -1093,6 +1179,7 @@ int main() {
     testNonBlockingStop();
     testManagerCapacityReport();
     testNodeConfigAndHeaders();
+    testConnectStages();
     std::cout << "oviora-gecit unit tests PASSED\n";
     return 0;
 }

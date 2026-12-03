@@ -59,9 +59,9 @@ Rectangle {
         page.contentY = 0;
         const item = page.firstFocusable();
         if (item)
-            item.forceActiveFocus(Qt.TabFocusReason);
+            item.forceActiveFocus(Qt.OtherFocusReason);
         else
-            page.forceActiveFocus(Qt.TabFocusReason);
+            page.forceActiveFocus(Qt.OtherFocusReason);
     }
     Timer {
         id: focusRetry
@@ -205,15 +205,15 @@ Rectangle {
             anchors {
                 top: parent.top
                 left: parent.left
-                topMargin: 30
-                leftMargin: 30
+                topMargin: 32
+                leftMargin: 32
             }
             text: qsTr("Ayarlar")
             font.family: Tema.display
             font.pixelSize: 20
             font.weight: Font.DemiBold
-            font.letterSpacing: -0.3
             color: Tema.text
+            font.variableAxes: Tema.headingAxes
         }
 
         Column {
@@ -221,11 +221,11 @@ Rectangle {
                 top: navTitle.bottom
                 left: parent.left
                 right: parent.right
-                topMargin: 22
-                leftMargin: 14
-                rightMargin: 14
+                topMargin: 24
+                leftMargin: 16
+                rightMargin: 16
             }
-            spacing: 2
+            spacing: 4
             Repeater {
                 model: bar.sections
                 delegate: AbstractButton {
@@ -233,7 +233,7 @@ Rectangle {
                     required property var modelData
                     readonly property bool current: bar.currentIndex === modelData[0]
                     width: parent.width
-                    height: 42
+                    height: 40
                     focusPolicy: Qt.NoFocus
                     hoverEnabled: true
                     onClicked: {
@@ -241,8 +241,10 @@ Rectangle {
                         bar.currentIndex = modelData[0];
                     }
                     background: Rectangle {
-                        radius: 10
-                        color: navItem.current ? Tema.accentSoft : (navItem.hovered ? Tema.surface2 : "transparent")
+                        radius: Tema.radiusControl
+                        color: navItem.current ? Tema.surface2 : (navItem.hovered ? Tema.soft(Tema.surface2, 0.6) : "transparent")
+                        border.width: navItem.current ? 1 : 0
+                        border.color: Tema.line
                     }
                     contentItem: Label {
                         textFormat: Text.PlainText
@@ -250,8 +252,9 @@ Rectangle {
                         verticalAlignment: Text.AlignVCenter
                         text: navItem.modelData[1]
                         font.family: Tema.body
-                        font.pixelSize: 16
-                        font.weight: navItem.current ? Font.DemiBold : Font.Normal
+                        font.pixelSize: Tema.bodySize
+                        font.weight: navItem.current ? Font.Medium : Font.Normal
+                        font.variableAxes: navItem.current ? Tema.mediumAxes : ({ "wght": 400 })
                         color: navItem.current ? Tema.text : Tema.muted
                     }
                 }
@@ -264,12 +267,12 @@ Rectangle {
                 left: parent.left
                 right: parent.right
                 bottom: parent.bottom
-                margins: 30
+                margins: 32
             }
             wrapMode: Text.WordWrap
-            text: qsTr("Bölümler arasında PageUp ve PageDown, ayarlar arasında ok tuşlarıyla gezinebilirsin.")
+            text: qsTr("Bölümler arasında PageUp ve PageDown, ayarlar arasında ok tuşlarıyla gezinebilirsin")
             font.family: Tema.body
-            font.pixelSize: 13
+            font.pixelSize: Tema.smallSize
             lineHeight: 1.25
             color: Tema.faint
         }
@@ -296,10 +299,11 @@ Rectangle {
             }
             text: bar.sections.length ? bar.sections[bar.position][1] : ""
             font.family: Tema.display
-            font.pixelSize: 34
-            font.weight: Font.ExtraBold
-            font.letterSpacing: -1
+            font.pixelSize: 32
+            font.weight: Font.DemiBold
+            font.letterSpacing: -0.64
             color: Tema.text
+            font.variableAxes: Tema.headingAxes
         }
         Label {
             textFormat: Text.PlainText
@@ -312,7 +316,7 @@ Rectangle {
             elide: Text.ElideRight
             text: bar.sections.length ? bar.sections[bar.position][2] : ""
             font.family: Tema.body
-            font.pixelSize: 16
+            font.pixelSize: Tema.bodySize
             color: Tema.muted
         }
         AbstractButton {
@@ -320,7 +324,7 @@ Rectangle {
             anchors {
                 top: parent.top
                 right: parent.right
-                topMargin: 22
+                topMargin: 24
             }
             width: 44
             height: 44
@@ -328,7 +332,7 @@ Rectangle {
             hoverEnabled: true
             onClicked: settings.closeRequested()
             background: Rectangle {
-                radius: 22
+                radius: Tema.radiusControl
                 color: closeButton.hovered ? Tema.surface2 : "transparent"
             }
             // a drawn cross in the one icon style (1.8 px, round ends)
@@ -447,8 +451,8 @@ Rectangle {
         function ask(t, x, a) { title = t; text = x; action = a; open() }
         background: Rectangle { radius: Tema.radiusPanel; color: Tema.surface; border.color: Tema.lineStrong }
         contentItem: ColumnLayout {
-            spacing: 14
-            Label { textFormat: Text.PlainText; text: confirm.title; font.family: Tema.display; font.pixelSize: 22; color: Tema.text; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+            spacing: 16
+            Label { textFormat: Text.PlainText; text: confirm.title; font.family: Tema.display; font.weight: Font.DemiBold; font.variableAxes: Tema.headingAxes; font.pixelSize: 20; color: Tema.text; Layout.fillWidth: true; wrapMode: Text.WordWrap }
             Label { textFormat: Text.PlainText; text: confirm.text; font.family: Tema.body; font.pixelSize: Tema.bodySize; color: Tema.muted; Layout.fillWidth: true; wrapMode: Text.WordWrap }
             RowLayout {
                 Layout.alignment: Qt.AlignRight
@@ -502,15 +506,17 @@ Rectangle {
             }
         }
         contentItem: ColumnLayout {
-            spacing: 14
+            spacing: 16
             Label {
                 textFormat: Text.PlainText
                 text: qsTr("Hesabı sil")
                 font.family: Tema.display
-                font.pixelSize: 22
+                font.pixelSize: 20
                 color: Tema.text
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
+                font.weight: Font.DemiBold
+                font.variableAxes: Tema.headingAxes
             }
             Label {
                 textFormat: Text.PlainText
@@ -573,7 +579,7 @@ Rectangle {
         }
         contentItem: ColumnLayout {
             spacing: 12
-            Label { textFormat: Text.PlainText; text: qsTr("Sorun bildir"); font.family: Tema.display; font.pixelSize: 22; color: Tema.text }
+            Label { textFormat: Text.PlainText; text: qsTr("Sorun bildir"); font.family: Tema.display; font.weight: Font.DemiBold; font.variableAxes: Tema.headingAxes; font.pixelSize: 20; color: Tema.text }
             Label {
                 textFormat: Text.PlainText
                 Layout.fillWidth: true

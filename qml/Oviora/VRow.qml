@@ -6,13 +6,17 @@ Item {
     property string label: ""
     property string hint: ""
     property color hintColor: Theme.t3
+    // The settings-page size (the PS5 dialog); the dense panels keep the small one
+    property int labelSize: Theme.fsBody
+    property color labelColor: Theme.t2
+    property int hintSize: Theme.fsSmall
     property string value: ""
     // Narrow panels with a wide control (导出 输出设置): the hint runs under the
     // whole row instead of being squeezed beside the control.
     property bool hintBelow: false
     readonly property bool stacked: width > 0 && width - slot.childrenRect.width - (value.length ? 52 : 0) - 12
         < Math.min(170, labelMetrics.advanceWidth(label))
-    FontMetrics { id: labelMetrics; font.family: Theme.fontUi; font.pixelSize: Theme.fsBody }
+    FontMetrics { id: labelMetrics; font.family: Theme.fontUi; font.pixelSize: row.labelSize }
     default property alias control: slot.data
     // The row's slider, when its control is one (typed values beside the number).
     readonly property Item valueSlider: {
@@ -50,14 +54,14 @@ Item {
             // and a layout with no filling child cannot grow, which left the control
             // beside the label instead of at the row's right edge.
             // Grow the row for long labels instead of hiding translated text.
-            Text { textFormat: Text.PlainText; Layout.fillWidth: true; Layout.minimumWidth: 0; text: row.label; color: Theme.t2; font.family: Theme.fontUi; font.pixelSize: Theme.fsBody; wrapMode: Text.Wrap }
+            Text { textFormat: Text.PlainText; Layout.fillWidth: true; Layout.minimumWidth: 0; text: row.label; color: row.labelColor; font.family: Theme.fontUi; font.pixelSize: row.labelSize; wrapMode: Text.Wrap }
             Text {
                 textFormat: Text.PlainText
                 visible: row.hint.length > 0 && !row.hintBelow
                 text: row.hint
                 color: row.hintColor
                 font.family: Theme.fontUi
-                font.pixelSize: 11
+                font.pixelSize: row.hintSize
                 wrapMode: Text.Wrap
                 Layout.fillWidth: true
             }
@@ -87,7 +91,7 @@ Item {
         text: row.hint
         color: row.hintColor
         font.family: Theme.fontUi
-        font.pixelSize: 11
+        font.pixelSize: row.hintSize
         wrapMode: Text.WordWrap
     }
 }

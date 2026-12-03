@@ -255,7 +255,7 @@ Rectangle {
         font.pixelSize: 14
         color: Tema.faint
         text: (oviora.ps5 && oviora.ps5.controller && connecting.padComboText.length > 0)
-            ? qsTr("Yayın menüsünü klavyede Ctrl+O, kolda %1 ile açabilirsin.").arg(connecting.padComboText)
+            ? qsTr("Yayın menüsünü klavyede Ctrl+O, kumandada %1 ile açabilirsin.").arg(connecting.padComboText)
             : qsTr("Yayın menüsünü Ctrl+O ile açabilirsin.")
     }
 }

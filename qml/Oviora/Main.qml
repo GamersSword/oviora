@@ -79,7 +79,6 @@ Window {
     readonly property bool screenSized: fullTarget || fullRestorePending || visibility === Window.FullScreen || visibility === Window.Maximized
     Binding { target: Theme; property: "reduced"; value: oviora.reducedMotion || root.test.reducedMotion === true }
     Binding { target: Theme; property: "accentName"; value: oviora.preferences.accent === "white" ? "white" : "purple" }
-    Binding { target: Theme; property: "backdropLevel"; value: oviora.preferences.backdrop !== undefined ? oviora.preferences.backdrop : 1 }
 
     // Cinema geometry: the main window ends at the picture. The independent pill
     // can extend below it without leaving an opaque strip in this window.
@@ -127,7 +126,7 @@ Window {
     }
     Behavior on height {
         enabled: false
-        NumberAnimation { duration: Theme.d(700); easing.bezierCurve: Theme.springSoft }
+        NumberAnimation { duration: Theme.d(240); easing.bezierCurve: Theme.easeOut }
     }
     onWidthChanged: {
         videoHost.syncRect()
@@ -898,7 +897,7 @@ Window {
         opacity: on ? 1 : 0
         visible: opacity > 0.01
         transform: Translate { id: toastShift; y: toast.on ? 0 : -8
-            Behavior on y { NumberAnimation { duration: Theme.d(450); easing.bezierCurve: Theme.spring } } }
+            Behavior on y { NumberAnimation { duration: Theme.d(240); easing.bezierCurve: Theme.easeOut } } }
         Behavior on opacity { NumberAnimation { duration: Theme.d(200) } }
         function show(m, bad) { toast.message = m; toast.isError = bad; toast.on = true; toastTimer.restart() }
         Timer { id: toastTimer; interval: 2600; onTriggered: toast.on = false }
@@ -1237,7 +1236,8 @@ Window {
                     text: qsTr("Oyun özeti")
                     font.family: Tema.body
                     font.pixelSize: 15
-                    font.weight: Font.DemiBold
+                    font.weight: Font.Medium
+                    font.variableAxes: Tema.mediumAxes
                     color: Tema.text
                 }
                 VButton { text: qsTr("Tamam"); onClicked: summaryCard.data_ = null }
@@ -1293,9 +1293,9 @@ Window {
         // Stays at least 3 s after the loss drops, so a flickering line does not blink it on and off
         Timer { id: weakHold; interval: 3000 }
         readonly property bool shown: weak || weakHold.running
-        // Loss well above the limit turns it from amber to red
+        // Loss well above the limit turns it red (amber is kept for "PS5 resting" only)
         readonly property bool severe: (root.liveStats.packetLoss || 0) > limit * 3
-        readonly property color tone: severe ? "#ff6b6b" : "#ffb86b"
+        readonly property color tone: severe ? Tema.danger : Tema.text
         property real lossShown: 0
         onShownChanged: if (shown) lossShown = root.liveStats.packetLoss || 0
         Connections {
@@ -1309,13 +1309,13 @@ Window {
         anchors.top: parent.top
         anchors.rightMargin: underStats ? Math.max(16, parent.width - statsOverlay.area.x - statsOverlay.area.width) : 32
         anchors.topMargin: underStats ? statsOverlay.area.y + statsOverlay.area.height + 12 : 32
-        // A pill like the old Oviora's notices: icon, what is wrong and how much
+        // A quiet notice card: icon, what is wrong and how much
         width: weakRow.implicitWidth + 32
         height: 48
-        radius: 24
+        radius: Tema.radiusCard
         color: Qt.rgba(0.07, 0.07, 0.09, 0.94)
         border.width: 1
-        border.color: Qt.rgba(tone.r, tone.g, tone.b, 0.55)
+        border.color: severe ? Qt.rgba(tone.r, tone.g, tone.b, 0.55) : Tema.lineStrong
         Behavior on border.color { ColorAnimation { duration: 300 } }
         opacity: shown ? 1 : 0
         visible: opacity > 0
@@ -1333,28 +1333,11 @@ Window {
                 width: 24
                 height: 24
                 anchors.verticalCenter: parent.verticalCenter
-                // A soft glow behind the icon that breathes while the line is weak
-                Rectangle {
+                VIcon {
                     anchors.centerIn: parent
-                    width: 30
-                    height: 30
-                    radius: 15
+                    name: "wifioff"
+                    size: 20
                     color: weakLink.tone
-                    opacity: 0.16
-                    SequentialAnimation on opacity {
-                        running: weakLink.visible && !Theme.reduced
-                        loops: Animation.Infinite
-                        NumberAnimation { from: 0.08; to: 0.26; duration: 900; easing.type: Easing.InOutSine }
-                        NumberAnimation { from: 0.26; to: 0.08; duration: 900; easing.type: Easing.InOutSine }
-                    }
-                }
-                Image {
-                    anchors.centerIn: parent
-                    width: 20
-                    height: 20
-                    sourceSize.width: 40
-                    sourceSize.height: 40
-                    source: "data:image/svg+xml;charset=utf-8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="' + weakLink.tone + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9a14 14 0 0 1 19 0 M5.5 12.5a9.5 9.5 0 0 1 13 0 M9 16a4.5 4.5 0 0 1 6 0 M12 19.5v0.01 M3.5 3.5l17 17"/></svg>')
                 }
             }
             Column {
@@ -1365,7 +1348,8 @@ Window {
                     text: qsTr("Bağlantı zayıf")
                     font.family: Tema.body
                     font.pixelSize: 14
-                    font.weight: Font.DemiBold
+                    font.weight: Font.Medium
+                    font.variableAxes: Tema.mediumAxes
                     color: Tema.text
                 }
                 Label {
@@ -1578,7 +1562,8 @@ Window {
                 text: !askCard.ask ? "" : askCard.ask.kind === "lease" ? qsTr("Bağlanma isteği") : qsTr("Ek süre isteği")
                 font.family: Tema.body
                 font.pixelSize: 15
-                font.weight: Font.DemiBold
+                font.weight: Font.Medium
+                font.variableAxes: Tema.mediumAxes
                 color: Tema.text
             }
             Text {
@@ -1653,7 +1638,8 @@ Window {
                     .arg(gameWarning.w.current).arg((gameWarning.w.allowed || []).join(", ")).arg(gameWarning.w.seconds_left)
             font.family: Tema.body
             font.pixelSize: 15
-            font.weight: Font.DemiBold
+            font.weight: Font.Medium
+            font.variableAxes: Tema.mediumAxes
             color: "white"
         }
     }
@@ -1682,7 +1668,6 @@ Window {
             preview = (p || "").replace(/\s+/g, " ")
             shown = true
             messageToastTimer.restart()
-            messageToastPulse.restart()
             oviora.logUi("ui-message-toast", "shown")
         }
         readonly property bool videoCover: visible
@@ -1699,7 +1684,7 @@ Window {
         height: messageToastColumn.implicitHeight + 32
         radius: Tema.radiusPanel
         color: Tema.surface
-        border.width: 2
+        border.width: 1
         border.color: Tema.accent
         opacity: shown && allowed ? 1 : 0
         visible: opacity > 0
@@ -1709,13 +1694,6 @@ Window {
             Behavior on x { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
         }
         Timer { id: messageToastTimer; interval: 8000; onTriggered: if (!messageToast.forced) messageToast.shown = false }
-        // A short pulse when it comes, so a glance catches it
-        SequentialAnimation on scale {
-            id: messageToastPulse
-            running: false
-            NumberAnimation { to: 1.06; duration: 140; easing.type: Easing.OutCubic }
-            NumberAnimation { to: 1.0; duration: 260; easing.type: Easing.OutBack }
-        }
         MouseArea {
             id: messageToastArea
             anchors.fill: parent
@@ -1745,7 +1723,8 @@ Window {
                     elide: Text.ElideRight
                     font.family: Tema.body
                     font.pixelSize: 17
-                    font.weight: Font.DemiBold
+                    font.weight: Font.Medium
+                    font.variableAxes: Tema.mediumAxes
                     color: Tema.text
                 }
             }
@@ -1948,7 +1927,7 @@ Window {
                 height: width
                 radius: width / 2
                 color: "transparent"
-                border.width: 2
+                border.width: 1
                 border.color: Qt.rgba(1.0, 0.68, 0.18, 0.35 * parent.k)
             }
         }
@@ -2020,10 +1999,10 @@ Window {
             wrapMode: Text.WordWrap
             text: qsTr("Ekrandaki içerik uzaktan oynatmada gösterilemiyor.")
             font.family: Tema.display
-            font.pixelSize: 22
+            font.pixelSize: 20
             font.weight: Font.DemiBold
-            font.letterSpacing: -0.3
             color: Tema.text
+            font.variableAxes: Tema.headingAxes
         }
     }
 
@@ -2039,7 +2018,7 @@ Window {
         opacity: inT
         scale: 0.97 + 0.03 * inT
         onVisibleChanged: if (visible && !Theme.reduced) { inT = 0; errorIn.restart() }
-        NumberAnimation { id: errorIn; target: errorCard; property: "inT"; to: 1; duration: 420; easing.bezierCurve: Theme.springSoft }
+        NumberAnimation { id: errorIn; target: errorCard; property: "inT"; to: 1; duration: 240; easing.bezierCurve: Theme.easeOut }
         MouseArea { anchors.fill: parent; enabled: errorCard.visible; acceptedButtons: Qt.AllButtons; hoverEnabled: true }
         Shortcut {
             sequence: "Esc"
@@ -2072,9 +2051,10 @@ Window {
                     wrapMode: Text.WordWrap
                     text: qsTr("Bağlantı kurulamadı")
                     font.family: Tema.display
-                    font.pixelSize: 28
+                    font.pixelSize: 24
                     font.weight: Font.DemiBold
                     color: Tema.text
+                    font.variableAxes: Tema.headingAxes
                 }
                 Label {
                     textFormat: Text.PlainText
@@ -2144,7 +2124,7 @@ Window {
             pinField.forceActiveFocus()
             if (!Theme.reduced) { inT = 0; pinIn.restart() }
         }
-        NumberAnimation { id: pinIn; target: pinCard; property: "inT"; to: 1; duration: 420; easing.bezierCurve: Theme.springSoft }
+        NumberAnimation { id: pinIn; target: pinCard; property: "inT"; to: 1; duration: 240; easing.bezierCurve: Theme.easeOut }
         MouseArea { anchors.fill: parent; enabled: pinCard.visible; acceptedButtons: Qt.AllButtons; hoverEnabled: true }
         Shortcut {
             sequence: "Esc"
@@ -2173,9 +2153,10 @@ Window {
                     wrapMode: Text.WordWrap
                     text: qsTr("Konsol giriş PIN'i")
                     font.family: Tema.display
-                    font.pixelSize: 22
+                    font.pixelSize: 20
                     font.weight: Font.DemiBold
                     color: Tema.text
+                    font.variableAxes: Tema.headingAxes
                 }
                 Label {
                     textFormat: Text.PlainText

@@ -74,7 +74,7 @@ Rectangle {
             fill: parent
             margins: 28
         }
-        spacing: 14
+        spacing: 16
 
         ColumnLayout {
             Layout.fillWidth: true
@@ -85,9 +85,10 @@ Rectangle {
                 wrapMode: Text.WordWrap
                 text: qsTr("PS5 klavyesi")
                 font.family: Tema.display
-                font.pixelSize: 22
+                font.pixelSize: 20
                 font.weight: Font.DemiBold
                 color: Tema.text
+                font.variableAxes: Tema.headingAxes
             }
             Label {
                 textFormat: Text.PlainText
@@ -104,7 +105,7 @@ Rectangle {
             id: field
             Layout.fillWidth: true
             Layout.topMargin: 4
-            implicitHeight: 50
+            implicitHeight: 52
             font.pixelSize: 18
             onTextEdited: sendTimer.restart()
             Keys.onReturnPressed: dialog.accept()
@@ -115,12 +116,12 @@ Rectangle {
         RowLayout {
             Layout.alignment: Qt.AlignRight
             Layout.topMargin: 4
-            spacing: 10
+            spacing: 12
             S.PillButton {
                 kind: "quiet"
                 navUpDown: false
                 focusPolicy: Qt.NoFocus
-                text: qsTr("İptal")
+                text: qsTr("Vazgeç")
                 onClicked: dialog.reject()
             }
             S.PillButton {

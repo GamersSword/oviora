@@ -14,7 +14,7 @@ T.Slider {
     hoverEnabled: true
     implicitWidth: 340
     implicitHeight: 36
-    leftPadding: 10
+    leftPadding: 12
     rightPadding: valueWidth + 14
     opacity: enabled ? 1 : 0.45
 
@@ -72,7 +72,8 @@ T.Slider {
         text: control.valueText
         font.family: Tema.body
         font.pixelSize: 14
-        font.weight: Font.DemiBold
+        font.weight: Font.Medium
+        font.variableAxes: Tema.mediumAxes
         color: Tema.text
     }
 }

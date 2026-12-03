@@ -154,14 +154,19 @@ void PhpGatewayClient::sendSignal(std::string_view wsid, std::string_view dataJs
     postAction(body.dump(), "gw_signal");
 }
 
-void PhpGatewayClient::sendState(std::string_view wsid, std::string_view state, std::string_view error) {
-    const nlohmann::json body = {
+std::string PhpGatewayClient::stateBody(std::string_view wsid, std::string_view state, std::string_view error, std::string_view stage) {
+    nlohmann::json body = {
         {"a", "gw_state"},
         {"wsid", wsid},
         {"state", state},
         {"error", error}
     };
-    postAction(body.dump(), "gw_state");
+    if (!stage.empty()) body["stage"] = stage;
+    return body.dump();
+}
+
+void PhpGatewayClient::sendState(std::string_view wsid, std::string_view state, std::string_view error, std::string_view stage) {
+    postAction(stateBody(wsid, state, error, stage), "gw_state");
 }
 
 void PhpGatewayClient::sendStats(std::string_view wsid, int kbps, double fps, int rttMs, double loss, std::string_view codec) {

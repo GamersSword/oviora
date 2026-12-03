@@ -13,8 +13,8 @@ SettingsCard {
 
     RowLayout {
         Layout.fillWidth: true
-        Layout.topMargin: 6
-        spacing: 18
+        Layout.topMargin: 8
+        spacing: 20
 
         OvioraMark {
             Layout.alignment: Qt.AlignTop
@@ -24,15 +24,15 @@ SettingsCard {
 
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: 3
+            spacing: 4
             Label {
                 textFormat: Text.PlainText
                 text: "Oviora"
                 font.family: Tema.display
                 font.pixelSize: 24
                 font.weight: Font.DemiBold
-                font.letterSpacing: -0.5
                 color: Tema.text
+                font.variableAxes: Tema.headingAxes
             }
             Label {
                 textFormat: Text.PlainText
@@ -40,7 +40,7 @@ SettingsCard {
                 text: qsTr("Sürüm %1").arg(platform.installedVersion || Qt.application.version)
                 wrapMode: Text.WordWrap
                 font.family: Tema.body
-                font.pixelSize: 14
+                font.pixelSize: Tema.smallSize
                 color: Tema.muted
             }
             Label {
@@ -50,7 +50,7 @@ SettingsCard {
                 text: card.updateText
                 wrapMode: Text.WordWrap
                 font.family: Tema.body
-                font.pixelSize: 14
+                font.pixelSize: Tema.smallSize
                 color: Tema.muted
             }
         }
@@ -60,14 +60,14 @@ SettingsCard {
     RowLayout {
         Layout.fillWidth: true
         Layout.topMargin: 20
-        spacing: 14
+        spacing: 16
         Label {
             textFormat: Text.PlainText
             Layout.fillWidth: true
             text: qsTr("Bir sorun mu var? Discord sunucumuzda sor; Oviora kullananlar ve biz oradayız.")
             wrapMode: Text.WordWrap
             font.family: Tema.body
-            font.pixelSize: 14
+            font.pixelSize: Tema.smallSize
             color: Tema.muted
         }
         PillButton {
@@ -80,14 +80,14 @@ SettingsCard {
 
     RowLayout {
         Layout.fillWidth: true
-        Layout.topMargin: 22
+        Layout.topMargin: 24
         Layout.bottomMargin: 8
-        spacing: 14
+        spacing: 16
         Label {
             textFormat: Text.PlainText
             text: qsTr("Geliştirici")
             font.family: Tema.body
-            font.pixelSize: 13
+            font.pixelSize: Tema.smallSize
             color: Tema.faint
         }
         Image {
@@ -104,12 +104,31 @@ SettingsCard {
     Label {
         textFormat: Text.PlainText
         Layout.fillWidth: true
-        Layout.bottomMargin: 6
+        Layout.bottomMargin: 8
         text: qsTr("Açık kaynaklı bir uzaktan oynatma projesi üzerine kurulmuştur. GNU Affero Genel Kamu Lisansı sürüm 3 ile dağıtılan özgür yazılımdır; hiçbir garanti verilmez.")
         wrapMode: Text.WordWrap
         font.family: Tema.body
-        font.pixelSize: 13
-        lineHeight: 1.25
+        font.pixelSize: Tema.smallSize
+        lineHeight: 1.3
         color: Tema.faint
+    }
+    // The interface review method's credit (CC BY 4.0 asks for it)
+    Label {
+        Layout.fillWidth: true
+        Layout.bottomMargin: 8
+        textFormat: Text.StyledText
+        linkColor: Tema.muted
+        text: qsTr("Arayüz gözden geçirme yöntemi: <a href=\"https://github.com/heydamir/unslop\">unslop</a> — Damir Sokolovsky (@heydamir), CC BY 4.0")
+        wrapMode: Text.WordWrap
+        font.family: Tema.body
+        font.pixelSize: Tema.smallSize
+        lineHeight: 1.3
+        color: Tema.faint
+        onLinkActivated: (link) => Qt.openUrlExternally(link)
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.NoButton
+            cursorShape: parent.hoveredLink.length ? Qt.PointingHandCursor : Qt.ArrowCursor
+        }
     }
 }

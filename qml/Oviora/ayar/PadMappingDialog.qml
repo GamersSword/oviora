@@ -78,7 +78,7 @@ Popup {
         focusPolicy: Qt.StrongFocus
         hoverEnabled: true
         implicitWidth: 132
-        implicitHeight: 42
+        implicitHeight: 44
         background: Rectangle {
             radius: Tema.radiusInput
             color: slot.down ? Tema.line : (slot.hovered || slot.waiting ? Tema.surface2 : "transparent")
@@ -104,8 +104,10 @@ Popup {
             textFormat: Text.PlainText
             text: qsTr("Tuş eşleme")
             font.family: Tema.display
-            font.pixelSize: 22
+            font.pixelSize: 20
             color: Tema.text
+            font.weight: Font.DemiBold
+            font.variableAxes: Tema.headingAxes
         }
         Label {
             textFormat: Text.PlainText
@@ -121,7 +123,7 @@ Popup {
             Layout.alignment: Qt.AlignHCenter
             Layout.topMargin: 8
             columns: 3
-            rowSpacing: 6
+            rowSpacing: 8
             columnSpacing: 40
             Repeater {
                 model: dialog.buttonNames.length
@@ -135,7 +137,8 @@ Popup {
                         elide: Text.ElideRight
                         font.family: Tema.body
                         font.pixelSize: 15
-                        font.weight: Font.DemiBold
+                        font.weight: Font.Medium
+                        font.variableAxes: Tema.mediumAxes
                         color: Tema.text
                     }
                     KeySlot {

@@ -53,7 +53,7 @@ SettingsPage {
         }
         SettingRow {
             title: qsTr("Kare hızı")
-            help: qsTr("60 fps daha akıcıdır, 30 fps daha az bağlantı ister.")
+            help: qsTr("60 fps daha akıcıdır, 30 fps daha az bağlantı ister")
             Segmented {
                 segmentWidth: 80
                 model: ["30 fps", "60 fps"]
@@ -178,7 +178,7 @@ SettingsPage {
         title: qsTr("Yayın sonu")
         SettingRow {
             title: qsTr("Kötü geçen yayından sonra kalite öner")
-            help: qsTr("Yayında çok paket kaybı ya da takılma olduysa, kapanınca çözünürlüğü veya kare hızını düşürmeyi önerir.")
+            help: qsTr("Yayında çok paket kaybı ya da takılma olduysa, kapanınca çözünürlüğü veya kare hızını düşürmeyi önerir")
             Toggle {
                 checked: false
             }

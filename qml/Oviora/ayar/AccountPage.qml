@@ -19,7 +19,7 @@ SettingsPage {
         description: qsTr("Oviora hesabınla giriş yaptın. Arkadaşların seni bu adla bulur.")
         SettingRow {
             title: qsTr("Hesaptan çık")
-            help: qsTr("Bu bilgisayardaki giriş kapanır; ayarların yerinde kalır.")
+            help: qsTr("Bu bilgisayardaki giriş kapanır; ayarların yerinde kalır")
             PillButton {
                 text: qsTr("Çıkış yap")
                 enabled: platform.sessionState == "idle"
@@ -52,7 +52,7 @@ SettingsPage {
                 // Oyun bilgisi (opt-in per account): "ok", "expired" or ""; "none" = a server without it
                 readonly property string wide: modelData.wide === undefined || modelData.wide === null ? "none" : String(modelData.wide)
                 RowLayout {
-                    spacing: 10
+                    spacing: 12
                     Label {
                         visible: wide === "ok" || wide === "expired"
                         textFormat: Text.PlainText
@@ -95,7 +95,7 @@ SettingsPage {
         SettingRow {
             visible: page.psnLinks.length === 0
             title: qsTr("PSN hesabını bağla")
-            help: qsTr("Bir kez giriş yapman yeter.")
+            help: qsTr("Bir kez giriş yapman yeter")
             PillButton {
                 kind: "primary"
                 text: qsTr("Bağla")
@@ -107,7 +107,7 @@ SettingsPage {
             title: qsTr("Başka bir PSN hesabı")
             help: page.psnLinks.length >= page.psnLinksMax
                 ? qsTr("En fazla %1 PSN hesabı").arg(page.psnLinksMax)
-                : qsTr("Başka bir PSN hesabıyla giriş yap; o hesabın PS5'leri de buraya gelir.")
+                : qsTr("Başka bir PSN hesabıyla giriş yap; o hesabın PS5'leri de buraya gelir")
             PillButton {
                 text: qsTr("PSN hesabı ekle")
                 enabled: page.psnLinks.length < page.psnLinksMax && !platform.busy
@@ -117,7 +117,7 @@ SettingsPage {
         SettingRow {
             visible: page.psnLinks.length > 0
             title: qsTr("PS5 listesi")
-            help: qsTr("Yeni bir PS5 aldıysan ya da adını değiştirdiysen listeyi yenile.")
+            help: qsTr("Yeni bir PS5 aldıysan ya da adını değiştirdiysen listeyi yenile")
             PillButton {
                 text: qsTr("Yenile")
                 enabled: !platform.busy
@@ -128,14 +128,14 @@ SettingsPage {
 
     SettingsCard {
         title: qsTr("Bildirimler")
-        description: qsTr("Oviora açıkken olanları haber verir: önündeyse pencerenin köşesinde, değilse Windows bildirimi olarak.")
+        description: qsTr("Oviora açıkken olanları haber verir: önündeyse pencerenin köşesinde, değilse Windows bildirimi olarak")
         Repeater {
             model: [
-                { type: "friend_request", title: qsTr("Arkadaşlık istekleri"), help: qsTr("Biri seni eklediğinde ya da isteğini kabul ettiğinde.") },
-                { type: "share_granted", title: qsTr("Yeni paylaşımlar"), help: qsTr("Bir arkadaşın PS5'ini seninle paylaştığında.") },
-                { type: "session_started", title: qsTr("PS5'imde oturum"), help: qsTr("Biri senin PS5'inde oynamaya başladığında.") },
-                { type: "console_free", title: qsTr("PS5 boşaldı"), help: qsTr("Sırada beklediğin PS5 boşaldığında.") },
-                { type: "kicked", title: qsTr("Çıkarılma"), help: qsTr("Bir oturumdan çıkarıldığında.") }
+                { type: "friend_request", title: qsTr("Arkadaşlık istekleri"), help: qsTr("Biri seni eklediğinde ya da isteğini kabul ettiğinde") },
+                { type: "share_granted", title: qsTr("Yeni paylaşımlar"), help: qsTr("Bir arkadaşın PS5'ini seninle paylaştığında") },
+                { type: "session_started", title: qsTr("PS5'imde oturum"), help: qsTr("Biri senin PS5'inde oynamaya başladığında") },
+                { type: "console_free", title: qsTr("PS5 boşaldı"), help: qsTr("Sırada beklediğin PS5 boşaldığında") },
+                { type: "kicked", title: qsTr("Çıkarılma"), help: qsTr("Bir oturumdan çıkarıldığında") }
             ]
             delegate: SettingRow {
                 required property var modelData
@@ -155,10 +155,10 @@ SettingsPage {
 
     SettingsCard {
         title: qsTr("Sorun bildir")
-        description: qsTr("Bir şey ters gittiyse bize yaz; son oturum kayıtları da eklenir (şifre ve giriş bilgileri silinerek).")
+        description: qsTr("Bir şey ters gittiyse bize yaz; son oturum kayıtları da eklenir (şifre ve giriş bilgileri silinerek)")
         SettingRow {
             title: qsTr("Sorun bildir")
-            help: qsTr("Notunu yaz, türünü seç ve gönder.")
+            help: qsTr("Notunu yaz, türünü seç ve gönder")
             PillButton {
                 text: qsTr("Sorun bildir")
                 onClicked: page.reportRequested()
@@ -167,7 +167,7 @@ SettingsPage {
     }
 
     AboutCard {
-        updateText: platform.updateText || qsTr("Güncellemeler kendiliğinden gelir.")
+        updateText: platform.updateText || qsTr("Güncellemeler kendiliğinden gelir")
         SettingRow {
             title: qsTr("Yasal")
             stacked: true

@@ -256,6 +256,7 @@ VPage {
                             glyph: "type"
                             hue: "#7FD4FF"
                             title: qsTr("抗锯齿")
+                            about: qsTr("Nesnelerin kenarlarındaki merdiven gibi tırtıkları yumuşatır")
                             summary: oviora.antiAliasEnabled ? oviora.antiAliasParams.summary : qsTr("已关闭")
                             on: oviora.antiAliasEnabled
                             onToggled: on => oviora.antiAliasEnabled = on
@@ -273,6 +274,7 @@ VPage {
                             glyph: "sparkles"
                             hue: "#4F7BFF"
                             title: qsTr("超分辨率")
+                            about: qsTr("Görüntüyü ekran kartıyla ekranının çözünürlüğüne büyütüp keskinleştirir. Ekran kartını en çok çalıştıran ayardır.")
                             switchAvailable: Support.available(oviora, "sr")
                             summary: !switchAvailable ? Support.reason(oviora, "sr") : (oviora.srEnabled ? (oviora.srBackendChoices?.find(o => o.id === oviora.srAlgorithmOf(oviora.videoSrQuality))?.label || qsTr("RTX 视频超分")) : qsTr("已关闭"))
                                      + " · " + oviora.srTargetLabel
@@ -331,6 +333,7 @@ VPage {
                             glyph: "sun"
                             hue: "#E58BD9"
                             title: "RTX Video HDR"
+                            about: qsTr("Normal (SDR) görüntüyü HDR'ye çevirir; yalnız Windows'ta HDR açıkken çalışır")
                             switchAvailable: Support.available(oviora, "video-hdr")
                             summary: !switchAvailable ? Support.reason(oviora, "video-hdr")
                                      : oviora.videoHdr && oviora.displayHdr === 0 ? qsTr("Windows HDR kapalı: çalışmıyor")
@@ -378,7 +381,7 @@ VPage {
                             visible: oviora.videoHdr && oviora.displayHdr === 0
                             implicitHeight: hdrOffText.implicitHeight + 20
                             radius: 10
-                            color: Theme.warnGlow
+                            color: Theme.warnSoft
                             border.width: 1
                             border.color: Qt.rgba(1, 0.722, 0.420, 0.45)
                             Text {
@@ -389,7 +392,7 @@ VPage {
                                 anchors.verticalCenter: parent.verticalCenter
                                 anchors.leftMargin: 12
                                 anchors.rightMargin: 12
-                                text: qsTr("Windows HDR kapalı; bu özellik yalnızca HDR açıkken çalışır. Windows Ayarları > Ekran > HDR kullan")
+                                text: qsTr("Windows HDR kapalı; bu özellik yalnızca HDR açıkken çalışır. Windows Ayarları › Ekran › HDR kullan")
                                 wrapMode: Text.WordWrap
                                 color: Theme.warn
                                 font.family: Theme.fontUi
@@ -407,9 +410,10 @@ VPage {
                             glyph: "wand"
                             hue: Theme.accent
                             title: qsTr("NR 画面增强")
+                            about: qsTr("Yapay zekayla görüntüdeki gürültüyü ve sıkıştırma izlerini temizler. RTX ekran kartı ve ek bileşen gerekir.")
                             // Oviora: NR needs the DLSS NR add-on (Ayarlar > Görüntü > Ek bileşenler)
                             summary: !Support.available(oviora, "nr") && !(platform.components.dlssnr || {}).installed
-                                ? qsTr("İndirilmedi · Ayarlar > Görüntü > Ek bileşenler'den indir")
+                                ? qsTr("İndirilmedi · Ayarlar › Görüntü › Ek bileşenler'den indir")
                                 : oviora.nrLayers.length > 0 ? oviora.nrLayers.length + qsTr(" 层依次处理 · 每层参数独立") : qsTr("未添加 NR 层")
                             // Master switch (field request 2026-10-02): every layer off
                             // at once; on again brings back the layers that were on.
@@ -475,6 +479,7 @@ VPage {
                                 Layout.fillWidth: true
                                 Layout.topMargin: 4
                                 title: qsTr("输出稳定器 · 抗闪烁")
+                                about: qsTr("Durağan alanlardaki titremeyi bastırır; hareketli yerlere dokunmaz")
                                 glyph: "shield"; hue: Theme.accent
                                 summary: oviora.nrHoldStrength > 0
                                          ? qsTr("已开启 · 强度 ") + Math.round(oviora.nrHoldStrength * 100) + "%"
@@ -527,6 +532,7 @@ VPage {
                                 Layout.fillWidth: true
                                 Layout.topMargin: 4
                                 title: qsTr("NR 自动推理复用")
+                                about: qsTr("Ekran kartı yetişemediğinde bazı karelerde NR işini atlayıp öncekini kullanır; akıcılık için biraz kaliteden verir")
                                 glyph: "zap"; hue: Theme.accent
                                 summary: oviora.nrReuseMode === 0
                                          ? qsTr("默认关闭 · 跟不上时让部分帧沿用上一帧的 NR 结果")
@@ -569,6 +575,7 @@ VPage {
                                 Layout.fillWidth: true
                                 Layout.topMargin: 4
                                 title: qsTr("NR 全局保护区域")
+                                about: qsTr("Seçtiğin bölgelere (ör. oyunun arayüzü) NR uygulanmaz.")
                                 glyph: "shield"; hue: Theme.accent
                                 summary: qsTr("区域内排除所有 NR 层") + (oviora.shortcuts.maskToggle ? " · " + oviora.shortcuts.maskToggle : "")
                                 on: oviora.protectionEnabled
@@ -582,6 +589,7 @@ VPage {
                             objectName: "list-effect-exclusion"
                             Layout.fillWidth: true
                             title: qsTr("全效果剔除")
+                            about: qsTr("Seçtiğin bölgelerde bütün görüntü işlemleri kapanır, ham görüntü görünür")
                             glyph: "shield"; hue: Theme.accent
                             summary: qsTr("区域内恢复原始画面与帧率") + (oviora.shortcuts.maskToggle ? " · " + oviora.shortcuts.maskToggle : "")
                             on: oviora.exclusionState.enabled===true
@@ -628,6 +636,7 @@ VPage {
                             glyph: "layers"
                             hue: "#3DDC84"
                             title: qsTr("补帧")
+                            about: qsTr("Gerçek karelerin arasına ara kare ekleyerek hareketi akıcılaştırır; biraz gecikme ekler")
                             summary: qsTr("始终在所有画质效果之后") + (oviora.fgEnabled
                                      ? " · " + oviora.fgMultiplier + "X " + (oviora.fgBackendChoices.find(o => o.id === oviora.fgBackendName) || {}).label
                                      : qsTr(" · 已关闭"))

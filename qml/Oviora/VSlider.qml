@@ -135,7 +135,7 @@ Item {
         scale: drag.active || hover.hovered ? 1.25 : 1.0
         border.width: slider.activeFocus ? 2 : 0
         border.color: Theme.accent
-        Behavior on scale { NumberAnimation { duration: Theme.d(350); easing.bezierCurve: Theme.spring } }
+        Behavior on scale { NumberAnimation { duration: Theme.d(240); easing.bezierCurve: Theme.easeOut } }
     }
     // box-shadow: 0 2px 6px rgba(0,0,0,.5). A sibling MultiEffect, not layer.effect: Qt recreates a layer's effect item on
     // a screen DPI change while it walks the parent's children, and the walk then touched
@@ -279,14 +279,12 @@ Item {
         width: 22; height: 20; padding: 0
         visible: slider.resettable
         enabled: slider.enabledControl && Math.abs(slider.value - slider.defaultValue) > 0.000001
-        text: "↺"
+        text: ""
         Accessible.name: qsTr("重置此参数")
         ToolTip.visible: hovered
         ToolTip.text: qsTr("还原默认值：%1").arg(slider.defaultValue)
-        contentItem: Text {
-            textFormat: Text.PlainText
-            text: parent.text; color: parent.enabled ? Theme.t2 : Theme.t3
-            font.pixelSize: 16; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+        contentItem: Item {
+            VIcon { anchors.centerIn: parent; name: "reset"; size: 14; color: parent.parent.enabled ? Theme.t2 : Theme.t3 }
         }
         background: Rectangle { radius: 4; color: parent.hovered ? Qt.rgba(1,1,1,0.08) : "transparent" }
         onClicked: {

@@ -17,12 +17,12 @@ SettingsPage {
 
     SettingsCard {
         title: qsTr("Ses")
-        description: qsTr("Oyun sesinin nereden çıkacağı ve konsola hangi mikrofonun gideceği.")
+        description: qsTr("Oyun sesinin nereden çıkacağı ve konsola hangi mikrofonun gideceği")
 
         // oviora.audioDevices: [{id, label, isDefault, missing}], the first one (id "") follows Windows
         SettingRow {
             title: qsTr("Hoparlör ya da kulaklık")
-            help: qsTr("Otomatik, Windows'ta seçili olanı kullanır.")
+            help: qsTr("Otomatik, Windows'ta seçili olanı kullanır")
             Dropdown {
                 readonly property var devices: oviora.audioDevices
                 implicitWidth: 320
@@ -41,7 +41,7 @@ SettingsPage {
         // The recording device by its name (old: audioInDevice); "" = Windows' default
         SettingRow {
             title: qsTr("Mikrofon")
-            help: qsTr("Oyun içi sesli sohbet için.")
+            help: qsTr("Oyun içi sesli sohbet için")
             Dropdown {
                 implicitWidth: 320
                 popupMinWidth: 460
@@ -52,7 +52,7 @@ SettingsPage {
         }
         SettingRow {
             title: qsTr("Ses düzeyi")
-            help: qsTr("Oyun sesinin bilgisayardaki yüksekliği.")
+            help: qsTr("Oyun sesinin bilgisayardaki yüksekliği")
             ValueSlider {
                 implicitWidth: 320
                 valueWidth: 52
@@ -67,7 +67,7 @@ SettingsPage {
         // New in this app (no old row): preferences.audioForceStereo
         SettingRow {
             title: qsTr("Sesi stereoya indir")
-            help: qsTr("Çok kanallı ses iki kanala karıştırılır; kulaklıkta ya da iki hoparlörde işine yarar.")
+            help: qsTr("Çok kanallı ses iki kanala karıştırılır; kulaklıkta ya da iki hoparlörde işine yarar")
             Toggle {
                 checked: oviora.preferences.audioForceStereo === true
                 onToggled: oviora.setPreference("audioForceStereo", checked)
@@ -76,7 +76,7 @@ SettingsPage {
         // Old startMicUnmuted (off by default)
         SettingRow {
             title: qsTr("Mikrofon açık başlasın")
-            help: qsTr("Kapalıyken mikrofonu yayın menüsünden açarsın.")
+            help: qsTr("Kapalıyken mikrofonu yayın menüsünden açarsın")
             Toggle {
                 checked: oviora.preferences.micStartOn === true
                 onToggled: oviora.setPreference("micStartOn", checked)
@@ -107,7 +107,7 @@ SettingsPage {
     // Connection test: Wi-Fi band and signal (or cable), delay and jitter to the Oviora server, plain advice
     SettingsCard {
         title: qsTr("Bağlantı testi")
-        description: qsTr("Wi-Fi'nin bandını ve gücünü, internetin gecikmesini ve dalgalanmasını ölçer; neyin akışı bozabileceğini söyler.")
+        description: qsTr("Wi-Fi'nin bandını ve gücünü, internetin gecikmesini ve dalgalanmasını ölçer; neyin akışı bozabileceğini söyler")
         readonly property var t: typeof platform !== "undefined" && platform ? platform.networkTest : ({})
         // --dialog nettest (test runs): the test starts by itself
         Timer {
@@ -121,7 +121,7 @@ SettingsPage {
             help: {
                 const t = parent.t || {}
                 if (t.state === "running") return qsTr("Ölçülüyor…")
-                if (t.state !== "done") return qsTr("Birkaç saniye sürer; oyun açıkken değil, şimdi dene.")
+                if (t.state !== "done") return qsTr("Birkaç saniye sürer; oyun açıkken değil, şimdi dene")
                 const parts = []
                 if (t.connection === "wifi") parts.push(qsTr("Wi-Fi") + (t.band ? " " + t.band : "") + (t.signal !== undefined ? qsTr(", sinyal %%1").arg(t.signal) : ""))
                 else if (t.connection === "cable") parts.push(qsTr("Kablo"))
@@ -139,11 +139,11 @@ SettingsPage {
 
     SettingsCard {
         title: qsTr("Bağlantı")
-        description: qsTr("Bağlantının durumunu görmek ve zayıfladığında haber almak için.")
+        description: qsTr("Bağlantının durumunu görmek ve zayıfladığında haber almak için")
 
         SettingRow {
             title: qsTr("Yayın bilgilerini göster")
-            help: qsTr("Oynarken köşede bit hızı, gecikme ve kayıp paketler yazar.")
+            help: qsTr("Oynarken köşede bit hızı, gecikme ve kayıp paketler yazar")
             Toggle {
                 checked: oviora.preferences.showStreamStats === true
                 onToggled: oviora.setPreference("showStreamStats", checked)

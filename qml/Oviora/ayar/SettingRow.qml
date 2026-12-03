@@ -31,20 +31,7 @@ Item {
         color: Tema.line
     }
 
-    // The light bar marks the row being changed
-    Rectangle {
-        anchors {
-            left: parent.left
-            leftMargin: -18
-            verticalCenter: parent.verticalCenter
-        }
-        width: 3
-        height: Math.min(parent.height - 24, 28)
-        radius: 1.5
-        color: Tema.accent
-        opacity: row.current ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: 120 } }
-    }
+    // The row being changed shows by its control's focus ring (the vertical light is the PS5 rows' own)
 
     ColumnLayout {
         id: texts
@@ -53,10 +40,10 @@ Item {
             right: row.stacked ? parent.right : slot.left
             rightMargin: row.stacked ? 0 : 24
             top: row.stacked ? parent.top : undefined
-            topMargin: row.stacked ? 15 : 0
+            topMargin: row.stacked ? 16 : 0
             verticalCenter: row.stacked ? undefined : parent.verticalCenter
         }
-        spacing: 3
+        spacing: 4
         Label {
             textFormat: Text.PlainText
             Layout.fillWidth: true
@@ -64,8 +51,9 @@ Item {
             visible: text.length > 0
             wrapMode: Text.WordWrap
             font.family: Tema.body
-            font.pixelSize: 16
-            font.weight: Font.DemiBold
+            font.pixelSize: Tema.bodySize
+            font.weight: Font.Medium
+            font.variableAxes: Tema.mediumAxes
             color: row.enabled ? Tema.text : Tema.faint
         }
         Label {
@@ -75,8 +63,8 @@ Item {
             wrapMode: Text.WordWrap
             textFormat: Text.PlainText
             font.family: Tema.body
-            font.pixelSize: 14
-            lineHeight: 1.2
+            font.pixelSize: Tema.smallSize
+            lineHeight: 1.3
             color: row.enabled ? Tema.muted : Tema.faint
         }
     }

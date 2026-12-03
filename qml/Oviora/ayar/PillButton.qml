@@ -4,8 +4,9 @@ import QtQuick.Templates as T
 import "FocusNav.js" as Nav
 import Oviora
 
-// Pill button. kind: "primary" (purple fill, the main action), "secondary" (outlined), "danger"
-// (outlined, red text), "quiet" (text only)
+// The settings button (the name stays from the pill days; corners now follow the control radius).
+// kind: "primary" (the one violet fill of a screen), "secondary" (surface with a hairline), "danger"
+// (hairline, red text), "quiet" (text only), "selected" (a chosen chip: a soft accent step)
 T.AbstractButton {
     id: control
     property string kind: "secondary"
@@ -14,8 +15,8 @@ T.AbstractButton {
 
     focusPolicy: Qt.StrongFocus
     hoverEnabled: true
-    implicitHeight: compact ? 36 : 42
-    implicitWidth: Math.max(implicitHeight, label.implicitWidth + (compact ? 28 : 40))
+    implicitHeight: compact ? 36 : 40
+    implicitWidth: Math.max(implicitHeight, label.implicitWidth + (compact ? 24 : 32))
     opacity: enabled ? 1 : 0.4
 
     Keys.onPressed: (event) => {
@@ -28,24 +29,27 @@ T.AbstractButton {
     }
 
     background: Rectangle {
-        radius: height / 2
+        radius: Tema.radiusControl
         color: {
             switch (control.kind) {
             case "primary": return control.down ? Tema.accentDown : (control.hovered ? Tema.accentHover : Tema.accent);
+            case "selected": return Tema.accentSoft;
             case "quiet": return control.down ? Tema.line : (control.hovered ? Tema.surface2 : "transparent");
-            default: return control.down ? Tema.line : (control.hovered ? Tema.surface2 : "transparent");
+            default: return control.down ? Tema.line : (control.hovered ? Tema.surface2 : Tema.surface);
             }
         }
         border.width: control.kind === "primary" || control.kind === "quiet" ? 0 : 1
         border.color: control.kind === "danger" ? Tema.soft(Tema.danger, control.hovered ? 0.6 : 0.35)
-                                                : (control.hovered ? Tema.lineStrong : Tema.line)
+                    : control.kind === "selected" ? Tema.accent
+                    : (control.hovered ? Tema.lineStrong : Tema.line)
+        Behavior on color { ColorAnimation { duration: Theme.d(Tema.fast) } }
         // keyboard focus
         Rectangle {
             anchors {
                 fill: parent
                 margins: -4
             }
-            radius: height / 2
+            radius: Tema.radiusControl + 4
             color: "transparent"
             border.width: 2
             border.color: Tema.accent
@@ -59,8 +63,9 @@ T.AbstractButton {
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
         font.family: Tema.body
-        font.pixelSize: control.compact ? 14 : 15
-        font.weight: Font.DemiBold
+        font.pixelSize: control.compact ? Tema.smallSize : Tema.bodySize
+        font.weight: Font.Medium
+        font.variableAxes: Tema.mediumAxes
         color: {
             switch (control.kind) {
             case "primary": return Tema.inkOnAccent;

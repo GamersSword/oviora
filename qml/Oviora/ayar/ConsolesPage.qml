@@ -16,10 +16,10 @@ SettingsPage {
 
     SettingsCard {
         title: qsTr("Konsol ekle")
-        description: qsTr("Ev ağındaki bir PS5'i bu bilgisayara bir kez kaydedersin; sonra ana ekranda görünür.")
+        description: qsTr("Ev ağındaki bir PS5'i bu bilgisayara bir kez kaydedersin; sonra ana ekranda görünür")
         SettingRow {
             title: qsTr("Yeni konsol kaydet")
-            help: qsTr("Konsolun açık ve aynı ağda olmalı. PS5'te Ayarlar > Sistem > Uzaktan Oynatma > Cihazı Bağla'dan kodu alırsın.")
+            help: qsTr("Konsolun açık ve aynı ağda olmalı. PS5'te Ayarlar › Sistem › Uzaktan Oynatma › Cihazı Bağla'dan kodu alırsın.")
             PillButton {
                 kind: "primary"
                 text: qsTr("Konsol kaydet")
@@ -30,15 +30,15 @@ SettingsPage {
 
     SettingsCard {
         title: qsTr("Kayıtlı konsollar")
-        description: qsTr("Otomatik bağlan açıksa Oviora açılınca o konsola kendiliğinden bağlanır.")
+        description: qsTr("Otomatik bağlan açıksa Oviora açılınca o konsola kendiliğinden bağlanır")
 
         Label {
             textFormat: Text.PlainText
             Layout.fillWidth: true
             Layout.topMargin: 12
-            Layout.bottomMargin: 6
+            Layout.bottomMargin: 8
             visible: page.registered.length === 0
-            text: qsTr("Henüz kayıtlı konsol yok.")
+            text: qsTr("Henüz kayıtlı konsol yok")
             font.family: Tema.body
             font.pixelSize: 15
             color: Tema.muted
@@ -53,7 +53,7 @@ SettingsPage {
                 title: modelData.name
                 help: "PS5" + (modelData.address ? "  ·  " + (oviora.preferences.streamerMode === true ? qsTr("adres gizli") : modelData.address) : "")
                 RowLayout {
-                    spacing: 14
+                    spacing: 16
                     Label {
                         textFormat: Text.PlainText
                         text: qsTr("Otomatik bağlan")
@@ -88,10 +88,10 @@ SettingsPage {
     // New in this app: the home's "Bu ağda" list searches this network every few seconds
     SettingsCard {
         title: qsTr("Bu ağ")
-        description: qsTr("Ana ekrandaki \"Bu ağda\" listesi.")
+        description: qsTr("Ana ekrandaki \"Bu ağda\" listesi")
         SettingRow {
             title: qsTr("Bu ağdaki PS5'leri ara")
-            help: qsTr("Açıkken PS5'ler birkaç saniyede bir aranır; oyun sırasında arama durur.")
+            help: qsTr("Açıkken PS5'ler birkaç saniyede bir aranır; oyun sırasında arama durur")
             Toggle {
                 checked: oviora.lanSearch
                 onToggled: oviora.lanSearch = checked
@@ -108,9 +108,9 @@ SettingsPage {
             textFormat: Text.PlainText
             Layout.fillWidth: true
             Layout.topMargin: 12
-            Layout.bottomMargin: 6
+            Layout.bottomMargin: 8
             visible: oviora.hiddenConsoles.length === 0
-            text: qsTr("Gizlenen konsol yok.")
+            text: qsTr("Gizlenen konsol yok")
             font.family: Tema.body
             font.pixelSize: 15
             color: Tema.muted

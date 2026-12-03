@@ -212,7 +212,7 @@ SettingsPage {
                 left: parent.left
                 leftMargin: -14
                 top: parent.top
-                topMargin: 14
+                topMargin: 16
             }
             width: 4
             height: 24
@@ -266,7 +266,7 @@ SettingsPage {
                 rightMargin: 8
                 topMargin: 8
             }
-            spacing: 14
+            spacing: 16
 
             ButtonGlyph {
                 kind: page.info[keyRow.button][0]
@@ -281,7 +281,8 @@ SettingsPage {
                     elide: Text.ElideRight
                     font.family: Tema.body
                     font.pixelSize: 15
-                    font.weight: Font.DemiBold
+                    font.weight: Font.Medium
+                    font.variableAxes: Tema.mediumAxes
                     color: Tema.text
                 }
                 Label {
@@ -319,7 +320,8 @@ SettingsPage {
                     text: qsTr("Bir tuşa bas…")
                     font.family: Tema.body
                     font.pixelSize: 15
-                    font.weight: Font.DemiBold
+                    font.weight: Font.Medium
+                    font.variableAxes: Tema.mediumAxes
                     color: Tema.accent
                     SequentialAnimation on opacity {
                         running: keyRow.isCapturing && waitLabel.visible
@@ -373,18 +375,18 @@ SettingsPage {
                 ToolTip.delay: 400
                 ToolTip.text: qsTr("Varsayılana döndür (%1)").arg(page.pretty(page.prettyDefault(keyRow.button)))
                 background: Rectangle {
-                    radius: 18
+                    radius: Tema.radiusControl
                     color: resetButton.hovered ? Tema.surface2 : "transparent"
                     border.width: resetButton.activeFocus ? 2 : 0
                     border.color: Tema.accent
                 }
-                contentItem: Label {
-                    textFormat: Text.PlainText
-                    text: "↺"
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                    font.pixelSize: 19
-                    color: resetButton.hovered ? Tema.text : Tema.muted
+                contentItem: Item {
+                    VIcon {
+                        anchors.centerIn: parent
+                        name: "reset"
+                        size: 18
+                        color: resetButton.hovered ? Tema.text : Tema.muted
+                    }
                 }
             }
         }
@@ -399,7 +401,7 @@ SettingsPage {
                 top: main.bottom
                 leftMargin: 8
                 rightMargin: 8
-                topMargin: 10
+                topMargin: 12
             }
             implicitHeight: pendingCol.implicitHeight + 24
             radius: 10
@@ -411,10 +413,10 @@ SettingsPage {
                     left: parent.left
                     right: parent.right
                     verticalCenter: parent.verticalCenter
-                    leftMargin: 14
-                    rightMargin: 14
+                    leftMargin: 16
+                    rightMargin: 16
                 }
-                spacing: 10
+                spacing: 12
                 Label {
                     textFormat: Text.PlainText
                     Layout.fillWidth: true
@@ -497,7 +499,7 @@ SettingsPage {
         SettingRow {
             enabled: oviora.preferences.keyboardMouse !== false
             title: qsTr("Klavyeyi kumanda gibi kullan")
-            help: qsTr("Kapalıyken yayında klavye tuşları konsola gitmez.")
+            help: qsTr("Kapalıyken yayında klavye tuşları konsola gitmez")
             Toggle {
                 checked: oviora.preferences.keyboardPlay !== false
                 onToggled: oviora.setPreference("keyboardPlay", checked)
@@ -508,7 +510,7 @@ SettingsPage {
         SettingRow {
             enabled: oviora.preferences.keyboardMouse !== false
             title: qsTr("Fareyle dokunmatik yüzey")
-            help: qsTr("Fareye tıklayıp sürükleyince kumandanın dokunmatik yüzeyine dokunmuş gibi olur.")
+            help: qsTr("Fareye tıklayıp sürükleyince kumandanın dokunmatik yüzeyine dokunmuş gibi olur")
             Toggle {
                 checked: oviora.preferences.mouseTouch !== false
                 onToggled: oviora.setPreference("mouseTouch", checked)
@@ -571,7 +573,7 @@ SettingsPage {
         }
         SettingRow {
             title: qsTr("Hassasiyet")
-            help: qsTr("Yüksek değerde fareyi az oynatınca kamera hızlı döner.")
+            help: qsTr("Yüksek değerde fareyi az oynatınca kamera hızlı döner")
             enabled: !!page.mouseAim.enabled
             ValueSlider {
                 implicitWidth: 320
@@ -585,7 +587,7 @@ SettingsPage {
         }
         SettingRow {
             title: qsTr("Nişan alırken hassasiyet")
-            help: qsTr("L2 basılıyken (nişan alırken) hassasiyet bu orana iner; uzak hedeflere ince ayar için.")
+            help: qsTr("L2 basılıyken (nişan alırken) hassasiyet bu orana iner; uzak hedeflere ince ayar için")
             enabled: !!page.mouseAim.enabled
             ValueSlider {
                 implicitWidth: 320
@@ -629,7 +631,7 @@ SettingsPage {
         }
         SettingRow {
             title: qsTr("Dikeyi ters çevir")
-            help: qsTr("Fareyi yukarı itince kamera aşağı baksın.")
+            help: qsTr("Fareyi yukarı itince kamera aşağı baksın")
             enabled: !!page.mouseAim.enabled
             Toggle {
                 checked: !!page.mouseAim.invert_y
@@ -673,7 +675,7 @@ SettingsPage {
                             color: Tema.muted
                         }
                         Dropdown {
-                            implicitWidth: 150
+                            implicitWidth: 152
                             model: page.mouseAimActions
                             currentIndex: page.mouseAim[modelData[0]] || 0
                             onActivated: (index) => page.setAim(modelData[0], index)
@@ -685,7 +687,7 @@ SettingsPage {
         }
         SettingRow {
             title: qsTr("İmleci bırakma tuşu")
-            help: qsTr("Yayında bu tuş konsola gitmez.")
+            help: qsTr("Yayında bu tuş konsola gitmez")
             enabled: !!page.mouseAim.enabled
             Dropdown {
                 implicitWidth: 180
@@ -709,19 +711,19 @@ SettingsPage {
         id: groups
         width: parent.width
         columns: width >= 980 ? 2 : 1
-        columnSpacing: 18
-        rowSpacing: 18
+        columnSpacing: 20
+        rowSpacing: 20
 
         ColumnLayout {
             Layout.alignment: Qt.AlignTop
             Layout.fillWidth: true
             Layout.preferredWidth: groups.columns === 2 ? (groups.width - groups.columnSpacing) / 2 : groups.width
-            spacing: 18
+            spacing: 20
             Repeater {
                 model: [
-                    [qsTr("Yön tuşları"), qsTr("Kumandanın solundaki dört yön."), [64, 128, 16, 32]],
-                    [qsTr("Eylem tuşları"), qsTr("Sağdaki dört simgeli tuş."), [1, 2, 4, 8]],
-                    [qsTr("Omuz ve tetik tuşları"), qsTr("Üstteki L ve R tuşları."), [256, 65536, 512, 131072]]
+                    [qsTr("Yön tuşları"), qsTr("Kumandanın solundaki dört yön"), [64, 128, 16, 32]],
+                    [qsTr("Eylem tuşları"), qsTr("Sağdaki dört simgeli tuş"), [1, 2, 4, 8]],
+                    [qsTr("Omuz ve tetik tuşları"), qsTr("Üstteki L ve R tuşları"), [256, 65536, 512, 131072]]
                 ]
                 delegate: groupDelegate
             }
@@ -730,12 +732,12 @@ SettingsPage {
             Layout.alignment: Qt.AlignTop
             Layout.fillWidth: true
             Layout.preferredWidth: groups.columns === 2 ? (groups.width - groups.columnSpacing) / 2 : groups.width
-            spacing: 18
+            spacing: 20
             Repeater {
                 model: [
-                    [qsTr("Sol çubuk"), qsTr("Yürümek ve menülerde gezinmek için."), [1048576, 2097152, 524288, 262144, 1024]],
-                    [qsTr("Sağ çubuk"), qsTr("Genelde kamerayı çevirir."), [16777216, 33554432, 8388608, 4194304, 2048]],
-                    [qsTr("Sistem tuşları"), qsTr("Menü, paylaşım ve PS düğmesi."), [4096, 8192, 16384, 32768]]
+                    [qsTr("Sol çubuk"), qsTr("Yürümek ve menülerde gezinmek için"), [1048576, 2097152, 524288, 262144, 1024]],
+                    [qsTr("Sağ çubuk"), qsTr("Genelde kamerayı çevirir"), [16777216, 33554432, 8388608, 4194304, 2048]],
+                    [qsTr("Sistem tuşları"), qsTr("Menü, paylaşım ve PS düğmesi"), [4096, 8192, 16384, 32768]]
                 ]
                 delegate: groupDelegate
             }
@@ -751,7 +753,7 @@ SettingsPage {
             description: modelData[1]
             ColumnLayout {
                 Layout.fillWidth: true
-                Layout.topMargin: 6
+                Layout.topMargin: 8
                 spacing: 2
                 Repeater {
                     model: modelData[2]

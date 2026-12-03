@@ -58,10 +58,10 @@ Item {
         opacity: box.shown ? 1 : 0
         visible: opacity > 0
         Behavior on opacity { NumberAnimation { duration: Theme.d(200) } }
-        property real motionS: box.shown ? 1 : 0.9
-        property real motionDy: box.shown ? 0 : 14
-        Behavior on motionS { NumberAnimation { duration: Theme.d(550); easing.bezierCurve: Theme.spring } }
-        Behavior on motionDy { NumberAnimation { duration: Theme.d(550); easing.bezierCurve: Theme.spring } }
+        property real motionS: box.shown ? 1 : 0.97
+        property real motionDy: box.shown ? 0 : 8
+        Behavior on motionS { NumberAnimation { duration: Theme.d(240); easing.bezierCurve: Theme.easeOut } }
+        Behavior on motionDy { NumberAnimation { duration: Theme.d(240); easing.bezierCurve: Theme.easeOut } }
         transform: [
             Scale { origin.x: card.width / 2; origin.y: card.height / 2; xScale: card.motionS; yScale: card.motionS },
             Translate { y: card.motionDy }

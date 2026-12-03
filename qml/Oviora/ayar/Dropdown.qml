@@ -78,9 +78,9 @@ T.ComboBox {
         required property var modelData
         readonly property bool selected: control.currentIndex === index
         width: ListView.view ? ListView.view.width : control.width
-        implicitHeight: 42
-        leftPadding: 18
-        rightPadding: 14
+        implicitHeight: 44
+        leftPadding: 20
+        rightPadding: 16
         hoverEnabled: true
         highlighted: control.highlightedIndex === index
         contentItem: Label {
@@ -100,7 +100,7 @@ T.ComboBox {
                 visible: false
                 anchors {
                     left: parent.left
-                    leftMargin: 6
+                    leftMargin: 8
                     verticalCenter: parent.verticalCenter
                 }
                 width: 4
@@ -115,7 +115,7 @@ T.ComboBox {
         y: control.height + 6
         width: Math.max(control.width, control.popupMinWidth)
         implicitHeight: Math.min(contentItem.implicitHeight + 12, 360)
-        padding: 6
+        padding: 8
         contentItem: ListView {
             clip: true
             implicitHeight: contentHeight
@@ -128,7 +128,7 @@ T.ComboBox {
                 policy: T.ScrollBar.AsNeeded
                 padding: 2
                 contentItem: Rectangle {
-                    implicitWidth: 5
+                    implicitWidth: 4
                     radius: 2.5
                     color: Tema.lineStrong
                 }

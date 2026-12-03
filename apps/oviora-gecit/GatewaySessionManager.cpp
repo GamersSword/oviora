@@ -93,6 +93,18 @@ bool isHevcPath(const std::filesystem::path& path) {
 
 } // namespace
 
+std::string_view webConnectStage(int connectStage) {
+    using oviora::remoteplay::ConnectStage;
+    switch (static_cast<ConnectStage>(connectStage)) {
+    case ConnectStage::PsnReach: return "psn";
+    case ConnectStage::PsnPunch: return "uyandir";
+    case ConnectStage::Opening:
+    case ConnectStage::PsnData: return "baglanti";
+    case ConnectStage::Connected: return "goruntu";
+    default: return "";
+    }
+}
+
 CapacityEstimator::CapacityEstimator(std::uint64_t uplinkKbps, std::size_t maxSessions)
     : uplinkKbps_(std::max<std::uint64_t>(uplinkKbps, 1000)), maxSessions_(maxSessions) {}
 
@@ -181,6 +193,7 @@ struct GatewaySessionManager::ActiveSession {
     std::atomic<bool> canliSent{false};
     std::atomic<double> lastPs5Loss{0.0};
     std::atomic<bool> endedByGateway{false};
+    std::atomic<int> stageRank{0};   // the last connecting step told to PHP (1 psn .. 4 goruntu)
 
     std::chrono::steady_clock::time_point startedAt = std::chrono::steady_clock::now();
     std::chrono::steady_clock::time_point lastStatsAt = std::chrono::steady_clock::now();
@@ -518,6 +531,26 @@ void GatewaySessionManager::publishStats() {
     if (!shuttingDown_) php_.sendCapacity(cap);
 }
 
+void GatewaySessionManager::reportStage(const std::shared_ptr<ActiveSession>& session, int connectStage) {
+    const std::string_view name = webConnectStage(connectStage);
+    static constexpr std::string_view kOrder[] = {"psn", "uyandir", "baglanti", "goruntu"};
+    const auto it = std::find(std::begin(kOrder), std::end(kOrder), name);
+    if (it == std::end(kOrder)) return;
+    const int rank = static_cast<int>(it - std::begin(kOrder)) + 1;
+    // Only forward, only before the picture: a step out of order or after "canli" is not sent
+    int prev = session->stageRank.load();
+    do {
+        if (rank <= prev) return;
+    } while (!session->stageRank.compare_exchange_weak(prev, rank));
+    if (session->stopRequested.load() || session->canliSent.load()) return;
+    oviora::log::info("gecit", std::format("wsid={} asama {}", session->shortId, name));
+    QMetaObject::invokeMethod(this, [this, weak = std::weak_ptr<ActiveSession>(session), stage = std::string(name)]() {
+        const auto s = weak.lock();
+        if (!s || shuttingDown_ || s->stopRequested.load() || s->canliSent.load()) return;
+        php_.sendState(s->wsid, "baglaniyor", "", stage);
+    }, Qt::QueuedConnection);
+}
+
 void GatewaySessionManager::runRealPs5Owner(const std::shared_ptr<ActiveSession>& session, GwStartJob job) {
     // Contract v3 G: the PS5 is asked for the codec the browser's offer accepted. An H.264 job never waits;
     // an H.265 one waits for the offer (normally already here) at most kCodecDecisionWait, then H.264.
@@ -589,6 +622,11 @@ void GatewaySessionManager::runRealPs5Owner(const std::shared_ptr<ActiveSession>
                               std::uint32_t, std::uint32_t, std::uint32_t frameSize) {
         if (session->stopRequested.load(std::memory_order_relaxed)) return;
         session->webrtc->sendAudioPacket(opusPacket, frameSize > 0 ? frameSize : 480u);
+    };
+    // The connecting steps for the play page (gw_state stage); Chiaki's threads call this, a weak pointer: the
+    // backend may report one more step while the session is being reaped
+    relay.onStage = [this, weak = std::weak_ptr<ActiveSession>(session)](oviora::remoteplay::ConnectStage stage) {
+        if (const auto s = weak.lock()) reportStage(s, static_cast<int>(stage));
     };
 
     oviora::remoteplay::ChiakiBackend backend;
@@ -725,6 +763,13 @@ void GatewaySessionManager::runMockSourceOwner(const std::shared_ptr<ActiveSessi
         session->videoCache.setCodec(codec);
     }
     oviora::log::info("gecit", std::format("wsid={} mock video codec {}", session->shortId, videoCodecName(codec)));
+    // The same connecting steps a PS5 session reports, quickly (tests and the play page's step display)
+    for (const auto stage : {oviora::remoteplay::ConnectStage::PsnReach, oviora::remoteplay::ConnectStage::PsnPunch,
+                             oviora::remoteplay::ConnectStage::PsnData, oviora::remoteplay::ConnectStage::Connected}) {
+        if (session->stopRequested.load()) break;
+        reportStage(session, static_cast<int>(stage));
+        std::this_thread::sleep_for(std::chrono::milliseconds(60));
+    }
     if (mockFrames.empty()) {
         const std::string errMsg = "Deneme video dosyası yüklenemedi.";
         session->webrtc->sendError(errMsg);

@@ -7,7 +7,7 @@ Flickable {
     id: page
     readonly property bool isSettingsPage: true
     default property alias content: column.data
-    property int maxContentWidth: 900
+    property int maxContentWidth: 1040
     property alias spacing: column.spacing
 
     function scrollToEdge(bottom) {
@@ -57,17 +57,17 @@ Flickable {
     boundsBehavior: Flickable.StopAtBounds
     Behavior on contentY {
         enabled: !page.moving && !page.dragging
-        NumberAnimation { duration: 140; easing.type: Easing.OutCubic }
+        NumberAnimation { duration: Theme.d(Tema.fast); easing.bezierCurve: Tema.easeOut }
     }
 
     T.ScrollBar.vertical: T.ScrollBar {
         id: bar
         policy: T.ScrollBar.AsNeeded
         visible: page.contentHeight > page.height + 1
-        padding: 3
+        padding: 4
         implicitWidth: 12
         contentItem: Rectangle {
-            implicitWidth: 6
+            implicitWidth: 8
             radius: 3
             color: bar.pressed ? Tema.muted : Tema.lineStrong
             opacity: bar.active || bar.hovered ? 1 : 0.55

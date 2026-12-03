@@ -19,13 +19,13 @@ Item {
         id: st
         property Item target
         property int delay: 0
-        property int span: 460
-        property real dy: 10
+        property int span: 220
+        property real dy: 8
         ScriptAction { script: { st.target.opacity = 0; st.target.motionDy = st.dy } }
         PauseAnimation { duration: st.delay }
         ParallelAnimation {
-            NumberAnimation { target: st.target; property: "opacity"; to: 1; duration: st.span; easing.bezierCurve: Theme.springSoft }
-            NumberAnimation { target: st.target; property: "motionDy"; to: 0; duration: st.span; easing.bezierCurve: Theme.spring }
+            NumberAnimation { target: st.target; property: "opacity"; to: 1; duration: st.span; easing.bezierCurve: Theme.easeOut }
+            NumberAnimation { target: st.target; property: "motionDy"; to: 0; duration: st.span; easing.bezierCurve: Theme.easeOut }
         }
         onFinished: destroy()
     }
@@ -57,16 +57,16 @@ Item {
     function play() {
         anim.stop()
         if (Theme.reduced) { target.opacity = rest; tr.y = 0; sc.xScale = sc.yScale = 1; return }
-        target.opacity = 0; tr.y = 16; sc.xScale = sc.yScale = 0.98
+        target.opacity = 0; tr.y = 8; sc.xScale = sc.yScale = 1
         anim.start()
     }
     SequentialAnimation {
         id: anim
-        PauseAnimation { duration: rise.d * 45 }
+        PauseAnimation { duration: Math.min(rise.d, 5) * 40 }
         ParallelAnimation {
-            NumberAnimation { target: rise.target; property: "opacity"; to: rise.rest; duration: 600; easing.bezierCurve: Theme.springSoft }
-            NumberAnimation { target: tr; property: "y"; to: 0; duration: 600; easing.bezierCurve: Theme.springSoft }
-            NumberAnimation { target: sc; properties: "xScale,yScale"; to: 1; duration: 600; easing.bezierCurve: Theme.springSoft }
+            NumberAnimation { target: rise.target; property: "opacity"; to: rise.rest; duration: 240; easing.bezierCurve: Theme.easeOut }
+            NumberAnimation { target: tr; property: "y"; to: 0; duration: 240; easing.bezierCurve: Theme.easeOut }
+            NumberAnimation { target: sc; properties: "xScale,yScale"; to: 1; duration: 240; easing.bezierCurve: Theme.easeOut }
         }
     }
 }

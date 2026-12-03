@@ -16,11 +16,13 @@ Rectangle {
     property string tip: ""
     // Long labels (a file name in the source button) elide in the middle.
     property int maxTextWidth: 0
+    // The dialog footer's larger size (the settings-page buttons)
+    property bool big: false
     signal clicked()
 
     implicitWidth: icon ? Theme.ctlHeight : (Math.min(label.implicitWidth, maxTextWidth > 0 ? maxTextWidth : label.implicitWidth)
-        + (iconName.length ? 25 : 0) + (trailingIcon.length ? 19 : 0) + 24)
-    implicitHeight: Theme.ctlHeight
+        + (iconName.length ? 25 : 0) + (trailingIcon.length ? 19 : 0) + (big ? 32 : 24))
+    implicitHeight: big ? 40 : Theme.ctlHeight
     radius: Theme.rCtl
     color: primary ? Theme.accent
          : ghost ? (hover.hovered ? Qt.rgba(1, 1, 1, 0.07) : "transparent")
@@ -31,8 +33,8 @@ Rectangle {
     // .btn:active { transform: scale(.95) }
     // A disabled button reads as such (undo with nothing to undo).
     opacity: enabled ? 1.0 : 0.4
-    scale: tap.pressed ? 0.95 : 1.0
-    Behavior on scale { NumberAnimation { duration: Theme.d(400); easing.bezierCurve: Theme.spring } }
+    scale: tap.pressed ? 0.97 : 1.0
+    Behavior on scale { NumberAnimation { duration: Theme.d(240); easing.bezierCurve: Theme.easeOut } }
 
     Row {
         id: content
@@ -55,9 +57,9 @@ Rectangle {
             text: btn.glyph.length > 0 ? btn.glyph + (btn.text.length > 0 ? "  " + btn.text : "") : btn.text
             color: btn.primary ? Theme.accentInk : (btn.ghost ? Theme.t2 : Theme.t1)
             font.family: Theme.fontUi
-            font.pixelSize: Theme.fsBody
-            font.weight: btn.primary ? Font.DemiBold : Font.Medium
-            font.variableAxes: btn.primary ? Theme.axesDemiBold : ({})
+            font.pixelSize: btn.big ? Tema.bodySize : Theme.fsBody
+            font.weight: Font.Medium
+            font.variableAxes: Theme.axesMedium
         }
         VIcon {
             visible: btn.trailingIcon.length > 0

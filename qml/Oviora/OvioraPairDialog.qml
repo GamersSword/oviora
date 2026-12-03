@@ -132,7 +132,7 @@ Rectangle {
             spacing: 12
             RowLayout {
                 Layout.fillWidth: true
-                Label { textFormat: Text.PlainText; text: qsTr("PSN ile giriş yap"); font.family: Tema.display; font.pixelSize: 22; color: Tema.text; Layout.fillWidth: true }
+                Label { textFormat: Text.PlainText; text: qsTr("PSN ile giriş yap"); font.family: Tema.display; font.weight: Font.DemiBold; font.variableAxes: Tema.headingAxes; font.pixelSize: 20; color: Tema.text; Layout.fillWidth: true }
                 S.PillButton { kind: "quiet"; compact: true; text: qsTr("Kapat"); onClicked: lookup.close() }
             }
             Label {
@@ -142,7 +142,7 @@ Rectangle {
                 font.family: Tema.body
                 font.pixelSize: Tema.smallSize
                 color: lookup.error.length || psnWeb.state === "error" ? Tema.danger : Tema.muted
-                text: !psnWeb.available ? qsTr("Bu bilgisayarda Microsoft Edge WebView2 yok; PSN girişi açılamıyor.")
+                text: !psnWeb.available ? qsTr("PSN giriş sayfası açılamıyor: bu bilgisayarda Windows'un web bileşeni (WebView2) yok. Microsoft'un sitesinden WebView2'yi kurup Oviora'yı yeniden aç.")
                     : lookup.error.length ? lookup.error
                     : psnWeb.state === "error" ? psnWeb.errorText
                     : psnLookup.busy ? qsTr("Hesap kimliği alınıyor…")
@@ -180,22 +180,23 @@ Rectangle {
             anchors { top: parent.top; left: parent.left; topMargin: 28 }
             text: dialog.editing ? qsTr("Konsolu düzenle") : qsTr("Konsol kaydet")
             font.family: Tema.display
-            font.pixelSize: 34
-            font.weight: Font.ExtraBold
-            font.letterSpacing: -1
+            font.pixelSize: 32
+            font.weight: Font.DemiBold
+            font.letterSpacing: -0.64
             color: Tema.text
+            font.variableAxes: Tema.headingAxes
         }
         Label {
             textFormat: Text.PlainText
             anchors { top: title.bottom; left: parent.left; topMargin: 4 }
             text: dialog.editing ? qsTr("Yalnız adresi değiştiriyorsan kodu boş bırak; hesabı değiştirmek için yeni kod gir") : qsTr("Bir kez kaydedersin; sonra ana ekranda görünür")
             font.family: Tema.body
-            font.pixelSize: 16
+            font.pixelSize: Tema.bodySize
             color: Tema.muted
         }
         RowLayout {
-            anchors { top: parent.top; right: parent.right; topMargin: 26 }
-            spacing: 10
+            anchors { top: parent.top; right: parent.right; topMargin: 24 }
+            spacing: 8
             // Editing: remove this registration; the first press asks, the second deletes
             S.PillButton {
                 id: deleteButton
@@ -226,14 +227,14 @@ Rectangle {
                 implicitHeight: 44
                 hoverEnabled: true
                 onClicked: dialog.close()
-                background: Rectangle { radius: 22; color: closeButton.hovered ? Tema.surface2 : "transparent" }
-                contentItem: Label {
-                    textFormat: Text.PlainText
-                    text: "✕"
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                    font.pixelSize: 16
-                    color: closeButton.hovered ? Tema.text : Tema.muted
+                background: Rectangle { radius: Tema.radiusControl; color: closeButton.hovered ? Tema.surface2 : "transparent" }
+                contentItem: Item {
+                    VIcon {
+                        anchors.centerIn: parent
+                        name: "x"
+                        size: 18
+                        color: closeButton.hovered ? Tema.text : Tema.muted
+                    }
                 }
             }
         }
@@ -246,7 +247,7 @@ Rectangle {
 
         S.SettingsCard {
             title: qsTr("Konsol")
-            description: qsTr("Konsol açık ve bu bilgisayarla aynı ağda olmalı.")
+            description: qsTr("Konsol açık ve bu bilgisayarla aynı ağda olmalı")
             S.SettingRow {
                 title: qsTr("Ad")
                 help: qsTr("Ana ekranda ve listelerde görünen ad. Boş bırakırsan konsolun kendi adı kullanılır.")
@@ -259,7 +260,7 @@ Rectangle {
             }
             S.SettingRow {
                 title: qsTr("Adres")
-                help: qsTr("Konsolun IP adresi.")
+                help: qsTr("Konsolun IP adresi")
                 S.InputField {
                     id: hostField
                     implicitWidth: 320
@@ -274,10 +275,10 @@ Rectangle {
             S.SettingRow {
                 stacked: true
                 title: qsTr("Hesap kimliği")
-                help: dialog.linkedAccount.length > 0 && accountId.text.trim() === dialog.linkedAccount ? qsTr("Oviora'ya bağlı PSN hesabından alındı.") : dialog.linkedAccount.length > 0 ? qsTr("base64 biçiminde bir kimlik. Bağlı PSN hesabını kullanabilir ya da kullanıcı adınla arayabilirsin.") : dialog.psnLinked ? qsTr("base64 biçiminde bir kimlik. Bilmiyorsan kullanıcı adınla ara.") : qsTr("base64 biçiminde bir kimlik. Bilmiyorsan PSN ile giriş yap ya da kullanıcı adınla ara.")
+                help: dialog.linkedAccount.length > 0 && accountId.text.trim() === dialog.linkedAccount ? qsTr("Oviora'ya bağlı PSN hesabından alındı") : dialog.linkedAccount.length > 0 ? qsTr("base64 biçiminde bir kimlik. Bağlı PSN hesabını kullanabilir ya da kullanıcı adınla arayabilirsin.") : dialog.psnLinked ? qsTr("base64 biçiminde bir kimlik. Bilmiyorsan kullanıcı adınla ara.") : qsTr("base64 biçiminde bir kimlik. Bilmiyorsan PSN ile giriş yap ya da kullanıcı adınla ara.")
                 RowLayout {
                     width: parent.width
-                    spacing: 10
+                    spacing: 12
                     S.InputField {
                         id: accountId
                         Layout.fillWidth: true
@@ -342,7 +343,7 @@ Rectangle {
                                 : (modelData.name && modelData.name.length > 0 ? modelData.name : isLinked ? qsTr("Bağlı hesap") : qsTr("PSN hesabı %1").arg(index + 1))
                             S.PillButton {
                                 compact: true
-                                kind: selected ? "primary" : "secondary"
+                                kind: selected ? "selected" : "secondary"
                                 text: isLinked && baseName !== qsTr("Bağlı hesap") ? baseName + " (" + qsTr("bağlı") + ")" : baseName
                                 onClicked: accountId.text = modelData.id
                             }
@@ -354,16 +355,16 @@ Rectangle {
                                 hoverEnabled: true
                                 onClicked: if (typeof platform !== "undefined" && platform) platform.removePsnAccount(modelData.id)
                                 background: Rectangle {
-                                    radius: 14
+                                    radius: Tema.radiusControl
                                     color: removeBtn.hovered ? Tema.surface2 : "transparent"
                                 }
-                                contentItem: Label {
-                                    textFormat: Text.PlainText
-                                    text: "✕"
-                                    horizontalAlignment: Text.AlignHCenter
-                                    verticalAlignment: Text.AlignVCenter
-                                    font.pixelSize: 12
-                                    color: removeBtn.hovered ? Tema.danger : Tema.muted
+                                contentItem: Item {
+                                    VIcon {
+                                        anchors.centerIn: parent
+                                        name: "x"
+                                        size: 14
+                                        color: removeBtn.hovered ? Tema.danger : Tema.muted
+                                    }
                                 }
                             }
                         }
@@ -374,7 +375,7 @@ Rectangle {
 
         S.SettingsCard {
             title: qsTr("Kodlar")
-            description: dialog.editing ? qsTr("Hesabı değiştirmek için: konsolda yeni hesapla oturum aç, Ayarlar > Sistem > Uzaktan Oynatma > Cihazı Bağla'yı aç ve çıkan kodu gir. Eski kayıt bunun yerine geçer.") : qsTr("Konsolda Ayarlar > Sistem > Uzaktan Oynatma > Cihazı Bağla'yı aç; ekranda bir kod görünür.")
+            description: dialog.editing ? qsTr("Hesabı değiştirmek için: konsolda yeni hesapla oturum aç, Ayarlar › Sistem › Uzaktan Oynatma › Cihazı Bağla'yı aç ve çıkan kodu gir. Eski kayıt bunun yerine geçer.") : qsTr("Konsolda Ayarlar › Sistem › Uzaktan Oynatma › Cihazı Bağla'yı aç; ekranda bir kod görünür")
             S.SettingRow {
                 title: qsTr("Uzaktan Oynatma kodu")
                 help: qsTr("Konsolun gösterdiği 8 haneli kod. Birkaç dakika geçerlidir.")
@@ -392,7 +393,7 @@ Rectangle {
         // The job's progress (the old LogDialog's place)
         S.SettingsCard {
             visible: dialog.started
-            title: dialog.busy ? qsTr("Konsola kaydediliyor…") : dialog.paired ? (dialog.editing ? qsTr("Değişiklik kaydedildi.") : qsTr("Kaydedildi. Konsol ana ekranda.")) : qsTr("Kaydedilemedi. Kodu ve adresi kontrol et.")
+            title: dialog.busy ? qsTr("Konsola kaydediliyor…") : dialog.paired ? (dialog.editing ? qsTr("Değişiklik kaydedildi") : qsTr("Kaydedildi. Konsol ana ekranda.")) : qsTr("Kaydedilemedi: kod ya da adres yanlış olabilir. Konsoldaki kodu ve adresi kontrol edip yeniden dene.")
             accent: dialog.paired ? Tema.ok : dialog.busy ? Tema.accent : Tema.danger
             Label {
                 textFormat: Text.PlainText

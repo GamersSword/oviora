@@ -19,6 +19,7 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -61,6 +62,11 @@ private:
     bool saturated_ = false;
 };
 
+// The play page's connecting step for a remoteplay::ConnectStage value (gw_state stage): PsnReach "psn", PsnPunch
+// (control hole punched: the PS5 is woken / its session joined) "uyandir", Opening / PsnData "baglanti", Connected
+// (no picture yet) "goruntu"; Idle or unknown "" (not reported).
+std::string_view webConnectStage(int connectStage);
+
 // Coordinates active WebRTC <-> PS5 (or mock H.264 file) sessions on the Qt main thread,
 // while each session runs its ChiakiBackend or mock media pump on its own owner thread.
 class GatewaySessionManager final : public QObject {
@@ -94,6 +100,8 @@ private:
     void reapAsync(std::shared_ptr<ActiveSession> session);
     void runRealPs5Owner(const std::shared_ptr<ActiveSession>& session, GwStartJob job);
     void runMockSourceOwner(const std::shared_ptr<ActiveSession>& session, GwStartJob job);
+    // Any thread: tells PHP the session's connecting step when it moves forward (before the first picture only)
+    void reportStage(const std::shared_ptr<ActiveSession>& session, int connectStage);
 
     const GatewayConfig& config_;
     PhpGatewayClient& php_;

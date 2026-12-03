@@ -21,19 +21,19 @@ Rectangle {
     readonly property bool shown: key.length > 0 && dialogHost.dialog === key
     // M17: .dlg scale .9 -> 1 and translate 0 14px -> 0 over .55s --spring inside the
     // scrim's .2s fade; closing runs the same back while the scrim fades out.
-    property real motionS: 0.9
-    property real motionDy: 14
-    onShownChanged: { if (shown) { motionS = 0.9; motionDy = 14; enterAnim.restart() } else exitAnim.restart() }
+    property real motionS: 0.97
+    property real motionDy: 8
+    onShownChanged: { if (shown) { motionS = 0.97; motionDy = 8; enterAnim.restart() } else exitAnim.restart() }
     onMotionSChanged: if (shown) dialogHost.motionScale = motionS
     ParallelAnimation {
         id: enterAnim
-        NumberAnimation { target: dlg; property: "motionS"; to: 1; duration: Theme.d(550); easing.bezierCurve: Theme.spring }
-        NumberAnimation { target: dlg; property: "motionDy"; to: 0; duration: Theme.d(550); easing.bezierCurve: Theme.spring }
+        NumberAnimation { target: dlg; property: "motionS"; to: 1; duration: Theme.d(240); easing.bezierCurve: Theme.easeOut }
+        NumberAnimation { target: dlg; property: "motionDy"; to: 0; duration: Theme.d(240); easing.bezierCurve: Theme.easeOut }
     }
     ParallelAnimation {
         id: exitAnim
-        NumberAnimation { target: dlg; property: "motionS"; to: 0.9; duration: Theme.d(550); easing.bezierCurve: Theme.spring }
-        NumberAnimation { target: dlg; property: "motionDy"; to: 14; duration: Theme.d(550); easing.bezierCurve: Theme.spring }
+        NumberAnimation { target: dlg; property: "motionS"; to: 0.97; duration: Theme.d(240); easing.bezierCurve: Theme.easeOut }
+        NumberAnimation { target: dlg; property: "motionDy"; to: 8; duration: Theme.d(240); easing.bezierCurve: Theme.easeOut }
     }
     opacity: shown ? 1 : 0
     visible: opacity > 0
@@ -62,12 +62,12 @@ Rectangle {
     // being cut off at the top and bottom of a small window.
     // Header and footer each carry 16px margins top and bottom (64 in all); the
     // old +40 left every body 24px short, so short dialogs hid their last row.
-    implicitHeight: Math.min(720, dialogHost.height - 24, header.height + bodyScroll.contentHeight + footer.height + 64)
+    implicitHeight: Math.min(720, dialogHost.height - 24, header.height + bodyScroll.contentHeight + footer.height + 68)
     height: implicitHeight
     // Swallow presses on the panel itself so they never reach the scrim
     // below (a passive tap on a control used to close the whole dialog).
     MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; z: -1 }
-    radius: 16
+    radius: Tema.radiusPanel
     color: Theme.dialog
     border.width: 1
     border.color: Theme.stroke2
@@ -76,19 +76,18 @@ Rectangle {
         anchors.fill: parent
         spacing: 0
 
+        // The settings-page dialect: a Bricolage title, one quiet line under it, no icon tile
         RowLayout {
             id: header
             Layout.fillWidth: true
-            Layout.margins: 16
+            Layout.leftMargin: 24
+            Layout.rightMargin: 16
+            Layout.topMargin: 20
+            Layout.bottomMargin: 12
             spacing: 12
-            Rectangle {
-                implicitWidth: 34; implicitHeight: 34; radius: 10
-                color: Qt.rgba(1, 1, 1, 0.06)
-                VIcon { anchors.centerIn: parent; name: dlg.glyph }
-            }
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: 2
+                spacing: 4
                 Text {
                     textFormat: Text.PlainText
                     // Fill: without a subtitle this is the column's only child, and
@@ -97,19 +96,19 @@ Rectangle {
                     Layout.fillWidth: true
                     elide: Text.ElideRight
                     text: dlg.title
-                    color: Theme.t1
-                    font.family: Theme.fontUi
-                    font.pixelSize: Theme.fsH2
-                    font.weight: Font.DemiBold; font.variableAxes: Theme.axesDemiBold
+                    color: Tema.text
+                    font.family: Tema.display
+                    font.pixelSize: Tema.headSize
+                    font.weight: Font.DemiBold; font.variableAxes: Tema.headingAxes
                 }
                 Text {
                     textFormat: Text.PlainText
                     Layout.fillWidth: true
                     visible: dlg.sub.length > 0
                     text: dlg.sub
-                    color: Theme.t3
-                    font.family: Theme.fontUi
-                    font.pixelSize: 12
+                    color: Tema.muted
+                    font.family: Tema.body
+                    font.pixelSize: Tema.smallSize
                     wrapMode: Text.WordWrap
                 }
             }
@@ -120,8 +119,8 @@ Rectangle {
             id: bodyScroll
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.leftMargin: 20
-            Layout.rightMargin: 20
+            Layout.leftMargin: 24
+            Layout.rightMargin: 24
             contentHeight: bodyCol.implicitHeight
             clip: true
             ScrollBar.vertical: VScrollBar { }
@@ -136,7 +135,10 @@ Rectangle {
         RowLayout {
             id: footer
             Layout.fillWidth: true
-            Layout.margins: 16
+            Layout.leftMargin: 24
+            Layout.rightMargin: 24
+            Layout.topMargin: 16
+            Layout.bottomMargin: 20
             spacing: 8
             Text {
                 textFormat: Text.PlainText
@@ -144,9 +146,9 @@ Rectangle {
                 Layout.fillWidth: true
                 visible: dlg.foot.length > 0
                 text: dlg.foot
-                color: Theme.t3
-                font.family: Theme.fontUi
-                font.pixelSize: 11
+                color: Tema.faint
+                font.family: Tema.body
+                font.pixelSize: Tema.metaSize
                 elide: Text.ElideRight
             }
             Item { Layout.fillWidth: true; visible: dlg.foot.length === 0 }
@@ -156,6 +158,7 @@ Rectangle {
                     required property var modelData
                     text: modelData.label
                     iconName: modelData.icon || ""
+                    big: true
                     primary: modelData.primary === true
                     onClicked: dlg.actionTriggered(modelData.label)
                 }

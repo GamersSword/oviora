@@ -257,10 +257,10 @@ struct ChiakiBackend::Impl {
         auto& self=*static_cast<Impl*>(user);
         if(!event||!self.active.load())return;
         switch(event->type){
-        case CHIAKI_EVENT_CONNECTED:self.connected=true;setStage(ConnectStage::Connected);self.token.connected();break;
+        case CHIAKI_EVENT_CONNECTED:self.connected=true;self.stage(ConnectStage::Connected);self.token.connected();break;
         // PSN: the data connection is punched after the control one; until it is finished the
         // connecting screen says the console was reached and the picture connection is being made
-        case CHIAKI_EVENT_HOLEPUNCH:if(!self.connected)setStage(event->data_holepunch.finished?ConnectStage::Opening:ConnectStage::PsnData);break;
+        case CHIAKI_EVENT_HOLEPUNCH:if(!self.connected)self.stage(event->data_holepunch.finished?ConnectStage::Opening:ConnectStage::PsnData);break;
         case CHIAKI_EVENT_LOGIN_PIN_REQUEST:self.token.loginPinRequired();break;
         case CHIAKI_EVENT_QUIT:
             self.connected=false;self.quitReason=static_cast<int>(event->quit.reason);setStage(ConnectStage::Idle);g_cantDisplay=false;
@@ -395,6 +395,9 @@ struct ChiakiBackend::Impl {
     }
     BackendResult record(ChiakiErrorCode code,const char* name){apiError=static_cast<int>(code);return result(code,name);}
     bool onOwner()const noexcept{return owner==std::this_thread::get_id();}
+    // The connecting step: the process-wide one (connectStage(), the desktop's connecting screen) and this session's own
+    // listener (MediaRelayCallbacks::onStage; the web gateway runs several sessions in one process)
+    void stage(ConnectStage st){setStage(st);if(mediaRelay.onStage)try{mediaRelay.onStage(st);}catch(...){}}
 };
 ChiakiBackend::ChiakiBackend()=default;
 ChiakiBackend::~ChiakiBackend(){
@@ -441,7 +444,7 @@ BackendResult ChiakiBackend::start(const NativeConnectRequest& request,SessionIn
             auto out=s.record(code,op);s.token.failed(out.code);setStage(ConnectStage::Idle);
             releasePsnAsync(s.holepunch,s.relay);s.holepunch=nullptr;p_.reset();return out;
         };
-        setStage(ConnectStage::PsnReach);
+        s.stage(ConnectStage::PsnReach);
         ChiakiErrorCode hp=chiaki_holepunch_upnp_discover(s.holepunch);
         if(hp!=CHIAKI_ERR_SUCCESS)return fail(hp,"psn_upnp_discover");
         hp=chiaki_holepunch_session_create(s.holepunch);
@@ -450,7 +453,7 @@ BackendResult ChiakiBackend::start(const NativeConnectRequest& request,SessionIn
         if(hp!=CHIAKI_ERR_SUCCESS)return fail(hp,"psn_create_offer");
         hp=chiaki_holepunch_session_start(s.holepunch,duid.data(),CHIAKI_HOLEPUNCH_CONSOLE_TYPE_PS5);
         if(hp!=CHIAKI_ERR_SUCCESS)return fail(hp,"psn_session_start");
-        setStage(ConnectStage::PsnPunch);
+        s.stage(ConnectStage::PsnPunch);
         hp=chiaki_holepunch_session_punch_hole(s.holepunch,CHIAKI_HOLEPUNCH_PORT_TYPE_CTRL);
         if(hp!=CHIAKI_ERR_SUCCESS)return fail(hp,"psn_punch_ctrl");
         info.holepunch_session=s.holepunch;
@@ -510,7 +513,7 @@ BackendResult ChiakiBackend::start(const NativeConnectRequest& request,SessionIn
     display.cantdisplay_cb=[](void* user,bool cant)noexcept{if(static_cast<Impl*>(user)->active.load())g_cantDisplay=cant;};
     chiaki_session_ctrl_set_display_sink(&s.session,&display);
     g_cantDisplay=false;
-    if(!request.psn)setStage(ConnectStage::Opening);
+    if(!request.psn)s.stage(ConnectStage::Opening);
     s.active=true;
     const auto startCode=chiaki_session_start(&s.session);
     if(startCode!=CHIAKI_ERR_SUCCESS){auto out=s.record(startCode,"chiaki_session_start");s.active=false;s.token.failed(out.code);(void)stop();return out;}

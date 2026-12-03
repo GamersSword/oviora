@@ -77,7 +77,7 @@ Rectangle {
             fill: parent
             margins: 28
         }
-        spacing: 14
+        spacing: 16
 
         ColumnLayout {
             Layout.fillWidth: true
@@ -90,6 +90,7 @@ Rectangle {
                 font.weight: Font.DemiBold
                 font.letterSpacing: -0.3
                 color: Tema.text
+                font.variableAxes: Tema.headingAxes
             }
             Label {
                 textFormat: Text.PlainText
@@ -114,7 +115,7 @@ Rectangle {
         S.InputField {
             id: fixField
             Layout.fillWidth: true
-            implicitHeight: 50
+            implicitHeight: 52
             font.pixelSize: 17
             maximumLength: 600
             placeholderText: qsTr("Daha iyi Türkçesi")
@@ -127,7 +128,7 @@ Rectangle {
             visible: dialog.visible && !subtitles.sharedMemoryActive()
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
-            text: qsTr("Ortak çeviri hafızası kapalı ya da hesaba giriş yapılmamış; düzeltme yalnız bu bilgisayarda kalır.")
+            text: qsTr("Ortak çeviri hafızası kapalı ya da hesaba giriş yapılmamış; düzeltme yalnız bu bilgisayarda kalır")
             font.family: Tema.body
             font.pixelSize: 13
             color: Tema.warm
@@ -151,7 +152,8 @@ Rectangle {
             text: qsTr("Önerilen çeviriler")
             font.family: Tema.body
             font.pixelSize: 13
-            font.weight: Font.DemiBold
+            font.weight: Font.Medium
+            font.variableAxes: Tema.mediumAxes
             color: Tema.faint
         }
         ListView {
@@ -159,7 +161,7 @@ Rectangle {
             Layout.preferredHeight: Math.min(contentHeight, 220)
             visible: dialog.variants.length > 0
             clip: true
-            spacing: 6
+            spacing: 8
             model: dialog.variants
             delegate: RowLayout {
                 required property var modelData
@@ -184,18 +186,32 @@ Rectangle {
                 }
                 S.PillButton {
                     visible: !modelData.by_me
-                    kind: modelData.mine === 1 ? "primary" : "quiet"
+                    kind: modelData.mine === 1 ? "selected" : "quiet"
                     navUpDown: false
                     focusPolicy: Qt.NoFocus
-                    text: "▲"
+                    text: ""
+                    Accessible.name: qsTr("Doğru")
+                    VIcon {
+                        anchors.centerIn: parent
+                        name: "up"
+                        size: 16
+                        color: modelData.mine === 1 ? Tema.text : Tema.muted
+                    }
                     onClicked: subtitles.vote(modelData.id, modelData.mine === 1 ? 0 : 1, dialog.english)
                 }
                 S.PillButton {
                     visible: !modelData.by_me
-                    kind: modelData.mine === -1 ? "primary" : "quiet"
+                    kind: modelData.mine === -1 ? "selected" : "quiet"
                     navUpDown: false
                     focusPolicy: Qt.NoFocus
-                    text: "▼"
+                    text: ""
+                    Accessible.name: qsTr("Yanlış")
+                    VIcon {
+                        anchors.centerIn: parent
+                        name: "down"
+                        size: 16
+                        color: modelData.mine === -1 ? Tema.text : Tema.muted
+                    }
                     onClicked: subtitles.vote(modelData.id, modelData.mine === -1 ? 0 : -1, dialog.english)
                 }
                 Label {
@@ -212,7 +228,7 @@ Rectangle {
         Row {
             Layout.alignment: Qt.AlignRight
             Layout.topMargin: 4
-            spacing: 10
+            spacing: 12
             S.PillButton {
                 kind: "quiet"
                 navUpDown: false

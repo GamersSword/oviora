@@ -38,7 +38,7 @@ VPage {
         property: "frac"
         to: 0
         duration: Theme.d(800)
-        easing.bezierCurve: Theme.springSoft
+        easing.bezierCurve: Theme.easeOut
     }
     onEnter: { cineIn.frac = 0.12; cineInAnim.restart() }
 

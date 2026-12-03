@@ -18,7 +18,7 @@ SettingsPage {
     component ShortcutHint: RowLayout {
         property string keys
         property string label
-        spacing: 10
+        spacing: 12
         KeyCap {
             small: true
             text: parent.keys
@@ -71,7 +71,7 @@ SettingsPage {
 
         SettingRow {
             title: qsTr("Altyazıyı çevir")
-            help: page.sub.status ? qsTr("Durum: %1").arg(page.sub.status) : qsTr("Oynarken Ctrl+T ile de açıp kapatabilirsin.")
+            help: page.sub.status ? qsTr("Durum: %1").arg(page.sub.status) : qsTr("Oynarken Ctrl+T ile de açıp kapatabilirsin")
             Toggle {
                 checked: page.cfg.enabled
                 onToggled: page.cfg.enabled = checked
@@ -80,12 +80,12 @@ SettingsPage {
         SettingRow {
             stacked: true
             title: qsTr("Oynarken kısayollar")
-            help: qsTr("Altyazı yanlış yerde okunuyorsa bölgeyi fareyle yeniden çiz.")
+            help: qsTr("Altyazı yanlış yerde okunuyorsa bölgeyi fareyle yeniden çiz")
             GridLayout {
                 width: parent.width
                 columns: width > 560 ? 2 : 1
                 columnSpacing: 24
-                rowSpacing: 10
+                rowSpacing: 12
                 ShortcutHint { keys: "Ctrl+T"; label: qsTr("Çeviriyi aç ya da kapat") }
                 ShortcutHint { keys: "Ctrl+B"; label: qsTr("Altyazı kutusunu fareyle çiz") }
                 ShortcutHint { keys: "Ctrl+R"; label: qsTr("Okunan bölgeyi göster ve düzenle") }
@@ -97,7 +97,7 @@ SettingsPage {
 
     SettingsCard {
         title: qsTr("Çeviri")
-        description: qsTr("Okunan yazının nasıl Türkçeye çevrileceği.")
+        description: qsTr("Okunan yazının nasıl Türkçeye çevrileceği")
         enabled: page.sub.available
 
         SettingRow {
@@ -113,9 +113,9 @@ SettingsPage {
             title: qsTr("Çeviren")
             help: page.cfg.engine === 4
                 ? qsTr("İkisi aynı anda çevirir, önce gelen gösterilir. En hızlısı budur.")
-                : page.cfg.engine === 1 ? qsTr("DeepL için kendi API anahtarın gerekir.")
-                : page.cfg.engine === 2 ? qsTr("Yalnızca bu bilgisayardaki yapay zeka çevirir; internet gerekmez.")
-                : qsTr("Anahtar gerekmez; internet bağlantısı yeterli.")
+                : page.cfg.engine === 1 ? qsTr("DeepL için kendi API anahtarın gerekir")
+                : page.cfg.engine === 2 ? qsTr("Yalnızca bu bilgisayardaki yapay zeka çevirir; internet gerekmez")
+                : qsTr("Anahtar gerekmez; internet bağlantısı yeterli")
             Dropdown {
                 implicitWidth: 320
                 popupMinWidth: 360
@@ -128,7 +128,7 @@ SettingsPage {
         SettingRow {
             visible: page.cfg.engine == 1
             title: qsTr("DeepL API anahtarı")
-            help: qsTr("Ücretsiz anahtarlar :fx ile biter.")
+            help: qsTr("Ücretsiz anahtarlar :fx ile biter")
             InputField {
                 implicitWidth: 320
                 echoMode: TextInput.PasswordEchoOnEdit
@@ -148,8 +148,8 @@ SettingsPage {
 
         GridLayout {
             Layout.fillWidth: true
-            Layout.topMargin: 14
-            Layout.bottomMargin: 6
+            Layout.topMargin: 16
+            Layout.bottomMargin: 8
             columns: aiCard.width > 760 ? 2 : 1
             columnSpacing: 20
             rowSpacing: 16
@@ -158,14 +158,14 @@ SettingsPage {
             ColumnLayout {
                 Layout.fillWidth: true
                 Layout.alignment: Qt.AlignTop
-                Layout.preferredWidth: 10
+                Layout.preferredWidth: 12
                 spacing: 12
 
                 RowLayout {
-                    spacing: 10
+                    spacing: 12
                     Rectangle {
-                        implicitWidth: 10
-                        implicitHeight: 10
+                        implicitWidth: 12
+                        implicitHeight: 12
                         radius: 5
                         color: page.ai.state === "installed" || page.ai.state === "system" ? Tema.ok
                             : page.ai.state === "error" ? Tema.danger
@@ -181,6 +181,7 @@ SettingsPage {
                         font.pixelSize: 17
                         font.weight: Font.DemiBold
                         color: Tema.text
+                        font.variableAxes: Tema.headingAxes
                     }
                 }
                 Label {
@@ -235,7 +236,7 @@ SettingsPage {
                     color: Tema.muted
                 }
                 RowLayout {
-                    spacing: 10
+                    spacing: 12
                     PillButton {
                         kind: "primary"
                         text: page.ai.state === "error" ? qsTr("Tekrar dene") : qsTr("İndir ve kur")
@@ -262,7 +263,7 @@ SettingsPage {
             Rectangle {
                 Layout.fillWidth: true
                 Layout.alignment: Qt.AlignTop
-                Layout.preferredWidth: 10
+                Layout.preferredWidth: 12
                 implicitHeight: reqCol.implicitHeight + 32
                 // a recessed note beside the rows, not another card
                 radius: Tema.radiusInput
@@ -274,16 +275,17 @@ SettingsPage {
                         right: parent.right
                         top: parent.top
                         margins: 16
-                        leftMargin: 18
+                        leftMargin: 20
                     }
-                    spacing: 9
+                    spacing: 8
                     Label {
                         textFormat: Text.PlainText
                         text: qsTr("Tahmini gereksinim")
                         font.family: Tema.display
-                        font.pixelSize: 16
+                        font.pixelSize: 17
                         font.weight: Font.DemiBold
                         color: Tema.text
+                        font.variableAxes: Tema.headingAxes
                     }
                     Requirement { name: qsTr("Ekran kartı"); value: qsTr("NVIDIA ya da AMD") }
                     Requirement { name: qsTr("Ekran belleği"); value: qsTr("En az 6 GB (4 GB'ta yavaşlar)") }
@@ -308,10 +310,10 @@ SettingsPage {
                     }
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 10
+                        spacing: 12
                         Rectangle {
                             Layout.alignment: Qt.AlignTop
-                            Layout.topMargin: 5
+                            Layout.topMargin: 4
                             implicitWidth: 8
                             implicitHeight: 8
                             radius: 4
@@ -323,7 +325,7 @@ SettingsPage {
                             wrapMode: Text.WordWrap
                             text: page.gpuGood
                                 ? qsTr("Bu bilgisayarda bulunan: %1. Uygun görünüyor.").arg(page.ai.gpu)
-                                : qsTr("Bu bilgisayarda NVIDIA ya da AMD ekran kartı bulunamadı; çeviri genel sürücüyle yavaş çalışır (satır başına birkaç saniye).")
+                                : qsTr("Bu bilgisayarda NVIDIA ya da AMD ekran kartı bulunamadı; çeviri genel sürücüyle yavaş çalışır (satır başına birkaç saniye)")
                             font.family: Tema.body
                             font.pixelSize: 13
                             color: page.gpuGood ? Tema.ok : Tema.warm
@@ -338,7 +340,7 @@ SettingsPage {
             title: qsTr("Model ayarları")
             SettingRow {
                 title: qsTr("Model adresi")
-                help: qsTr("Varsayılan, bu bilgisayardaki Ollama.")
+                help: qsTr("Varsayılan, bu bilgisayardaki Ollama")
                 InputField {
                     implicitWidth: 340
                     text: page.cfg.llmUrl
@@ -347,7 +349,7 @@ SettingsPage {
             }
             SettingRow {
                 title: qsTr("Model adı")
-                help: qsTr("Varsayılan translategemma:4b.")
+                help: qsTr("Varsayılan translategemma:4b")
                 InputField {
                     implicitWidth: 340
                     text: page.cfg.llmModel
@@ -372,7 +374,7 @@ SettingsPage {
         }
         SettingRow {
             title: qsTr("Yalnızca ortalanmış satırlar")
-            help: qsTr("Oyundaki telefon ve menü yazılarını eler.")
+            help: qsTr("Oyundaki telefon ve menü yazılarını eler")
             Toggle {
                 checked: page.cfg.centeredOnly
                 onToggled: page.cfg.centeredOnly = checked
@@ -428,11 +430,13 @@ SettingsPage {
                     font.family: Tema.display
                     font.pixelSize: 15
                     color: Tema.text
+                    font.weight: Font.DemiBold
+                    font.variableAxes: Tema.headingAxes
                 }
             }
             SettingRow {
                 title: qsTr("Hata kaydı")
-                help: qsTr("Okunan görüntüleri logs/altyazi klasörüne kaydeder; yalnızca sorun ararken aç.")
+                help: qsTr("Okunan görüntüleri logs/altyazi klasörüne kaydeder; yalnızca sorun ararken aç")
                 Toggle {
                     checked: page.cfg.debugDump
                     onToggled: page.cfg.debugDump = checked
@@ -443,7 +447,7 @@ SettingsPage {
 
     SettingsCard {
         title: qsTr("Görünüm")
-        description: qsTr("Türkçe altyazının ekranda nasıl duracağı.")
+        description: qsTr("Türkçe altyazının ekranda nasıl duracağı")
         enabled: page.sub.available
 
         SettingRow {
@@ -476,7 +480,7 @@ SettingsPage {
         }
         SettingRow {
             title: qsTr("İngilizce altyazıyı kapat")
-            help: qsTr("Oyunun İngilizce altyazısı, çevresindeki görüntüyle yumuşakça doldurulur; altyazı hiç yokmuş gibi görünür ve Türkçe onun yerinde çıkar.")
+            help: qsTr("Oyunun İngilizce altyazısı, çevresindeki görüntüyle yumuşakça doldurulur; altyazı hiç yokmuş gibi görünür ve Türkçe onun yerinde çıkar")
             Toggle {
                 checked: page.cfg.coverOriginal
                 onToggled: page.cfg.coverOriginal = checked
@@ -484,7 +488,7 @@ SettingsPage {
         }
         SettingRow {
             title: qsTr("İngilizcesini de göster")
-            help: qsTr("Türkçenin altında aslını küçük yazar.")
+            help: qsTr("Türkçenin altında aslını küçük yazar")
             Toggle {
                 checked: page.cfg.showSource
                 onToggled: page.cfg.showSource = checked
@@ -500,7 +504,7 @@ SettingsPage {
         }
         SettingRow {
             title: qsTr("Altyazı ayarlarını sıfırla")
-            help: qsTr("Bu sayfadaki her şey ilk haline döner.")
+            help: qsTr("Bu sayfadaki her şey ilk haline döner")
             PillButton {
                 kind: "quiet"
                 text: qsTr("Varsayılana döndür")

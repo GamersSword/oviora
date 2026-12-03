@@ -43,10 +43,10 @@ Item {
                     text: card.title
                     wrapMode: Text.WordWrap
                     font.family: Tema.display
-                    font.pixelSize: 22
+                    font.pixelSize: 20
                     font.weight: Font.DemiBold
-                    font.letterSpacing: -0.3
                     color: Tema.text
+                    font.variableAxes: Tema.headingAxes
                 }
                 Label {
                     textFormat: Text.PlainText
@@ -55,8 +55,8 @@ Item {
                     text: card.description
                     wrapMode: Text.WordWrap
                     font.family: Tema.body
-                    font.pixelSize: 14
-                    lineHeight: 1.25
+                    font.pixelSize: Tema.smallSize
+                    lineHeight: 1.3
                     color: Tema.muted
                 }
             }

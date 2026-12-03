@@ -100,8 +100,8 @@ bool QmlPlayerBridge::beginMaskDraw(bool allEffects,const QString& shape) {
         beginProtectionDraw(QString());
     };
     if (!i.drawOverlay->begin(i.videoWindow, ellipse,
-            ellipse ? tr("Görüntünün üzerinde sürükleyerek bir daire çizin · Esc: vazgeç")
-                    : tr("Görüntünün üzerinde sürükleyerek bir dikdörtgen çizin · Esc: vazgeç"), std::move(callbacks))) {
+            ellipse ? tr("Görüntünün üzerinde sürükleyerek bir daire çiz · Esc: vazgeç")
+                    : tr("Görüntünün üzerinde sürükleyerek bir dikdörtgen çiz · Esc: vazgeç"), std::move(callbacks))) {
         emit notice(tr("Çizim penceresi açılamadı"), true);
         return false;
     }

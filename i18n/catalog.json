@@ -207,7 +207,7 @@
    "zh-TW": " · 已旁路",
    "en": " · bypassed",
    "ja": " · バイパス中",
-   "tr": " · baypas",
+   "tr": " · atlandı",
    "de": " · umgangen"
   },
   {
@@ -387,7 +387,7 @@
    "zh-TW": " 初始化失敗，已關閉依賴效果；原因見診斷日誌",
    "en": " failed to initialize; effects that depend on it are off. See the diagnostic log",
    "ja": " の初期化に失敗したため、依存するエフェクトをオフにしました。理由は診断ログを参照してください",
-   "tr": " başlatılamadı; buna bağlı efektler kapatıldı. Tanılama günlüğüne bak",
+   "tr": " başlatılamadı; buna bağlı efektler kapatıldı. Ekran kartı sürücünü güncelleyip yeniden dene.",
    "de": " konnte nicht initialisiert werden; abhängige Effekte sind aus. Siehe Diagnoseprotokoll"
   },
   {
@@ -439,7 +439,7 @@
    "zh-TW": " 幀復用 1 幀",
    "en": " frames",
    "ja": "フレームごとに 1 回再利用",
-   "tr": " kare",
+   "tr": " karede 1 atlanır",
    "de": " Frames"
   },
   {
@@ -754,7 +754,7 @@
    "zh-TW": "2X 為原生路徑，3X / 4X 為實驗解鎖；失敗原因見診斷",
    "en": "2X is the native path; 3X / 4X are experimental unlocks. See diagnostics for failures",
    "ja": "2X はネイティブ動作、3X / 4X は実験的なアンロックです。失敗の理由は診断を参照してください",
-   "tr": "2X yerel yoldur; 3X / 4X deneysel olarak açılır. Hatalar için tanılamaya bak",
+   "tr": "2X her ekran kartında çalışır; 3X / 4X deneyseldir, çalışmazsa 2X'e dön.",
    "de": "2X ist der native Pfad; 3X / 4X sind experimentell freigeschaltet. Fehler siehe Diagnose"
   },
   {
@@ -1152,7 +1152,7 @@
    "zh-TW": "D3D12初始化失敗，請查看診斷",
    "en": "D3D12 initialization failed; see diagnostics",
    "ja": "D3D12 の初期化に失敗しました。診断を確認してください",
-   "tr": "D3D12 başlatılamadı; tanılamaya bak",
+   "tr": "Ekran kartı (D3D12) başlatılamadı. Ekran kartı sürücünü güncelle ve Oviora'yı yeniden başlat.",
    "de": "D3D12-Initialisierung fehlgeschlagen; siehe Diagnose"
   },
   {
@@ -1297,7 +1297,7 @@
    "zh-TW": "FSR 4 ML 提供方不可用（需要支援的 RX 9000 和驅動），已關閉補幀；原因見日誌",
    "en": "FSR 4 ML provider unavailable (needs a supported RX 9000 and driver); frame generation turned off. See the log",
    "ja": "FSR 4 ML が使用できません（対応する RX 9000 とドライバーが必要）。フレーム生成をオフにしました。理由はログを参照してください",
-   "tr": "FSR 4 ML sağlayıcısı kullanılamıyor (desteklenen bir RX 9000 ve sürücü gerekir); kare üretimi kapatıldı. Günlüğe bak",
+   "tr": "FSR 4 kullanılamıyor (RX 9000 ekran kartı ve güncel sürücü gerekir); kare üretimi kapatıldı. Başka bir kare üretimi yöntemi seç.",
    "de": "FSR 4 ML-Anbieter nicht verfügbar (benötigt unterstützte RX 9000 und Treiber); Frame Generation ausgeschaltet. Siehe Protokoll"
   },
   {
@@ -1561,7 +1561,7 @@
    "zh-TW": "HDR截圖儲存失敗，請查看日誌",
    "en": "Could not save the HDR screenshot; see the log",
    "ja": "HDR スクリーンショットを保存できませんでした。ログを確認してください",
-   "tr": "HDR ekran görüntüsü kaydedilemedi; günlüğe bak",
+   "tr": "HDR ekran görüntüsü kaydedilemedi. Diskte yer olduğunu kontrol edip yeniden dene.",
    "de": "HDR-Screenshot konnte nicht gespeichert werden; siehe Protokoll"
   },
   {
@@ -1750,7 +1750,7 @@
    "zh-TW": "NR 全域保護區域",
    "en": "NR global protected areas",
    "ja": "NR 全体保護領域",
-   "tr": "NR genel korumalı alanlar",
+   "tr": "NR dışında kalan bölgeler",
    "de": "Globale NR-Schutzbereiche"
   },
   {
@@ -1885,7 +1885,7 @@
    "zh-TW": "NR 自動 %1% · %2×%3",
    "en": "Auto NR %1% · %2×%3",
    "ja": "NR 自動 %1% · %2×%3",
-   "tr": "Otomatik NR %1% · %2×%3",
+   "tr": "Otomatik NR %%1 · %2×%3",
    "de": "Auto-NR %1% · %2×%3"
   },
   {
@@ -1894,7 +1894,7 @@
    "zh-TW": "NR 自動推理復用",
    "en": "NR automatic inference reuse",
    "ja": "NR 推論の自動再利用",
-   "tr": "NR otomatik çıkarım yeniden kullanımı",
+   "tr": "NR kare atlama",
    "de": "Automatische NR-Inferenz-Wiederverwendung"
   },
   {
@@ -1969,10 +1969,10 @@
    "zh": "NVIDIA VFG 👑（顶级补帧质量） · RTX 30（实验）/ 40 / 50",
    "src": "src/ui/bridge/FrameGeneration.cpp",
    "zh-TW": "NVIDIA VFG 👑（頂級補幀品質） · RTX 30（實驗）/ 40 / 50",
-   "en": "NVIDIA VFG 👑 (Top-tier frame generation quality) · RTX 30 (experimental) / 40 / 50",
+   "en": "NVIDIA VFG · RTX 30 (experimental) / 40 / 50",
    "ja": "NVIDIA VFG 👑（最高級のフレーム生成品質） · RTX 30（実験）/ 40 / 50",
-   "tr": "NVIDIA VFG 👑 (Üst düzey kare üretimi kalitesi) · RTX 30 (deneysel) / 40 / 50",
-   "de": "NVIDIA VFG 👑 (Erstklassige Frame-Generation-Qualität) · RTX 30 (experimentell) / 40 / 50"
+   "tr": "NVIDIA VFG · RTX 30 (deneysel) / 40 / 50",
+   "de": "NVIDIA VFG · RTX 30 (experimentell) / 40 / 50"
   },
   {
    "zh": "NVIDIA VFG 未能启用（需要 Ada / Blackwell 显卡、VFG 运行组件和支持的输出格式），已关闭补帧；原因见日志",
@@ -1980,7 +1980,7 @@
    "zh-TW": "NVIDIA VFG 未能啟用（需要 Ada / Blackwell 顯示卡、VFG 執行組件和支援的輸出格式），已關閉補幀；原因見日誌",
    "en": "NVIDIA VFG could not start (requires an Ada / Blackwell GPU, VFG runtime and a supported output format). Frame generation is off; see the log.",
    "ja": "NVIDIA VFG を有効にできませんでした（Ada / Blackwell GPU、VFG ランタイム、対応する出力形式が必要）。フレーム生成はオフです。ログをご確認ください。",
-   "tr": "NVIDIA VFG başlatılamadı (Ada / Blackwell GPU, VFG çalışma zamanı ve desteklenen bir çıkış biçimi gerekir). Kare üretimi kapalı; günlüğe bak.",
+   "tr": "NVIDIA VFG açılamadı: RTX 40/50 ekran kartı ve Ayarlar › Görüntü › Ek bileşenler'den VFG bileşeni gerekir. Kare üretimi kapatıldı.",
    "de": "NVIDIA VFG konnte nicht starten (benötigt Ada / Blackwell GPU, VFG-Runtime und ein unterstütztes Ausgabeformat). Frame Generation ist aus; siehe Protokoll."
   },
   {
@@ -2090,7 +2090,7 @@
    "zh-TW": "PS5 串流處理異常，已停止自動恢復，請查看日誌。",
    "en": "PS5 streaming hit an error; automatic recovery stopped. See the log.",
    "ja": "PS5 ストリーミングで異常が発生したため、自動復旧を停止しました。ログを確認してください。",
-   "tr": "PS5 yayınında hata oluştu; otomatik kurtarma durdu. Günlüğe bak.",
+   "tr": "PS5 yayını hata verdi ve kendini toparlayamadı. Bağlantıyı kesip yeniden bağlan.",
    "de": "Fehler beim PS5-Streaming; automatische Wiederherstellung gestoppt. Siehe Protokoll."
   },
   {
@@ -2176,7 +2176,7 @@
    "zh-TW": "PS5 手把",
    "en": "PS5 pad",
    "ja": "PS5 コントローラー",
-   "tr": "PS5 kolu",
+   "tr": "PS5 kumandası",
    "de": "PS5-Pad"
   },
   {
@@ -2185,7 +2185,7 @@
    "zh-TW": "PS5 手把控制",
    "en": "PS5 controller control",
    "ja": "PS5 コントローラー操作",
-   "tr": "PS5 kol kontrolü",
+   "tr": "PS5 kumanda kontrolü",
    "de": "PS5-Controller-Steuerung"
   },
   {
@@ -2194,7 +2194,7 @@
    "zh-TW": "PS5 手把控制中斷，正在重新連接（{}/3）…",
    "en": "PS5 controller control interrupted, reconnecting ({}/3)…",
    "ja": "PS5 コントローラー操作が中断されました。再接続中（{}/3）…",
-   "tr": "PS5 kol kontrolü kesildi, yeniden bağlanılıyor ({}/3)…",
+   "tr": "PS5 kumanda bağlantısı kesildi, yeniden bağlanılıyor ({}/3)…",
    "de": "PS5-Controller-Steuerung unterbrochen, verbinde neu ({}/3)…"
   },
   {
@@ -2224,7 +2224,7 @@
    "zh-TW": "PS5 手把控制沒有恢復，請檢查主機及網路後重新打開；無需重新配對。",
    "en": "PS5 controller control did not recover; check the console and network, then turn it on again. No need to pair again.",
    "ja": "PS5 コントローラー操作が復帰しませんでした。本体とネットワークを確認してからオンにし直してください。再ペアリングは不要です。",
-   "tr": "PS5 kol kontrolü kurtarılamadı; konsolu ve ağı kontrol et, sonra tekrar aç. Yeniden eşleştirmen gerekmez.",
+   "tr": "PS5 kumanda bağlantısı geri gelmedi. PS5'i ve ağı kontrol edip yayını yeniden aç; yeniden eşleştirmen gerekmez.",
    "de": "PS5-Controller-Steuerung nicht wiederhergestellt; prüfe Konsole und Netzwerk und schalte sie dann wieder ein. Kein erneutes Koppeln nötig."
   },
   {
@@ -2240,7 +2240,7 @@
    "zh-TW": "PS5 手把控制連接失敗，請檢查主機及網路；已儲存的配對無需重輸。",
    "en": "PS5 controller control could not connect; check the console and network. Saved pairing does not need to be re-entered.",
    "ja": "PS5 コントローラー操作の接続に失敗しました。本体とネットワークを確認してください。保存済みのペアリングは再入力不要です。",
-   "tr": "PS5 kol kontrolü bağlanamadı; konsolu ve ağı kontrol et. Kayıtlı eşleştirmeyi yeniden girmen gerekmez.",
+   "tr": "PS5 kumanda bağlantısı kurulamadı. PS5'i ve ağı kontrol et; kayıtlı eşleştirmeyi yeniden girmen gerekmez.",
    "de": "PS5-Controller-Steuerung konnte keine Verbindung herstellen; prüfe Konsole und Netzwerk. Die gespeicherte Kopplung muss nicht neu eingegeben werden."
   },
   {
@@ -2327,18 +2327,18 @@
    "zh": "PS5 设置 → 系统 → 远程游玩 → 关联设备",
    "src": "qml/Ps5SourceDialog.qml",
    "zh-TW": "PS5 設定 → 系統 → 遠程遊玩 → 關聯裝置",
-   "en": "PS5 Settings → System → Remote Play → Link Device",
+   "en": "On the PS5: Settings › System › Remote Play › Link Device",
    "ja": "PS5 の 設定 → システム → リモートプレイ → 機器を登録する",
-   "tr": "PS5 Ayarlar → Sistem → Uzaktan Oynatma → Cihazı Bağla",
+   "tr": "PS5'te Ayarlar › Sistem › Uzaktan Oynatma › Cihazı Bağla",
    "de": "PS5-Einstellungen → System → Remote Play → Gerät verknüpfen"
   },
   {
    "zh": "PS5 设置 → 网络 → 连接状态；找不到时可手填 IP",
    "src": "qml/Ps5SourceDialog.qml",
    "zh-TW": "PS5 設定 → 網路 → 連接狀態；找不到時可手填 IP",
-   "en": "PS5 Settings → Network → Connection Status; if it is not found, enter the IP by hand",
+   "en": "On the PS5: Settings › Network › Connection Status; if it is not found, type the IP address",
    "ja": "PS5 の 設定 → ネットワーク → 接続状況。見つからない場合は IP を手入力",
-   "tr": "PS5 Ayarlar → Ağ → Bağlantı Durumu; bulunamazsa IP'yi elle gir",
+   "tr": "PS5'te Ayarlar › Ağ › Bağlantı Durumu; bulunamazsa IP adresini elle yaz",
    "de": "PS5-Einstellungen → Netzwerk → Verbindungsstatus; falls nicht gefunden, IP manuell eingeben"
   },
   {
@@ -2347,7 +2347,7 @@
    "zh-TW": "PS5 連接失敗，請查看診斷",
    "en": "PS5 connection failed; see diagnostics",
    "ja": "PS5 の接続に失敗しました。診断を確認してください",
-   "tr": "PS5 bağlantısı başarısız; tanılamaya bak",
+   "tr": "PS5'e bağlanılamadı. PS5'in açık ve aynı ağda olduğunu kontrol edip yeniden dene.",
    "de": "PS5-Verbindung fehlgeschlagen; siehe Diagnose"
   },
   {
@@ -3240,7 +3240,7 @@
    "zh-TW": "上限 %1 nit 未被觸及（滾降區 %2% · 暗部提升區 %3%）",
    "en": "Cap %1 nit not reached (highlight compression %2% · shadow lift %3%)",
    "ja": "上限 %1 nit 未到達（ハイライト圧縮 %2% · 暗部持ち上げ %3%）",
-   "tr": "%1 nit sınırına ulaşılmadı (parlak alan sıkıştırma %2% · gölge kaldırma %3%)",
+   "tr": "%1 nit sınırına ulaşılmadı (parlak alan sıkıştırma %%2 · gölge kaldırma %%3)",
    "de": "Grenze %1 nit nicht erreicht (Highlight-Kompression %2% · Schattenanhebung %3%)"
   },
   {
@@ -3336,7 +3336,7 @@
    "zh-TW": "不向 PS5 轉發電腦手把輸入",
    "en": "Don't forward this PC's controller input to the PS5",
    "ja": "この PC のコントローラー入力を PS5 に転送しない",
-   "tr": "Bu bilgisayarın kol girişini PS5'e iletme",
+   "tr": "Bu bilgisayardaki kumandanın tuşları PS5'e gitmez",
    "de": "Controller-Eingaben dieses PCs nicht an die PS5 weiterleiten"
   },
   {
@@ -3447,7 +3447,7 @@
    "zh-TW": "不重投影、不用光流，所以運動區域不會拖影。放在最後一層 NR 之後、超解析與補幀之前。",
    "en": "No reprojection and no optical flow, so moving areas do not smear. Runs after the last NR layer, before super resolution and frame generation.",
    "ja": "再投影もオプティカルフローも使わないため、動く部分に残像が出ません。最後の NR 層の後、超解像とフレーム生成の前に実行します。",
-   "tr": "Yeniden projeksiyon ve optik akış yok, bu yüzden hareketli alanlarda iz kalmaz. Son NR katmanından sonra, süper çözünürlük ve kare üretiminden önce çalışır.",
+   "tr": "Hareket tahmini kullanmaz, bu yüzden hareketli yerlerde iz kalmaz. Son NR katmanından sonra, süper çözünürlük ve kare üretiminden önce çalışır.",
    "de": "Keine Reprojektion und kein optischer Fluss, daher verschmieren bewegte Bereiche nicht. Läuft nach der letzten NR-Ebene, vor Super Resolution und Frame Generation."
   },
   {
@@ -4176,7 +4176,7 @@
    "zh-TW": "任務異常，已停止；請查看診斷",
    "en": "The job hit an error and stopped; see diagnostics",
    "ja": "ジョブで異常が発生し停止しました。診断を確認してください",
-   "tr": "İşlem hata verip durdu; tanılamaya bak",
+   "tr": "İşlem hata verip durdu. Oviora'yı yeniden başlat; sürerse Ayarlar › Hesap › Sorun bildir'den bize yaz.",
    "de": "Der Auftrag ist auf einen Fehler gestoßen und wurde gestoppt; siehe Diagnose"
   },
   {
@@ -6082,7 +6082,7 @@
    "zh-TW": "去交錯處理失敗，請查看診斷",
    "en": "Deinterlacing failed. See diagnostics.",
    "ja": "インターレース解除に失敗しました。診断を確認してください。",
-   "tr": "Deinterlace başarısız. Tanılamaya bak.",
+   "tr": "Satır birleştirme (deinterlace) başarısız; bu videoda kapatıp yeniden dene.",
    "de": "Deinterlacing fehlgeschlagen. Siehe Diagnose."
   },
   {
@@ -6109,7 +6109,7 @@
    "zh-TW": "去交錯輸出失敗，請查看診斷",
    "en": "Deinterlaced output failed. See diagnostics.",
    "ja": "インターレース解除の出力に失敗しました。診断を確認してください。",
-   "tr": "Deinterlace çıkışı başarısız. Tanılamaya bak.",
+   "tr": "Satır birleştirme (deinterlace) çıkışı başarısız; bu videoda kapatıp yeniden dene.",
    "de": "Deinterlacing-Ausgabe fehlgeschlagen. Siehe Diagnose."
   },
   {
@@ -6272,7 +6272,7 @@
    "zh-TW": "取消",
    "en": "Cancel",
    "ja": "キャンセル",
-   "tr": "İptal",
+   "tr": "Vazgeç",
    "de": "Abbrechen"
   },
   {
@@ -6951,7 +6951,7 @@
    "zh-TW": "圖片儲存未確認完成，請查看診斷",
    "en": "Image save not confirmed as complete; see diagnostics",
    "ja": "画像の保存完了を確認できません。診断を確認してください",
-   "tr": "Görüntü kaydının tamamlandığı doğrulanamadı; tanılamaya bak",
+   "tr": "Görüntünün kaydedildiği doğrulanamadı. Kayıt klasörünü kontrol edip yeniden dene.",
    "de": "Bildspeicherung nicht als abgeschlossen bestätigt; siehe Diagnose"
   },
   {
@@ -7688,7 +7688,7 @@
    "zh-TW": "大圖分塊增強失敗，請查看診斷",
    "en": "Large image tiled enhancement failed; see diagnostics",
    "ja": "大きな画像の分割補正に失敗しました。診断を確認してください",
-   "tr": "Büyük görsel parçalı iyileştirme başarısız; tanılamaya bak",
+   "tr": "Büyük görsel iyileştirilemedi. Daha düşük bir kalite seçip yeniden dene.",
    "de": "Kachelverbesserung des Großbilds fehlgeschlagen; siehe Diagnose"
   },
   {
@@ -7877,7 +7877,7 @@
    "zh-TW": "字幕資料解碼失敗（請查看日誌）",
    "en": "Subtitle decoding failed (see log)",
    "ja": "字幕のデコードに失敗しました（ログを確認）",
-   "tr": "Altyazı çözülemedi (günlüğe bak)",
+   "tr": "Altyazı okunamadı; bu altyazı dosyası bozuk ya da desteklenmiyor olabilir.",
    "de": "Untertitel-Dekodierung fehlgeschlagen (siehe Log)"
   },
   {
@@ -8911,7 +8911,7 @@
    "zh-TW": "已儲存主機",
    "en": "Saved host",
    "ja": "保存済みのホスト",
-   "tr": "Kayıtlı ana makine",
+   "tr": "Kayıtlı PS5",
    "de": "Gespeicherter Host"
   },
   {
@@ -9034,9 +9034,9 @@
    "zh": "已加载保存的主机，直接点“连接”，无需重新填写 8 位配对码。",
    "src": "src/ui/bridge/RemotePlay.cpp",
    "zh-TW": "已載入儲存的主機，直接點“連接”，無需重新填寫 8 位配對碼。",
-   "en": "Loaded the saved host; just click Connect, no need to enter the 8-digit pairing code again.",
+   "en": "Saved PS5 loaded; just press Play, no need to enter the 8-digit pairing code again.",
    "ja": "保存済みのホストを読み込みました。「接続」を押すだけで、8 桁のペアリングコードの再入力は不要です。",
-   "tr": "Kayıtlı ana makine yüklendi; sadece Bağlan'a tıkla, 8 haneli eşleştirme kodunu yeniden girmen gerekmez.",
+   "tr": "Kayıtlı PS5 yüklendi; Oyna'ya basman yeter, 8 haneli eşleştirme kodunu yeniden girmen gerekmez.",
    "de": "Gespeicherter Host geladen; klicke einfach auf Verbinden, der 8-stellige Kopplungscode ist nicht erneut nötig."
   },
   {
@@ -9295,7 +9295,7 @@
    "zh-TW": "已開啟 · 每 ",
    "en": "On · 1 reused in every ",
    "ja": "オン · ",
-   "tr": "Açık · 1 kare yeniden kullanılır, her ",
+   "tr": "Açık · her ",
    "de": "An · 1 wiederverwendet je "
   },
   {
@@ -9935,7 +9935,7 @@
    "zh-TW": "引擎異常，請查看診斷",
    "en": "Engine error; see diagnostics",
    "ja": "エンジンの異常です。診断を確認してください",
-   "tr": "Motor hatası; tanılamaya bak",
+   "tr": "Görüntü motoru hata verdi. Oviora'yı yeniden başlat; sürerse Ayarlar › Hesap › Sorun bildir'den bize yaz.",
    "de": "Engine-Fehler; siehe Diagnose"
   },
   {
@@ -11088,7 +11088,7 @@
    "zh-TW": "執行失敗；請查看日誌",
    "en": "Execution failed; see the log",
    "ja": "実行に失敗しました。ログを確認してください",
-   "tr": "Yürütme başarısız; günlüğe bak",
+   "tr": "İşlem çalıştırılamadı. Oviora'yı yeniden başlat; sürerse Ayarlar › Hesap › Sorun bildir'den bize yaz.",
    "de": "Ausführung fehlgeschlagen; siehe Log"
   },
   {
@@ -11347,9 +11347,9 @@
    "zh": "按键可在 设置 → 快捷键 里改",
    "src": "qml/ProDisplayPanel.qml",
    "zh-TW": "按鍵可在 設定 → 快速鍵 裡改",
-   "en": "Keys can be changed under Settings → Shortcuts",
+   "en": "Change the keys in Settings › Shortcuts",
    "ja": "キーは 設定 → ショートカット で変更できます",
-   "tr": "Tuşlar Ayarlar → Kısayollar bölümünden değiştirilebilir",
+   "tr": "Tuşları Ayarlar › Kısayollar'dan değiştirebilirsin",
    "de": "Tasten lassen sich unter Einstellungen → Tastenkürzel ändern"
   },
   {
@@ -11769,7 +11769,7 @@
    "zh-TW": "效果參數無效，未提交；詳見診斷日誌",
    "en": "Invalid effect settings, not submitted; see the diagnostic log",
    "ja": "エフェクトの設定が不正なため送信していません。診断ログを確認してください",
-   "tr": "Geçersiz efekt ayarları, gönderilmedi; tanılama günlüğüne bak",
+   "tr": "Efekt ayarları geçersiz olduğu için uygulanmadı. Sayfayı sıfırlayıp yeniden dene.",
    "de": "Ungültige Effekteinstellungen, nicht übermittelt; siehe Diagnoseprotokoll"
   },
   {
@@ -12420,7 +12420,7 @@
    "zh-TW": "無法開啟影片，請查看診斷",
    "en": "Could not open the video; see diagnostics",
    "ja": "動画を開けません。診断を確認してください",
-   "tr": "Video açılamadı; tanılamaya bak",
+   "tr": "Video açılamadı; dosya bozuk ya da desteklenmeyen bir biçimde olabilir.",
    "de": "Video konnte nicht geöffnet werden; siehe Diagnose"
   },
   {
@@ -12740,7 +12740,7 @@
    "zh-TW": "顯示記憶體在設定未變時增加了 %1 GB，正在嘗試回收；回收結果請見診斷日誌。原因尚未確認。",
    "en": "VRAM grew by %1 GB without a settings change. Recovery is being attempted; see the diagnostic log for the result. The cause is unconfirmed.",
    "ja": "設定を変えていないのに VRAM が %1 GB 増加したため、回収を試みています。結果は診断ログをご覧ください。原因は未確認です。",
-   "tr": "VRAM, ayar değişmeden %1 GB arttı. Kurtarma deneniyor; sonuç için tanılama günlüğüne bak. Nedeni doğrulanmadı.",
+   "tr": "Ayar değişmeden ekran kartı belleği %1 GB arttı; geri alınmaya çalışılıyor. Takılma olursa Oviora'yı yeniden başlat.",
    "de": "VRAM ist ohne Einstellungsänderung um %1 GB gewachsen. Eine Wiederherstellung wird versucht; das Ergebnis steht im Diagnoseprotokoll. Die Ursache ist unbestätigt."
   },
   {
@@ -12908,7 +12908,7 @@
    "zh-TW": "顯示佇列等待失敗，垂直同步螢幕佇列不再限制；詳見日誌",
    "en": "Display queue wait failed; the VSync display queue is no longer limited; see the log",
    "ja": "表示キューの待機に失敗。垂直同期の画面キューは制限されなくなりました。ログを参照",
-   "tr": "Görüntü kuyruğu beklemesi başarısız; VSync görüntü kuyruğu artık sınırlı değil; günlüğe bak",
+   "tr": "Görüntü sırası beklenemedi; dikey eşitleme (V-Sync) şimdilik devre dışı. Yırtılma görürsen Oviora'yı yeniden başlat.",
    "de": "Warten auf die Anzeigewarteschlange fehlgeschlagen; die VSync-Anzeigewarteschlange ist nicht mehr begrenzt; siehe Log"
   },
   {
@@ -13125,7 +13125,7 @@
    "zh-TW": "曲線未設「峰值上限」，不會有像素被壓平。滾降區 %1% · 暗部提升區 %2%",
    "en": "No peak cap; no hard clipping. Highlight compression %1% · shadow lift %2%",
    "ja": "ピーク上限なし。ハードクリップなし。ハイライト圧縮 %1% · 暗部持ち上げ %2%",
-   "tr": "Tepe sınırı yok; sert kırpma yok. Parlak alan sıkıştırma %1% · gölge yükseltme %2%",
+   "tr": "Tepe sınırı yok, hiçbir piksel kırpılmaz. Parlak alan sıkıştırma %%1 · gölge kaldırma %%2",
    "de": "Kein Spitzenlimit; kein hartes Clipping. Lichterkompression %1% · Schattenanhebung %2%"
   },
   {
@@ -16230,7 +16230,7 @@
    "zh-TW": "簡",
    "en": "简",
    "ja": "简",
-   "tr": "简",
+   "tr": "Basit Çince",
    "de": "简"
   },
   {
@@ -16239,7 +16239,7 @@
    "zh-TW": "簡體中文",
    "en": "简体中文",
    "ja": "简体中文",
-   "tr": "简体中文",
+   "tr": "Basitleştirilmiş Çince",
    "de": "简体中文"
   },
   {
@@ -16456,7 +16456,7 @@
    "zh-TW": "繁",
    "en": "繁",
    "ja": "繁",
-   "tr": "繁",
+   "tr": "Geleneksel Çince",
    "de": "繁"
   },
   {
@@ -17712,7 +17712,7 @@
    "zh-TW": "NVIDIA 低延遲無法使用，目前使用低排隊（詳見記錄）",
    "en": "NVIDIA Low Latency unavailable; using low queue depth (see the log)",
    "ja": "NVIDIA 低遅延は利用できません。低遅延キューを使用中です（ログを参照）",
-   "tr": "NVIDIA Low Latency kullanılamıyor; düşük kuyruk derinliği kullanılıyor (günlüğe bak)",
+   "tr": "NVIDIA düşük gecikme kullanılamıyor; yerine kısa görüntü sırası kullanılıyor.",
    "de": "NVIDIA Low Latency nicht verfügbar; geringe Warteschlangentiefe wird verwendet (siehe Protokoll)"
   },
   {
@@ -18034,7 +18034,7 @@
    "zh-TW": "影片初始化失敗，請查看對應組件的診斷日誌",
    "en": "Video initialization failed; see the diagnostic log of the component involved",
    "ja": "映像の初期化に失敗しました。該当コンポーネントの診断ログを確認してください",
-   "tr": "Video başlatılamadı; ilgili bileşenin tanılama günlüğüne bak",
+   "tr": "Video başlatılamadı. Ekran kartı sürücünü güncelleyip Oviora'yı yeniden başlat.",
    "de": "Video-Initialisierung fehlgeschlagen; siehe Diagnoseprotokoll der betroffenen Komponente"
   },
   {
@@ -18073,7 +18073,7 @@
    "zh-TW": "影片尾幀呈現失敗，請查看診斷",
    "en": "Could not present the last video frame; see diagnostics",
    "ja": "動画の最終フレームを表示できませんでした。診断を確認してください",
-   "tr": "Son video karesi sunulamadı; tanılamaya bak",
+   "tr": "Videonun son karesi gösterilemedi; videoyu yeniden aç.",
    "de": "Letztes Videobild konnte nicht dargestellt werden; siehe Diagnose"
   },
   {
@@ -18169,7 +18169,7 @@
    "zh-TW": "影片佇列或呈現失敗；GPU 未報告裝置移除，請查看診斷",
    "en": "Video queue or presentation failed; the GPU did not report a device removal. See diagnostics",
    "ja": "映像キューまたは表示に失敗しました。GPU はデバイスの取り外しを報告していません。診断を確認してください",
-   "tr": "Video kuyruğu veya sunumu başarısız; GPU aygıt kaldırma bildirmedi. Tanılamaya bak",
+   "tr": "Görüntü ekrana verilemedi. Oviora'yı yeniden başlat; sürerse Ayarlar › Hesap › Sorun bildir'den bize yaz.",
    "de": "Video-Warteschlange oder Darstellung fehlgeschlagen; die GPU hat keine Geräteentfernung gemeldet. Siehe Diagnose"
   },
   {
@@ -18178,7 +18178,7 @@
    "zh-TW": "影片首幀無法解碼或沒有有效時間戳，請查看診斷",
    "en": "The first video frame cannot be decoded or has no valid timestamp; see diagnostics",
    "ja": "動画の最初のフレームをデコードできないか、有効なタイムスタンプがありません。診断を確認してください",
-   "tr": "İlk video karesi çözülemiyor veya geçerli zaman damgası yok; tanılamaya bak",
+   "tr": "Videonun ilk karesi okunamadı; dosya bozuk ya da desteklenmeyen bir biçimde olabilir.",
    "de": "Das erste Videobild kann nicht decodiert werden oder hat keinen gültigen Zeitstempel; siehe Diagnose"
   },
   {
@@ -18221,7 +18221,7 @@
    "zh-TW": "觸及硬上限 %1% · 高光壓縮區 %2% · 暗部提升區 %3%",
    "en": "At hard cap %1% · highlight compression %2% · shadow lift %3%",
    "ja": "ハード上限 %1% · ハイライト圧縮 %2% · 暗部持ち上げ %3%",
-   "tr": "Kesin sınırda %1% · parlak alan sıkıştırma %2% · gölge kaldırma %3%",
+   "tr": "Kesin sınırda %%1 · parlak alan sıkıştırma %%2 · gölge kaldırma %%3",
    "de": "Am harten Limit %1% · Spitzlichtkompression %2% · Schattenanhebung %3%"
   },
   {
@@ -18544,7 +18544,7 @@
    "zh-TW": "請先完成配對，並填寫有效主機地址。",
    "en": "Finish pairing and enter a valid host address first.",
    "ja": "先にペアリングを完了し、有効なホストのアドレスを入力してください。",
-   "tr": "Önce eşleştirmeyi tamamla ve geçerli bir ana bilgisayar adresi gir.",
+   "tr": "Önce eşleştirmeyi tamamla ve PS5'in geçerli adresini gir.",
    "de": "Schließe zuerst die Kopplung ab und gib eine gültige Host-Adresse ein."
   },
   {
@@ -18675,9 +18675,9 @@
    "zh": "请填写有效主机地址、Account ID 和 8 位配对码。",
    "src": "src/ui/bridge/RemotePlay.cpp",
    "zh-TW": "請填寫有效主機地址、Account ID 和 8 位配對碼。",
-   "en": "Enter a valid host address, Account ID and 8-digit pairing code.",
+   "en": "Enter a valid PS5 address, PSN account ID and 8-digit pairing code.",
    "ja": "有効なホストのアドレス、Account ID、8 桁のペアリングコードを入力してください。",
-   "tr": "Geçerli bir ana bilgisayar adresi, Account ID ve 8 haneli eşleştirme kodu gir.",
+   "tr": "PS5'in geçerli adresini, PSN hesap kimliğini ve 8 haneli eşleştirme kodunu gir.",
    "de": "Gib eine gültige Host-Adresse, Account ID und einen 8-stelligen Kopplungscode ein."
   },
   {
@@ -20438,7 +20438,7 @@
    "zh-TW": "配對已刪除。現有串流會保留；下次連接需選擇其他主機或重新配對。",
    "en": "Pairing removed. The current stream is kept; next time choose another host or pair again.",
    "ja": "ペアリングを削除しました。現在のストリーミングは継続します。次回は別のホストを選ぶか再ペアリングが必要です。",
-   "tr": "Eşleştirme kaldırıldı. Mevcut yayın sürüyor; bir dahaki sefere başka bir ana bilgisayar seç veya yeniden eşleştir.",
+   "tr": "Eşleştirme kaldırıldı. Açık yayın sürüyor; bir dahaki sefere başka bir PS5 seç ya da yeniden eşleştir.",
    "de": "Kopplung entfernt. Der aktuelle Stream bleibt; wähle beim nächsten Mal einen anderen Host oder kopple erneut."
   },
   {
@@ -22310,9 +22310,9 @@
    "zh": "首次使用：PS5 设置 → 系统 → 远程游玩 → 关联设备，填写账号 ID 与 8 位配对码后配对。",
    "src": "src/ui/bridge/RemotePlay.cpp",
    "zh-TW": "首次使用：PS5 設定 → 系統 → 遠程遊玩 → 關聯裝置，填寫帳號 ID 與 8 位配對碼後配對。",
-   "en": "First use: PS5 Settings → System → Remote Play → Link Device; enter the account ID and 8-digit pairing code, then pair.",
+   "en": "First time: on the PS5, Settings › System › Remote Play › Link Device; enter the PSN account ID and the 8-digit code, then pair.",
    "ja": "初回：PS5 の 設定 → システム → リモートプレイ → 機器を登録する で、アカウント ID と 8 桁のペアリングコードを入力してペアリングします。",
-   "tr": "İlk kullanım: PS5 Ayarlar → Sistem → Uzaktan Oynatma → Cihazı Bağla; hesap kimliğini ve 8 haneli eşleştirme kodunu girip eşleştir.",
+   "tr": "İlk kullanım: PS5'te Ayarlar › Sistem › Uzaktan Oynatma › Cihazı Bağla; PSN hesap kimliğini ve 8 haneli kodu girip eşleştir.",
    "de": "Erste Nutzung: PS5 Einstellungen → System → Remote Play → Gerät verknüpfen; gib Konto-ID und 8-stelligen Kopplungscode ein und kopple dann."
   },
   {
@@ -23013,6 +23013,13 @@
    "de": "Noch keine Benachrichtigungen."
   },
   {
+   "zh": "Henüz bildirim yok",
+   "src": "qml/Oviora/OvioraHome.qml",
+   "tr": "Henüz bildirim yok",
+   "en": "No notifications yet",
+   "de": "Noch keine Benachrichtigungen"
+  },
+  {
    "zh": "Geçmiş",
    "src": "qml/Oviora/OvioraHome.qml",
    "tr": "Geçmiş",
@@ -23034,11 +23041,25 @@
    "de": "Was du auf den PS5s deiner Freunde gespielt hast und wer auf deiner gespielt hat, letzte 180 Tage."
   },
   {
+   "zh": "Arkadaşlarının PS5'lerinde oynadıkların ve senin PS5'inde oynayanlar, son 180 gün",
+   "src": "qml/Oviora/OvioraHome.qml",
+   "tr": "Arkadaşlarının PS5'lerinde oynadıkların ve senin PS5'inde oynayanlar, son 180 gün",
+   "en": "What you played on your friends' PS5s and who played on yours, last 180 days",
+   "de": "Was du auf den PS5s deiner Freunde gespielt hast und wer auf deiner gespielt hat, letzte 180 Tage"
+  },
+  {
    "zh": "Henüz bir oturum yok.",
    "src": "qml/Oviora/OvioraHome.qml",
    "tr": "Henüz bir oturum yok.",
    "en": "No sessions yet.",
    "de": "Noch keine Sitzungen."
+  },
+  {
+   "zh": "Henüz bir oturum yok",
+   "src": "qml/Oviora/OvioraHome.qml",
+   "tr": "Henüz bir oturum yok",
+   "en": "No sessions yet",
+   "de": "Noch keine Sitzungen"
   },
   {
    "zh": "%1'in PS5'inde oynadın",
@@ -23118,6 +23139,13 @@
    "de": "Ende-zu-Ende-verschlüsselt: Nur du und %1 könnt die Nachrichten lesen, nicht einmal der Oviora-Server."
   },
   {
+   "zh": "Uçtan uca şifreli: mesajları yalnız sen ve %1 okuyabilir, Oviora sunucusu bile göremez",
+   "src": "qml/Oviora/OvioraHome.qml",
+   "tr": "Uçtan uca şifreli: mesajları yalnız sen ve %1 okuyabilir, Oviora sunucusu bile göremez",
+   "en": "End-to-end encrypted: only you and %1 can read these messages, not even the Oviora server",
+   "de": "Ende-zu-Ende-verschlüsselt: Nur du und %1 könnt die Nachrichten lesen, nicht einmal der Oviora-Server"
+  },
+  {
    "zh": "%1 için güvenlik anahtarı değişti. Yeni bir cihaz kurmuş olabilir; emin olmak için güvenlik kodunu onunla karşılaştır.",
    "src": "qml/Oviora/OvioraHome.qml",
    "tr": "%1 için güvenlik anahtarı değişti. Yeni bir cihaz kurmuş olabilir; emin olmak için güvenlik kodunu onunla karşılaştır.",
@@ -23137,6 +23165,13 @@
    "tr": "Anahtar henüz alınmadı.",
    "en": "Key not received yet.",
    "de": "Schlüssel noch nicht empfangen."
+  },
+  {
+   "zh": "Anahtar henüz alınmadı",
+   "src": "qml/Oviora/OvioraHome.qml",
+   "tr": "Anahtar henüz alınmadı",
+   "en": "Key not received yet",
+   "de": "Schlüssel noch nicht empfangen"
   },
   {
    "zh": "Kodlar aynı, güven",
@@ -23216,11 +23251,25 @@
    "de": "Wer über den Link kommt, schickt dir eine Freundschaftsanfrage, die du bestätigst."
   },
   {
+   "zh": "Bağlantıyla gelen kişi sana arkadaşlık isteği gönderir, sen onaylarsın",
+   "src": "qml/Oviora/OvioraHome.qml",
+   "tr": "Bağlantıyla gelen kişi sana arkadaşlık isteği gönderir, sen onaylarsın",
+   "en": "Whoever uses the link sends you a friend request; you approve it",
+   "de": "Wer über den Link kommt, schickt dir eine Freundschaftsanfrage, die du bestätigst"
+  },
+  {
    "zh": "Bağlantıyla kayıt olan ya da giriş yapan kişiyle hemen arkadaş olursunuz.",
    "src": "qml/Oviora/OvioraHome.qml",
    "tr": "Bağlantıyla kayıt olan ya da giriş yapan kişiyle hemen arkadaş olursunuz.",
    "en": "Anyone who signs up or logs in with the link becomes your friend right away.",
    "de": "Wer sich über den Link registriert oder anmeldet, ist sofort mit dir befreundet."
+  },
+  {
+   "zh": "Bağlantıyla kayıt olan ya da giriş yapan kişiyle hemen arkadaş olursunuz",
+   "src": "qml/Oviora/OvioraHome.qml",
+   "tr": "Bağlantıyla kayıt olan ya da giriş yapan kişiyle hemen arkadaş olursunuz",
+   "en": "Anyone who signs up or logs in with the link becomes your friend right away",
+   "de": "Wer sich über den Link registriert oder anmeldet, ist sofort mit dir befreundet"
   },
   {
    "zh": "Davet kodu",
@@ -23235,6 +23284,13 @@
    "tr": "Bu davetle %1 kişi geldi.",
    "en": "%1 people joined with this invite.",
    "de": "Über diese Einladung sind %1 Personen gekommen."
+  },
+  {
+   "zh": "Bu davetle %1 kişi geldi",
+   "src": "qml/Oviora/OvioraHome.qml",
+   "tr": "Bu davetle %1 kişi geldi",
+   "en": "%1 people joined with this invite",
+   "de": "Über diese Einladung sind %1 Personen gekommen"
   },
   {
    "zh": "Kopyalandı",
@@ -23321,6 +23377,13 @@
    "de": "Teile deine PS5 mit Freunden und spiel auf ihren."
   },
   {
+   "zh": "PS5'ini arkadaşlarınla paylaş, onlarınkinde oyna",
+   "src": "qml/Oviora/OvioraHome.qml",
+   "tr": "PS5'ini arkadaşlarınla paylaş, onlarınkinde oyna",
+   "en": "Share your PS5 with friends, play on theirs",
+   "de": "Teile deine PS5 mit Freunden und spiel auf ihren"
+  },
+  {
    "zh": "Kullanıcı adı",
    "src": "qml/Oviora/OvioraHome.qml",
    "tr": "Kullanıcı adı",
@@ -23391,6 +23454,13 @@
    "de": "Hallo, %1"
   },
   {
+   "zh": "Konsollarım",
+   "src": "qml/Oviora/OvioraHome.qml",
+   "tr": "Konsollarım",
+   "en": "My consoles",
+   "de": "Meine Konsolen"
+  },
+  {
    "zh": "Hangi PS5'te oynuyorsun?",
    "src": "qml/Oviora/OvioraHome.qml",
    "tr": "Hangi PS5'te oynuyorsun?",
@@ -23410,6 +23480,13 @@
    "tr": "İnternet üzerinden bağlanır; PS5 evde, sen başka yerde olsan da olur.",
    "en": "Connects over the internet; works even when the PS5 is at home and you're somewhere else.",
    "de": "Verbindet übers Internet – klappt auch, wenn die PS5 zu Hause steht und du woanders bist."
+  },
+  {
+   "zh": "İnternet üzerinden bağlanır; PS5 evde, sen başka yerde olsan da olur",
+   "src": "qml/Oviora/OvioraHome.qml",
+   "tr": "İnternet üzerinden bağlanır; PS5 evde, sen başka yerde olsan da olur",
+   "en": "Connects over the internet; works even when the PS5 is at home and you're somewhere else",
+   "de": "Verbindet übers Internet – klappt auch, wenn die PS5 zu Hause steht und du woanders bist"
   },
   {
    "zh": "PS5 listemi yenile",
@@ -23450,6 +23527,13 @@
    "zh": "PSN hesabında PS5 bulunamadı. PS5'te Ayarlar → Sistem → Uzaktan Oynatma açık olmalı; sonra \"PS5 listemi yenile\".",
    "src": "qml/Oviora/OvioraHome.qml",
    "tr": "PSN hesabında PS5 bulunamadı. PS5'te Ayarlar → Sistem → Uzaktan Oynatma açık olmalı; sonra \"PS5 listemi yenile\".",
+   "en": "No PS5 found on your PSN account. On the PS5, Settings → System → Remote Play must be on; then hit \"Refresh my PS5 list\".",
+   "de": "Kein PS5 in deinem PSN-Konto gefunden. Auf der PS5 muss Einstellungen → System → Remote Play aktiviert sein; danach \"Meine PS5-Liste aktualisieren\"."
+  },
+  {
+   "zh": "PSN hesabında PS5 bulunamadı. PS5'te Ayarlar › Sistem › Uzaktan Oynatma açık olmalı; sonra \"PS5 listemi yenile\".",
+   "src": "qml/Oviora/OvioraHome.qml",
+   "tr": "PSN hesabında PS5 bulunamadı. PS5'te Ayarlar › Sistem › Uzaktan Oynatma açık olmalı; sonra \"PS5 listemi yenile\".",
    "en": "No PS5 found on your PSN account. On the PS5, Settings → System → Remote Play must be on; then hit \"Refresh my PS5 list\".",
    "de": "Kein PS5 in deinem PSN-Konto gefunden. Auf der PS5 muss Einstellungen → System → Remote Play aktiviert sein; danach \"Meine PS5-Liste aktualisieren\"."
   },
@@ -23573,11 +23657,25 @@
    "de": "Verbinden (du bist dran)"
   },
   {
+   "zh": "Oyna (sıra sende)",
+   "src": "qml/Oviora/OvioraHome.qml",
+   "tr": "Oyna (sıra sende)",
+   "en": "Play (your turn)",
+   "de": "Spielen (du bist dran)"
+  },
+  {
    "zh": "Bağlan",
    "src": "qml/Oviora/OvioraHome.qml",
    "tr": "Bağlan",
    "en": "Connect",
    "de": "Verbinden"
+  },
+  {
+   "zh": "Oyna",
+   "src": "qml/Oviora/OvioraHome.qml",
+   "tr": "Oyna",
+   "en": "Play",
+   "de": "Spielen"
   },
   {
    "zh": "Bu ağda",
@@ -23592,6 +23690,13 @@
    "tr": "Bu bilgisayarla aynı ağdaki PS5'lere doğrudan bağlanır; daha hızlıdır, PSN gerekmez.",
    "en": "Connects directly to PS5s on the same network as this PC; faster, no PSN needed.",
    "de": "Verbindet direkt mit PS5s im selben Netzwerk wie dieser PC – schneller und ohne PSN."
+  },
+  {
+   "zh": "Bu bilgisayarla aynı ağdaki PS5'lere doğrudan bağlanır; daha hızlıdır, PSN gerekmez",
+   "src": "qml/Oviora/OvioraHome.qml",
+   "tr": "Bu bilgisayarla aynı ağdaki PS5'lere doğrudan bağlanır; daha hızlıdır, PSN gerekmez",
+   "en": "Connects directly to PS5s on the same network as this PC; faster, no PSN needed",
+   "de": "Verbindet direkt mit PS5s im selben Netzwerk wie dieser PC – schneller und ohne PSN"
   },
   {
    "zh": "Ağda aramayı kapat",
@@ -23713,10 +23818,17 @@
    "de": "%1 ausblenden? Du kannst sie unter Einstellungen → Konsolen wieder einblenden."
   },
   {
+   "zh": "%1 gizlensin mi? Ayarlar › Konsollar'dan geri açabilirsin.",
+   "src": "qml/Oviora/OvioraHome.qml",
+   "tr": "%1 gizlensin mi? Ayarlar › Konsollar'dan geri açabilirsin.",
+   "en": "Hide %1? You can show it again in Settings → Consoles.",
+   "de": "%1 ausblenden? Du kannst sie unter Einstellungen → Konsolen wieder einblenden."
+  },
+  {
    "zh": "Uyandır",
    "src": "qml/Oviora/OvioraHome.qml",
    "tr": "Uyandır",
-   "en": "Wake up",
+   "en": "Wake",
    "de": "Aufwecken"
   },
   {
@@ -23725,6 +23837,13 @@
    "tr": "Kaydet ve bağlan",
    "en": "Save and connect",
    "de": "Speichern und verbinden"
+  },
+  {
+   "zh": "Kaydet ve oyna",
+   "src": "qml/Oviora/OvioraHome.qml",
+   "tr": "Kaydet ve oyna",
+   "en": "Register and play",
+   "de": "Registrieren und spielen"
   },
   {
    "zh": "Arkadaşlar",
@@ -23944,11 +24063,32 @@
    "de": "Microsoft Edge WebView2 fehlt auf diesem PC, daher kann die PSN-Anmeldung nicht geöffnet werden."
   },
   {
+   "zh": "Bu bilgisayarda Microsoft Edge WebView2 yok; PSN girişi açılamıyor",
+   "src": "qml/Oviora/OvioraHome.qml",
+   "tr": "Bu bilgisayarda Microsoft Edge WebView2 yok; PSN girişi açılamıyor",
+   "en": "Microsoft Edge WebView2 isn't installed on this PC, so PSN login can't open",
+   "de": "Microsoft Edge WebView2 fehlt auf diesem PC, daher kann die PSN-Anmeldung nicht geöffnet werden"
+  },
+  {
+   "zh": "PSN giriş sayfası açılamıyor: bu bilgisayarda Windows'un web bileşeni (WebView2) yok. Microsoft'un sitesinden WebView2'yi kurup Oviora'yı yeniden aç.",
+   "src": "qml/Oviora/OvioraHome.qml",
+   "tr": "PSN giriş sayfası açılamıyor: bu bilgisayarda Windows'un web bileşeni (WebView2) yok. Microsoft'un sitesinden WebView2'yi kurup Oviora'yı yeniden aç.",
+   "en": "The PSN sign-in page cannot open: this PC is missing Windows' web component (WebView2). Install WebView2 from Microsoft's site and open Oviora again.",
+   "de": "Die PSN-Anmeldeseite lässt sich nicht öffnen: Auf diesem PC fehlt die Web-Komponente von Windows (WebView2). Installiere WebView2 von der Microsoft-Website und öffne Oviora erneut."
+  },
+  {
    "zh": "Sony'nin giriş sayfası; giriş bitince hesabın kendiliğinden bağlanır.",
    "src": "qml/Oviora/OvioraHome.qml",
    "tr": "Sony'nin giriş sayfası; giriş bitince hesabın kendiliğinden bağlanır.",
    "en": "Sony's login page; your account links automatically once you're done.",
    "de": "Die Anmeldeseite von Sony; nach der Anmeldung wird dein Konto automatisch verknüpft."
+  },
+  {
+   "zh": "Sony'nin giriş sayfası; giriş bitince hesabın kendiliğinden bağlanır",
+   "src": "qml/Oviora/OvioraHome.qml",
+   "tr": "Sony'nin giriş sayfası; giriş bitince hesabın kendiliğinden bağlanır",
+   "en": "Sony's login page; your account links automatically once you're done",
+   "de": "Die Anmeldeseite von Sony; nach der Anmeldung wird dein Konto automatisch verknüpft"
   },
   {
    "zh": "Hesap",
@@ -24073,7 +24213,7 @@
    "zh": "Otomatik",
    "src": "qml/Oviora/OvioraSettings.qml",
    "tr": "Otomatik",
-   "en": "Automatic",
+   "en": "Auto",
    "de": "Automatisch"
   },
   {
@@ -24091,6 +24231,13 @@
    "de": "Die Liste \"In diesem Netzwerk\" auf dem Startbildschirm."
   },
   {
+   "zh": "Ana ekrandaki \"Bu ağda\" listesi",
+   "src": "qml/Oviora/OvioraSettings.qml",
+   "tr": "Ana ekrandaki \"Bu ağda\" listesi",
+   "en": "The \"On this network\" list on the home screen",
+   "de": "Die Liste \"In diesem Netzwerk\" auf dem Startbildschirm"
+  },
+  {
    "zh": "Bu ağdaki PS5'leri ara",
    "src": "qml/Oviora/OvioraSettings.qml",
    "tr": "Bu ağdaki PS5'leri ara",
@@ -24103,6 +24250,13 @@
    "tr": "Açıkken PS5'ler birkaç saniyede bir aranır; oyun sırasında arama durur.",
    "en": "When on, PS5s are searched for every few seconds; searching pauses while you play.",
    "de": "Wenn aktiv, wird alle paar Sekunden nach PS5s gesucht; während des Spielens pausiert die Suche."
+  },
+  {
+   "zh": "Açıkken PS5'ler birkaç saniyede bir aranır; oyun sırasında arama durur",
+   "src": "qml/Oviora/OvioraSettings.qml",
+   "tr": "Açıkken PS5'ler birkaç saniyede bir aranır; oyun sırasında arama durur",
+   "en": "When on, PS5s are searched for every few seconds; searching pauses while you play",
+   "de": "Wenn aktiv, wird alle paar Sekunden nach PS5s gesucht; während des Spielens pausiert die Suche"
   },
   {
    "zh": "Görüntü",
@@ -24129,8 +24283,8 @@
    "zh": "Kodlayıcı",
    "src": "qml/Oviora/OvioraSettings.qml",
    "tr": "Kodlayıcı",
-   "en": "Encoder",
-   "de": "Encoder"
+   "en": "Codec",
+   "de": "Codec"
   },
   {
    "zh": "H.265 aynı bit hızında daha net görüntü verir; HDR yalnız HDR açık PS5 ve ekranla.",
@@ -24210,6 +24364,13 @@
    "de": "Zeichnet Farbkanten sauberer; kaum zusätzliche Last."
   },
   {
+   "zh": "Renk kenarlarını daha düzgün çizer; çok az ek iş yükü",
+   "src": "qml/Oviora/OvioraSettings.qml",
+   "tr": "Renk kenarlarını daha düzgün çizer; çok az ek iş yükü",
+   "en": "Draws color edges more smoothly; very little extra load",
+   "de": "Zeichnet Farbkanten sauberer; kaum zusätzliche Last"
+  },
+  {
    "zh": "Yalnız izle",
    "src": "qml/Oviora/OvioraSettings.qml",
    "tr": "Yalnız izle",
@@ -24222,6 +24383,13 @@
    "tr": "Bilgisayardaki kumanda PS5'e gönderilmez; oyunu PS5'in kendi kumandasıyla oynarsın.",
    "en": "The controller on this PC isn't sent to the PS5; you play with the PS5's own controller.",
    "de": "Der Controller am PC wird nicht an die PS5 gesendet; du spielst mit dem eigenen Controller der PS5."
+  },
+  {
+   "zh": "Bilgisayardaki kumanda PS5'e gönderilmez; oyunu PS5'in kendi kumandasıyla oynarsın",
+   "src": "qml/Oviora/OvioraSettings.qml",
+   "tr": "Bilgisayardaki kumanda PS5'e gönderilmez; oyunu PS5'in kendi kumandasıyla oynarsın",
+   "en": "The controller on this PC isn't sent to the PS5; you play with the PS5's own controller",
+   "de": "Der Controller am PC wird nicht an die PS5 gesendet; du spielst mit dem eigenen Controller der PS5"
   },
   {
    "zh": "Eşleştirilmiş PS5'ler",
@@ -24275,7 +24443,7 @@
   {
    "zh": "PS5'te: Ayarlar → Sistem → Uzaktan Oynatma → Cihaz bağla.",
    "src": "qml/Oviora/OvioraSettings.qml",
-   "tr": "PS5'te: Ayarlar → Sistem → Uzaktan Oynatma → Cihaz bağla.",
+   "tr": "PS5'te: Ayarlar › Sistem › Uzaktan Oynatma › Cihazı Bağla",
    "en": "On the PS5: Settings → System → Remote Play → Pair Device.",
    "de": "Auf der PS5: Einstellungen → System → Remote Play → Gerät koppeln."
   },
@@ -24292,6 +24460,13 @@
    "tr": "Bilgisayara bağlı bir kumanda var.",
    "en": "A controller is connected to this PC.",
    "de": "Ein Controller ist mit diesem PC verbunden."
+  },
+  {
+   "zh": "Bilgisayara bağlı bir kumanda var",
+   "src": "qml/Oviora/OvioraSettings.qml",
+   "tr": "Bilgisayara bağlı bir kumanda var",
+   "en": "A controller is connected to this PC",
+   "de": "Ein Controller ist mit diesem PC verbunden"
   },
   {
    "zh": "Bilgisayara bağlı kumanda bulunamadı. DualSense'i kabloyla ya da Bluetooth ile bağla.",
@@ -24315,11 +24490,25 @@
    "de": "Verfügbar."
   },
   {
+   "zh": "Kullanılabilir",
+   "src": "qml/Oviora/OvioraSettings.qml",
+   "tr": "Kullanılabilir",
+   "en": "Available",
+   "de": "Verfügbar"
+  },
+  {
    "zh": "Bu kumandada yok ya da kullanılamıyor.",
    "src": "qml/Oviora/OvioraSettings.qml",
    "tr": "Bu kumandada yok ya da kullanılamıyor.",
    "en": "Not available on this controller.",
    "de": "Bei diesem Controller nicht vorhanden oder nicht nutzbar."
+  },
+  {
+   "zh": "Bu kumandada yok ya da kullanılamıyor",
+   "src": "qml/Oviora/OvioraSettings.qml",
+   "tr": "Bu kumandada yok ya da kullanılamıyor",
+   "en": "Not available on this controller",
+   "de": "Bei diesem Controller nicht vorhanden oder nicht nutzbar"
   },
   {
    "zh": "Ayarlanıyor…",
@@ -24341,6 +24530,13 @@
    "tr": "Güncellemeler kendiliğinden gelir.",
    "en": "Updates arrive automatically.",
    "de": "Updates kommen automatisch."
+  },
+  {
+   "zh": "Güncellemeler kendiliğinden gelir",
+   "src": "qml/Oviora/OvioraSettings.qml",
+   "tr": "Güncellemeler kendiliğinden gelir",
+   "en": "Updates arrive automatically",
+   "de": "Updates kommen automatisch"
   },
   {
    "zh": "Gönderildi",
@@ -24406,6 +24602,13 @@
    "de": "Du wirst auf diesem PC abgemeldet; deine Einstellungen bleiben erhalten."
   },
   {
+   "zh": "Bu bilgisayardaki giriş kapanır; ayarların yerinde kalır",
+   "src": "qml/Oviora/ayar/AccountPage.qml",
+   "tr": "Bu bilgisayardaki giriş kapanır; ayarların yerinde kalır",
+   "en": "You'll be logged out on this PC; your settings stay as they are",
+   "de": "Du wirst auf diesem PC abgemeldet; deine Einstellungen bleiben erhalten"
+  },
+  {
    "zh": "Çıkış yap",
    "src": "qml/Oviora/ayar/AccountPage.qml",
    "tr": "Çıkış yap",
@@ -24434,6 +24637,13 @@
    "de": "Du musst dich nur einmal anmelden."
   },
   {
+   "zh": "Bir kez giriş yapman yeter",
+   "src": "qml/Oviora/ayar/AccountPage.qml",
+   "tr": "Bir kez giriş yapman yeter",
+   "en": "You only need to log in once",
+   "de": "Du musst dich nur einmal anmelden"
+  },
+  {
    "zh": "Bağla",
    "src": "qml/Oviora/ayar/AccountPage.qml",
    "tr": "Bağla",
@@ -24453,6 +24663,13 @@
    "tr": "Yeni bir PS5 aldıysan ya da adını değiştirdiysen listeyi yenile.",
    "en": "Got a new PS5 or renamed one? Refresh the list.",
    "de": "Neue PS5 oder umbenannt? Aktualisiere die Liste."
+  },
+  {
+   "zh": "Yeni bir PS5 aldıysan ya da adını değiştirdiysen listeyi yenile",
+   "src": "qml/Oviora/ayar/AccountPage.qml",
+   "tr": "Yeni bir PS5 aldıysan ya da adını değiştirdiysen listeyi yenile",
+   "en": "Got a new PS5 or renamed one? Refresh the list",
+   "de": "Neue PS5 oder umbenannt? Aktualisiere die Liste"
   },
   {
    "zh": "Yenile",
@@ -24490,6 +24707,13 @@
    "de": "Solange Oviora offen ist, informiert es dich: in der Fensterecke, wenn es im Vordergrund ist, sonst als Windows-Benachrichtigung."
   },
   {
+   "zh": "Oviora açıkken olanları haber verir: önündeyse pencerenin köşesinde, değilse Windows bildirimi olarak",
+   "src": "qml/Oviora/ayar/AccountPage.qml",
+   "tr": "Oviora açıkken olanları haber verir: önündeyse pencerenin köşesinde, değilse Windows bildirimi olarak",
+   "en": "While Oviora is open, it lets you know what's happening: in the window corner if it's in front, otherwise as a Windows notification",
+   "de": "Solange Oviora offen ist, informiert es dich: in der Fensterecke, wenn es im Vordergrund ist, sonst als Windows-Benachrichtigung"
+  },
+  {
    "zh": "Arkadaşlık istekleri",
    "src": "qml/Oviora/ayar/AccountPage.qml",
    "tr": "Arkadaşlık istekleri",
@@ -24502,6 +24726,13 @@
    "tr": "Biri seni eklediğinde ya da isteğini kabul ettiğinde.",
    "en": "When someone adds you or accepts your request.",
    "de": "Wenn dich jemand hinzufügt oder deine Anfrage annimmt."
+  },
+  {
+   "zh": "Biri seni eklediğinde ya da isteğini kabul ettiğinde",
+   "src": "qml/Oviora/ayar/AccountPage.qml",
+   "tr": "Biri seni eklediğinde ya da isteğini kabul ettiğinde",
+   "en": "When someone adds you or accepts your request",
+   "de": "Wenn dich jemand hinzufügt oder deine Anfrage annimmt"
   },
   {
    "zh": "Yeni paylaşımlar",
@@ -24518,6 +24749,13 @@
    "de": "Wenn ein Freund seine PS5 mit dir teilt."
   },
   {
+   "zh": "Bir arkadaşın PS5'ini seninle paylaştığında",
+   "src": "qml/Oviora/ayar/AccountPage.qml",
+   "tr": "Bir arkadaşın PS5'ini seninle paylaştığında",
+   "en": "When a friend shares their PS5 with you",
+   "de": "Wenn ein Freund seine PS5 mit dir teilt"
+  },
+  {
    "zh": "PS5'imde oturum",
    "src": "qml/Oviora/ayar/AccountPage.qml",
    "tr": "PS5'imde oturum",
@@ -24530,6 +24768,13 @@
    "tr": "Biri senin PS5'inde oynamaya başladığında.",
    "en": "When someone starts playing on your PS5.",
    "de": "Wenn jemand auf deiner PS5 zu spielen beginnt."
+  },
+  {
+   "zh": "Biri senin PS5'inde oynamaya başladığında",
+   "src": "qml/Oviora/ayar/AccountPage.qml",
+   "tr": "Biri senin PS5'inde oynamaya başladığında",
+   "en": "When someone starts playing on your PS5",
+   "de": "Wenn jemand auf deiner PS5 zu spielen beginnt"
   },
   {
    "zh": "PS5 boşaldı",
@@ -24546,6 +24791,13 @@
    "de": "Wenn eine PS5 frei wird, für die du anstehst."
   },
   {
+   "zh": "Sırada beklediğin PS5 boşaldığında",
+   "src": "qml/Oviora/ayar/AccountPage.qml",
+   "tr": "Sırada beklediğin PS5 boşaldığında",
+   "en": "When a PS5 you're queued for becomes free",
+   "de": "Wenn eine PS5 frei wird, für die du anstehst"
+  },
+  {
    "zh": "Çıkarılma",
    "src": "qml/Oviora/ayar/AccountPage.qml",
    "tr": "Çıkarılma",
@@ -24560,6 +24812,13 @@
    "de": "Wenn du aus einer Sitzung geworfen wirst."
   },
   {
+   "zh": "Bir oturumdan çıkarıldığında",
+   "src": "qml/Oviora/ayar/AccountPage.qml",
+   "tr": "Bir oturumdan çıkarıldığında",
+   "en": "When you're kicked from a session",
+   "de": "Wenn du aus einer Sitzung geworfen wirst"
+  },
+  {
    "zh": "Bir şey ters gittiyse bize yaz; son oturum kayıtları da eklenir (şifre ve giriş bilgileri silinerek).",
    "src": "qml/Oviora/ayar/AccountPage.qml",
    "tr": "Bir şey ters gittiyse bize yaz; son oturum kayıtları da eklenir (şifre ve giriş bilgileri silinerek).",
@@ -24567,11 +24826,25 @@
    "de": "Wenn etwas schiefgelaufen ist, schreib uns; die letzten Sitzungsprotokolle werden mitgeschickt (ohne Passwörter und Anmeldedaten)."
   },
   {
+   "zh": "Bir şey ters gittiyse bize yaz; son oturum kayıtları da eklenir (şifre ve giriş bilgileri silinerek)",
+   "src": "qml/Oviora/ayar/AccountPage.qml",
+   "tr": "Bir şey ters gittiyse bize yaz; son oturum kayıtları da eklenir (şifre ve giriş bilgileri silinerek)",
+   "en": "If something went wrong, let us know; recent session logs are included (with passwords and login details removed)",
+   "de": "Wenn etwas schiefgelaufen ist, schreib uns; die letzten Sitzungsprotokolle werden mitgeschickt (ohne Passwörter und Anmeldedaten)"
+  },
+  {
    "zh": "Notunu yaz, türünü seç ve gönder.",
    "src": "qml/Oviora/ayar/AccountPage.qml",
    "tr": "Notunu yaz, türünü seç ve gönder.",
    "en": "Write your note, pick a type and send.",
    "de": "Schreib deine Nachricht, wähl eine Art und sende sie ab."
+  },
+  {
+   "zh": "Notunu yaz, türünü seç ve gönder",
+   "src": "qml/Oviora/ayar/AccountPage.qml",
+   "tr": "Notunu yaz, türünü seç ve gönder",
+   "en": "Write your note, pick a type and send",
+   "de": "Schreib deine Nachricht, wähl eine Art und sende sie ab"
   },
   {
    "zh": "Oturum sonlandırıldı",
@@ -24954,9 +25227,16 @@
   {
    "zh": "Bildirimin gönderildi (no. %1). Teşekkürler!",
    "src": "src/platform/OvioraServer.cpp",
-   "tr": "Bildirimin gönderildi (no. %1). Teşekkürler!",
-   "en": "Your report was sent (no. %1). Thanks!",
-   "de": "Deine Meldung wurde gesendet (Nr. %1). Danke!"
+   "tr": "Bildirimin gönderildi (no. %1). Teşekkürler.",
+   "en": "Your report was sent (no. %1). Thank you.",
+   "de": "Deine Meldung wurde gesendet (Nr. %1). Danke."
+  },
+  {
+   "zh": "Bildirimin gönderildi (no. %1). Teşekkürler.",
+   "src": "src/platform/OvioraServer.cpp",
+   "tr": "Bildirimin gönderildi (no. %1). Teşekkürler.",
+   "en": "Your report was sent (no. %1). Thank you.",
+   "de": "Deine Meldung wurde gesendet (Nr. %1). Danke."
   },
   {
    "zh": "Microsoft Edge WebView2 bulunamadı.",
@@ -25043,6 +25323,13 @@
    "de": "Für Bildeinstellungen → Frame Gen → NVIDIA VFG. Etwa 255 MB, benötigt eine RTX-Grafikkarte."
   },
   {
+   "zh": "Görüntü ayarları › Kare üretimi › NVIDIA VFG için. Yaklaşık 255 MB, RTX ekran kartı gerekir.",
+   "src": "oviora",
+   "tr": "Görüntü ayarları › Kare üretimi › NVIDIA VFG için. Yaklaşık 255 MB, RTX ekran kartı gerekir.",
+   "en": "For Picture settings → Frame Gen → NVIDIA VFG. About 255 MB, needs an RTX graphics card.",
+   "de": "Für Bildeinstellungen → Frame Gen → NVIDIA VFG. Etwa 255 MB, benötigt eine RTX-Grafikkarte."
+  },
+  {
    "zh": "NVIDIA DLSS Neural Rendering",
    "src": "oviora",
    "tr": "NVIDIA DLSS Neural Rendering",
@@ -25053,6 +25340,13 @@
    "zh": "Görüntü ayarları → Neural Rendering (NR) için. Yaklaşık 420 MB, RTX ekran kartı gerekir.",
    "src": "oviora",
    "tr": "Görüntü ayarları → Neural Rendering (NR) için. Yaklaşık 420 MB, RTX ekran kartı gerekir.",
+   "en": "For Picture settings → Neural Rendering (NR). About 420 MB, needs an RTX graphics card.",
+   "de": "Für Bildeinstellungen → Neural Rendering (NR). Etwa 420 MB, benötigt eine RTX-Grafikkarte."
+  },
+  {
+   "zh": "Görüntü ayarları › Neural Rendering (NR) için. Yaklaşık 420 MB, RTX ekran kartı gerekir.",
+   "src": "oviora",
+   "tr": "Görüntü ayarları › Neural Rendering (NR) için. Yaklaşık 420 MB, RTX ekran kartı gerekir.",
    "en": "For Picture settings → Neural Rendering (NR). About 420 MB, needs an RTX graphics card.",
    "de": "Für Bildeinstellungen → Neural Rendering (NR). Etwa 420 MB, benötigt eine RTX-Grafikkarte."
   },
@@ -25150,8 +25444,15 @@
   {
    "zh": "İndirilmedi · Ayarlar > Görüntü > Ek bileşenler'den indir",
    "src": "qml/Oviora/ProPage.qml",
-   "tr": "İndirilmedi · Ayarlar > Görüntü > Ek bileşenler'den indir",
-   "en": "Not downloaded · get it in Settings > Picture > Add-ons",
+   "tr": "İndirilmedi · Ayarlar › Görüntü › Ek bileşenler'den indir",
+   "en": "Not downloaded · get it in Settings › Picture › Add-ons",
+   "de": "Nicht geladen · in Einstellungen > Bild > Zusatzkomponenten holen"
+  },
+  {
+   "zh": "İndirilmedi · Ayarlar › Görüntü › Ek bileşenler'den indir",
+   "src": "qml/Oviora/ProPage.qml",
+   "tr": "İndirilmedi · Ayarlar › Görüntü › Ek bileşenler'den indir",
+   "en": "Not downloaded · get it in Settings › Picture › Add-ons",
    "de": "Nicht geladen · in Einstellungen > Bild > Zusatzkomponenten holen"
   },
   {
@@ -25274,6 +25575,13 @@
    "de": "Mit PageUp und PageDown wechselst du zwischen den Bereichen, mit den Pfeiltasten zwischen den Einstellungen."
   },
   {
+   "zh": "Bölümler arasında PageUp ve PageDown, ayarlar arasında ok tuşlarıyla gezinebilirsin",
+   "src": "oviora",
+   "tr": "Bölümler arasında PageUp ve PageDown, ayarlar arasında ok tuşlarıyla gezinebilirsin",
+   "en": "Use PageUp and PageDown to switch between sections, and the arrow keys to move between settings",
+   "de": "Mit PageUp und PageDown wechselst du zwischen den Bereichen, mit den Pfeiltasten zwischen den Einstellungen"
+  },
+  {
    "zh": "另存为预设",
    "src": "oviora",
    "tr": "Hazır ayar olarak kaydet",
@@ -25393,11 +25701,25 @@
    "de": "Automatisch verwendet das in Windows ausgewählte Gerät."
   },
   {
+   "zh": "Otomatik, Windows'ta seçili olanı kullanır",
+   "src": "oviora",
+   "tr": "Otomatik, Windows'ta seçili olanı kullanır",
+   "en": "Automatic uses the device selected in Windows",
+   "de": "Automatisch verwendet das in Windows ausgewählte Gerät"
+  },
+  {
    "zh": "Oyun içi sesli sohbet için.",
    "src": "oviora",
    "tr": "Oyun içi sesli sohbet için.",
    "en": "For in-game voice chat.",
    "de": "Für den Sprachchat im Spiel."
+  },
+  {
+   "zh": "Oyun içi sesli sohbet için",
+   "src": "oviora",
+   "tr": "Oyun içi sesli sohbet için",
+   "en": "For in-game voice chat",
+   "de": "Für den Sprachchat im Spiel"
   },
   {
    "zh": "Ses düzeyi",
@@ -25414,11 +25736,25 @@
    "de": "Wie laut der Spielton auf deinem PC ist."
   },
   {
+   "zh": "Oyun sesinin bilgisayardaki yüksekliği",
+   "src": "oviora",
+   "tr": "Oyun sesinin bilgisayardaki yüksekliği",
+   "en": "How loud the game audio is on your PC",
+   "de": "Wie laut der Spielton auf deinem PC ist"
+  },
+  {
    "zh": "Çok kanallı ses iki kanala karıştırılır; kulaklıkta ya da iki hoparlörde işine yarar.",
    "src": "oviora",
    "tr": "Çok kanallı ses iki kanala karıştırılır; kulaklıkta ya da iki hoparlörde işine yarar.",
    "en": "Multichannel audio is mixed down to two channels; useful with headphones or two speakers.",
    "de": "Mehrkanalton wird auf zwei Kanäle heruntergemischt; praktisch bei Kopfhörern oder zwei Lautsprechern."
+  },
+  {
+   "zh": "Çok kanallı ses iki kanala karıştırılır; kulaklıkta ya da iki hoparlörde işine yarar",
+   "src": "oviora",
+   "tr": "Çok kanallı ses iki kanala karıştırılır; kulaklıkta ya da iki hoparlörde işine yarar",
+   "en": "Multichannel audio is mixed down to two channels; useful with headphones or two speakers",
+   "de": "Mehrkanalton wird auf zwei Kanäle heruntergemischt; praktisch bei Kopfhörern oder zwei Lautsprechern"
   },
   {
    "zh": "Mikrofon açık başlasın",
@@ -25433,6 +25769,13 @@
    "tr": "Kapalıyken mikrofonu yayın menüsünden açarsın.",
    "en": "When off, you can turn the microphone on from the stream menu.",
    "de": "Wenn aus, kannst du das Mikrofon im Stream-Menü einschalten."
+  },
+  {
+   "zh": "Kapalıyken mikrofonu yayın menüsünden açarsın",
+   "src": "oviora",
+   "tr": "Kapalıyken mikrofonu yayın menüsünden açarsın",
+   "en": "When off, you can turn the microphone on from the stream menu",
+   "de": "Wenn aus, kannst du das Mikrofon im Stream-Menü einschalten"
   },
   {
    "zh": "Ses arabelleği",
@@ -25463,6 +25806,13 @@
    "de": "Um den Verbindungsstatus zu sehen und benachrichtigt zu werden, wenn sie schwächer wird."
   },
   {
+   "zh": "Bağlantının durumunu görmek ve zayıfladığında haber almak için",
+   "src": "oviora",
+   "tr": "Bağlantının durumunu görmek ve zayıfladığında haber almak için",
+   "en": "To see the connection status and get notified when it weakens",
+   "de": "Um den Verbindungsstatus zu sehen und benachrichtigt zu werden, wenn sie schwächer wird"
+  },
+  {
    "zh": "Yayın bilgilerini göster",
    "src": "oviora",
    "tr": "Yayın bilgilerini göster",
@@ -25475,6 +25825,13 @@
    "tr": "Oynarken köşede bit hızı, gecikme ve kayıp paketler yazar.",
    "en": "Shows bitrate, latency and lost packets in the corner while playing.",
    "de": "Zeigt beim Spielen Bitrate, Latenz und verlorene Pakete in der Ecke an."
+  },
+  {
+   "zh": "Oynarken köşede bit hızı, gecikme ve kayıp paketler yazar",
+   "src": "oviora",
+   "tr": "Oynarken köşede bit hızı, gecikme ve kayıp paketler yazar",
+   "en": "Shows bitrate, latency and lost packets in the corner while playing",
+   "de": "Zeigt beim Spielen Bitrate, Latenz und verlorene Pakete in der Ecke an"
   },
   {
    "zh": "Zayıf bağlantı uyarısı",
@@ -25519,9 +25876,23 @@
    "de": "Du registrierst eine PS5 in deinem Heimnetzwerk einmalig an diesem PC; danach erscheint sie auf dem Startbildschirm."
   },
   {
+   "zh": "Ev ağındaki bir PS5'i bu bilgisayara bir kez kaydedersin; sonra ana ekranda görünür",
+   "src": "oviora",
+   "tr": "Ev ağındaki bir PS5'i bu bilgisayara bir kez kaydedersin; sonra ana ekranda görünür",
+   "en": "Register a PS5 on your home network to this PC once; after that it shows up on the home screen",
+   "de": "Du registrierst eine PS5 in deinem Heimnetzwerk einmalig an diesem PC; danach erscheint sie auf dem Startbildschirm"
+  },
+  {
    "zh": "Konsolun açık ve aynı ağda olmalı. PS5'te Ayarlar > Sistem > Uzaktan Oynatma > Cihazı Bağla'dan kodu alırsın.",
    "src": "oviora",
    "tr": "Konsolun açık ve aynı ağda olmalı. PS5'te Ayarlar > Sistem > Uzaktan Oynatma > Cihazı Bağla'dan kodu alırsın.",
+   "en": "Your console must be on and on the same network. Get the code on the PS5 under Settings > System > Remote Play > Link Device.",
+   "de": "Deine Konsole muss eingeschaltet und im selben Netzwerk sein. Den Code erhältst du auf der PS5 unter Einstellungen > System > Remote Play > Gerät verknüpfen."
+  },
+  {
+   "zh": "Konsolun açık ve aynı ağda olmalı. PS5'te Ayarlar › Sistem › Uzaktan Oynatma › Cihazı Bağla'dan kodu alırsın.",
+   "src": "oviora",
+   "tr": "Konsolun açık ve aynı ağda olmalı. PS5'te Ayarlar › Sistem › Uzaktan Oynatma › Cihazı Bağla'dan kodu alırsın.",
    "en": "Your console must be on and on the same network. Get the code on the PS5 under Settings > System > Remote Play > Link Device.",
    "de": "Deine Konsole muss eingeschaltet und im selben Netzwerk sein. Den Code erhältst du auf der PS5 unter Einstellungen > System > Remote Play > Gerät verknüpfen."
   },
@@ -25538,6 +25909,13 @@
    "tr": "Henüz kayıtlı konsol yok.",
    "en": "No registered consoles yet.",
    "de": "Noch keine registrierten Konsolen."
+  },
+  {
+   "zh": "Henüz kayıtlı konsol yok",
+   "src": "oviora",
+   "tr": "Henüz kayıtlı konsol yok",
+   "en": "No registered consoles yet",
+   "de": "Noch keine registrierten Konsolen"
   },
   {
    "zh": "Otomatik bağlan",
@@ -25680,11 +26058,25 @@
    "de": "Bei Controllern mit Nintendo-Layout funktionieren die Tasten nach ihrer Position, nicht nach dem aufgedruckten Buchstaben."
   },
   {
+   "zh": "Nintendo düzenindeki kumandalarda tuşlar üstündeki harfe göre değil, durduğu yere göre çalışır",
+   "src": "oviora",
+   "tr": "Nintendo düzenindeki kumandalarda tuşlar üstündeki harfe göre değil, durduğu yere göre çalışır",
+   "en": "On Nintendo-layout controllers, buttons work by where they are, not by the letter on them",
+   "de": "Bei Controllern mit Nintendo-Layout funktionieren die Tasten nach ihrer Position, nicht nach dem aufgedruckten Buchstaben"
+  },
+  {
    "zh": "Oviora öne alınmamışken de kumanda tuşları konsola gider.",
    "src": "oviora",
    "tr": "Oviora öne alınmamışken de kumanda tuşları konsola gider.",
    "en": "Controller buttons are sent to the console even when Oviora isn't in the foreground.",
    "de": "Controller-Eingaben werden auch dann an die Konsole gesendet, wenn Oviora nicht im Vordergrund ist."
+  },
+  {
+   "zh": "Oviora öne alınmamışken de kumanda tuşları konsola gider",
+   "src": "oviora",
+   "tr": "Oviora öne alınmamışken de kumanda tuşları konsola gider",
+   "en": "Controller buttons are sent to the console even when Oviora isn't in the foreground",
+   "de": "Controller-Eingaben werden auch dann an die Konsole gesendet, wenn Oviora nicht im Vordergrund ist"
   },
   {
    "zh": "Titreşim",
@@ -25699,6 +26091,13 @@
    "tr": "Oyunların gönderdiği titreşimin kumandanda ne kadar güçlü hissedileceği.",
    "en": "How strongly the vibration sent by games is felt on the controller.",
    "de": "Wie stark die von Spielen gesendete Vibration am Controller zu spüren ist."
+  },
+  {
+   "zh": "Oyunların gönderdiği titreşimin kumandanda ne kadar güçlü hissedileceği",
+   "src": "oviora",
+   "tr": "Oyunların gönderdiği titreşimin kumandanda ne kadar güçlü hissedileceği",
+   "en": "How strongly the vibration sent by games is felt on the controller",
+   "de": "Wie stark die von Spielen gesendete Vibration am Controller zu spüren ist"
   },
   {
    "zh": "Titreşim gücü",
@@ -25764,11 +26163,25 @@
    "de": "Echtes haptisches Feedback am Steam Deck; fühlt sich besser an, ist aber lauter."
   },
   {
+   "zh": "Steam Deck'te gerçek dokunsal titreşim; daha iyi hissedilir ama daha gürültülüdür",
+   "src": "oviora",
+   "tr": "Steam Deck'te gerçek dokunsal titreşim; daha iyi hissedilir ama daha gürültülüdür",
+   "en": "Real haptic vibration on Steam Deck; feels better but is louder",
+   "de": "Echtes haptisches Feedback am Steam Deck; fühlt sich besser an, ist aber lauter"
+  },
+  {
    "zh": "Hareket algılayıcıları Steam Deck dik tutuluyormuş gibi okunur.",
    "src": "oviora",
    "tr": "Hareket algılayıcıları Steam Deck dik tutuluyormuş gibi okunur.",
    "en": "Motion sensors are read as if the Steam Deck were held upright.",
    "de": "Die Bewegungssensoren werden so gelesen, als würde das Steam Deck aufrecht gehalten."
+  },
+  {
+   "zh": "Hareket algılayıcıları Steam Deck dik tutuluyormuş gibi okunur",
+   "src": "oviora",
+   "tr": "Hareket algılayıcıları Steam Deck dik tutuluyormuş gibi okunur",
+   "en": "Motion sensors are read as if the Steam Deck were held upright",
+   "de": "Die Bewegungssensoren werden so gelesen, als würde das Steam Deck aufrecht gehalten"
   },
   {
    "zh": "Yön tuşlarıyla dokunmatik yüzey",
@@ -25785,6 +26198,13 @@
    "de": "Für Controller ohne Touchpad: Mit einer Tastenkombination wird das Steuerkreuz zu Wischbewegungen auf dem Touchpad."
   },
   {
+   "zh": "Dokunmatik yüzeyi olmayan kumandalar için: bir tuş kombinasyonuyla yön tuşları, yüzeyde parmak kaydırmaya dönüşür",
+   "src": "oviora",
+   "tr": "Dokunmatik yüzeyi olmayan kumandalar için: bir tuş kombinasyonuyla yön tuşları, yüzeyde parmak kaydırmaya dönüşür",
+   "en": "For controllers without a touchpad: a button combination turns the D-pad into finger swipes on the touchpad",
+   "de": "Für Controller ohne Touchpad: Mit einer Tastenkombination wird das Steuerkreuz zu Wischbewegungen auf dem Touchpad"
+  },
+  {
    "zh": "Açıp kapatan tuşlar",
    "src": "oviora",
    "tr": "Açıp kapatan tuşlar",
@@ -25797,6 +26217,13 @@
    "tr": "Varsayılan: L1 + R1 + yön yukarı.",
    "en": "Default: L1 + R1 + D-pad up.",
    "de": "Standard: L1 + R1 + Steuerkreuz oben."
+  },
+  {
+   "zh": "Varsayılan: L1 + R1 + yön yukarı",
+   "src": "oviora",
+   "tr": "Varsayılan: L1 + R1 + yön yukarı",
+   "en": "Default: L1 + R1 + D-pad up",
+   "de": "Standard: L1 + R1 + Steuerkreuz oben"
   },
   {
    "zh": "Kaydırma adımı",
@@ -25890,6 +26317,13 @@
    "de": "Was mit der PS5 passiert, wenn du den Stream verlässt oder dein PC in den Ruhezustand geht."
   },
   {
+   "zh": "Yayından çıktığında ya da bilgisayarın uykuya geçtiğinde PS5'e ne olacağı",
+   "src": "oviora",
+   "tr": "Yayından çıktığında ya da bilgisayarın uykuya geçtiğinde PS5'e ne olacağı",
+   "en": "What happens to the PS5 when you leave the stream or your PC goes to sleep",
+   "de": "Was mit der PS5 passiert, wenn du den Stream verlässt oder dein PC in den Ruhezustand geht"
+  },
+  {
    "zh": "Yayından çıkınca",
    "src": "oviora",
    "tr": "Yayından çıkınca",
@@ -25902,6 +26336,13 @@
    "tr": "Bana sor dersen her çıkışta konsolu uyutup uyutmayacağın sorulur.",
    "en": "If you choose Ask me, you'll be asked on every exit whether to put the console to sleep.",
    "de": "Wenn du „Mich fragen“ wählst, wirst du bei jedem Verlassen gefragt, ob die Konsole in den Ruhemodus soll."
+  },
+  {
+   "zh": "Bana sor dersen her çıkışta konsolu uyutup uyutmayacağın sorulur",
+   "src": "oviora",
+   "tr": "Bana sor dersen her çıkışta konsolu uyutup uyutmayacağın sorulur",
+   "en": "If you choose Ask me, you'll be asked on every exit whether to put the console to sleep",
+   "de": "Wenn du „Mich fragen“ wählst, wirst du bei jedem Verlassen gefragt, ob die Konsole in den Ruhemodus soll"
   },
   {
    "zh": "Bir şey yapma",
@@ -25925,6 +26366,13 @@
    "de": "Beim Ruhezustand des PCs kann auch die Konsole in den Ruhemodus versetzt werden."
   },
   {
+   "zh": "Bilgisayarın uyku moduna girerken konsolu da uyutabilir",
+   "src": "oviora",
+   "tr": "Bilgisayarın uyku moduna girerken konsolu da uyutabilir",
+   "en": "It can put the console to sleep too when your PC enters sleep mode",
+   "de": "Beim Ruhezustand des PCs kann auch die Konsole in den Ruhemodus versetzt werden"
+  },
+  {
    "zh": "Yayın menüsü",
    "src": "oviora",
    "tr": "Yayın menüsü",
@@ -25939,6 +26387,13 @@
    "de": "Das Menü, in dem du während des Spiels Einstellungen wie Audio, Video und Untertitel erreichst."
   },
   {
+   "zh": "Oyun sırasında ses, görüntü ve altyazı gibi ayarlara ulaştığın menü",
+   "src": "oviora",
+   "tr": "Oyun sırasında ses, görüntü ve altyazı gibi ayarlara ulaştığın menü",
+   "en": "The menu where you reach settings like audio, video and subtitles during play",
+   "de": "Das Menü, in dem du während des Spiels Einstellungen wie Audio, Video und Untertitel erreichst"
+  },
+  {
    "zh": "Kumandayla açılsın",
    "src": "oviora",
    "tr": "Kumandayla açılsın",
@@ -25951,6 +26406,13 @@
    "tr": "Aşağıdaki tuşlara birlikte basınca menü açılır.",
    "en": "The menu opens when you press the buttons below together.",
    "de": "Das Menü öffnet sich, wenn du die folgenden Tasten gleichzeitig drückst."
+  },
+  {
+   "zh": "Aşağıdaki tuşlara birlikte basınca menü açılır",
+   "src": "oviora",
+   "tr": "Aşağıdaki tuşlara birlikte basınca menü açılır",
+   "en": "The menu opens when you press the buttons below together",
+   "de": "Das Menü öffnet sich, wenn du die folgenden Tasten gleichzeitig drückst"
   },
   {
    "zh": "Tuş kombinasyonu",
@@ -25972,6 +26434,13 @@
    "tr": "Ekranını başkalarına gösterirken işine yarar.",
    "en": "Useful when showing your screen to others.",
    "de": "Praktisch, wenn du deinen Bildschirm anderen zeigst."
+  },
+  {
+   "zh": "Ekranını başkalarına gösterirken işine yarar",
+   "src": "oviora",
+   "tr": "Ekranını başkalarına gösterirken işine yarar",
+   "en": "Useful when showing your screen to others",
+   "de": "Praktisch, wenn du deinen Bildschirm anderen zeigst"
   },
   {
    "zh": "Yayıncı modu",
@@ -26058,6 +26527,13 @@
    "de": "60 fps ist flüssiger, 30 fps benötigt weniger Bandbreite."
   },
   {
+   "zh": "60 fps daha akıcıdır, 30 fps daha az bağlantı ister",
+   "src": "oviora",
+   "tr": "60 fps daha akıcıdır, 30 fps daha az bağlantı ister",
+   "en": "60 fps is smoother, 30 fps needs less bandwidth",
+   "de": "60 fps ist flüssiger, 30 fps benötigt weniger Bandbreite"
+  },
+  {
    "zh": "Saniyede gönderilen görüntü verisi. Bu çözünürlük için önerilen %1 Mbps.",
    "src": "oviora",
    "tr": "Saniyede gönderilen görüntü verisi. Bu çözünürlük için önerilen %1 Mbps.",
@@ -26135,6 +26611,13 @@
    "de": "Gab es im Stream viele Paketverluste oder Ruckler, wird dir beim Beenden vorgeschlagen, Auflösung oder Bildrate zu verringern."
   },
   {
+   "zh": "Yayında çok paket kaybı ya da takılma olduysa, kapanınca çözünürlüğü veya kare hızını düşürmeyi önerir",
+   "src": "oviora",
+   "tr": "Yayında çok paket kaybı ya da takılma olduysa, kapanınca çözünürlüğü veya kare hızını düşürmeyi önerir",
+   "en": "If there was heavy packet loss or stutter during the stream, it suggests lowering the resolution or frame rate when you close it",
+   "de": "Gab es im Stream viele Paketverluste oder Ruckler, wird dir beim Beenden vorgeschlagen, Auflösung oder Bildrate zu verringern"
+  },
+  {
    "zh": "Ev ağında ve internet üzerinden",
    "src": "oviora",
    "tr": "Ev ağında ve internet üzerinden",
@@ -26170,6 +26653,13 @@
    "de": "Wie der Spielbildschirm auf deinem PC angezeigt wird."
   },
   {
+   "zh": "Oyun ekranının bilgisayarında nasıl görüneceği",
+   "src": "oviora",
+   "tr": "Oyun ekranının bilgisayarında nasıl görüneceği",
+   "en": "How the game screen appears on your PC",
+   "de": "Wie der Spielbildschirm auf deinem PC angezeigt wird"
+  },
+  {
    "zh": "Görüntü düzeni",
    "src": "oviora",
    "tr": "Görüntü düzeni",
@@ -26179,9 +26669,16 @@
   {
    "zh": "Tam ekran çoğu kişi için en iyisi. Yakınlaştırma oranını yayın menüsünden ayarlarsın.",
    "src": "oviora",
-   "tr": "Tam ekran çoğu kişi için en iyisi. Yakınlaştırma oranını yayın menüsünden ayarlarsın.",
+   "tr": "Tam ekranda oyun bütün ekranı kaplar. Yakınlaştırma oranını yayın menüsünden ayarlarsın.",
    "en": "Fullscreen is best for most people. You set the zoom level from the stream menu.",
    "de": "Vollbild ist für die meisten die beste Wahl. Den Zoomfaktor stellst du im Stream-Menü ein."
+  },
+  {
+   "zh": "Tam ekranda oyun bütün ekranı kaplar. Yakınlaştırma oranını yayın menüsünden ayarlarsın.",
+   "src": "oviora",
+   "tr": "Tam ekranda oyun bütün ekranı kaplar. Yakınlaştırma oranını yayın menüsünden ayarlarsın.",
+   "en": "In full screen the game fills the whole screen. You set the zoom in the stream menu.",
+   "de": "Im Vollbild füllt das Spiel den ganzen Bildschirm. Den Zoom stellst du im Stream-Menü ein."
   },
   {
    "zh": "Yayın boyutunda pencere",
@@ -26231,6 +26728,13 @@
    "tr": "Oyun ekranına çift tıklayarak tam ekrana geçip çıkarsın.",
    "en": "Double-click the game screen to enter or exit fullscreen.",
    "de": "Mit einem Doppelklick auf den Spielbildschirm wechselst du in den Vollbildmodus und wieder zurück."
+  },
+  {
+   "zh": "Oyun ekranına çift tıklayarak tam ekrana geçip çıkarsın",
+   "src": "oviora",
+   "tr": "Oyun ekranına çift tıklayarak tam ekrana geçip çıkarsın",
+   "en": "Double-click the game screen to enter or exit fullscreen",
+   "de": "Mit einem Doppelklick auf den Spielbildschirm wechselst du in den Vollbildmodus und wieder zurück"
   },
   {
    "zh": "Görüntü kalitesi",
@@ -26303,6 +26807,13 @@
    "de": "Wähle Hochskalierung, Schärfe und Farbeinstellungen einzeln aus."
   },
   {
+   "zh": "Büyütme, keskinlik ve renk ayarlarını tek tek seç",
+   "src": "oviora",
+   "tr": "Büyütme, keskinlik ve renk ayarlarını tek tek seç",
+   "en": "Choose upscaling, sharpness and color settings one by one",
+   "de": "Wähle Hochskalierung, Schärfe und Farbeinstellungen einzeln aus"
+  },
+  {
    "zh": "Ayarları aç",
    "src": "oviora",
    "tr": "Ayarları aç",
@@ -26317,6 +26828,13 @@
    "de": "Passt sich der Helligkeit und dem Farbumfang deines Bildschirms an."
   },
   {
+   "zh": "Ekranının parlaklığına ve renk aralığına göre ayar",
+   "src": "oviora",
+   "tr": "Ekranının parlaklığına ve renk aralığına göre ayar",
+   "en": "Adjusts to your display's brightness and color range",
+   "de": "Passt sich der Helligkeit und dem Farbumfang deines Bildschirms an"
+  },
+  {
    "zh": "Dikey eşitleme (V-Sync)",
    "src": "oviora",
    "tr": "Dikey eşitleme (V-Sync)",
@@ -26329,6 +26847,13 @@
    "tr": "Görüntüdeki yırtılmaları önler, çok az gecikme ekler.",
    "en": "Prevents screen tearing and adds very little latency.",
    "de": "Verhindert Bildreißen und fügt nur minimale Latenz hinzu."
+  },
+  {
+   "zh": "Görüntüdeki yırtılmaları önler, çok az gecikme ekler",
+   "src": "oviora",
+   "tr": "Görüntüdeki yırtılmaları önler, çok az gecikme ekler",
+   "en": "Prevents screen tearing and adds very little latency",
+   "de": "Verhindert Bildreißen und fügt nur minimale Latenz hinzu"
   },
   {
    "zh": "Donanımla çözme",
@@ -26364,6 +26889,13 @@
    "tr": "Çözülen görüntü kopyalanmadan ekrana gider; bazı ekran kartlarında daha hızlıdır.",
    "en": "The decoded picture goes to the screen without being copied; faster on some graphics cards.",
    "de": "Das dekodierte Bild gelangt ohne Kopieren auf den Bildschirm; bei manchen Grafikkarten schneller."
+  },
+  {
+   "zh": "Çözülen görüntü kopyalanmadan ekrana gider; bazı ekran kartlarında daha hızlıdır",
+   "src": "oviora",
+   "tr": "Çözülen görüntü kopyalanmadan ekrana gider; bazı ekran kartlarında daha hızlıdır",
+   "en": "The decoded picture goes to the screen without being copied; faster on some graphics cards",
+   "de": "Das dekodierte Bild gelangt ohne Kopieren auf den Bildschirm; bei manchen Grafikkarten schneller"
   },
   {
    "zh": "Kare aktarımı",
@@ -26406,6 +26938,13 @@
    "tr": "Ekranın yenileme hızı yayından farklıysa hareketi yumuşatır.",
    "en": "Smooths motion when your display's refresh rate differs from the stream's.",
    "de": "Glättet Bewegungen, wenn die Bildwiederholrate deines Bildschirms von der des Streams abweicht."
+  },
+  {
+   "zh": "Ekranın yenileme hızı yayından farklıysa hareketi yumuşatır",
+   "src": "oviora",
+   "tr": "Ekranın yenileme hızı yayından farklıysa hareketi yumuşatır",
+   "en": "Smooths motion when your display's refresh rate differs from the stream's",
+   "de": "Glättet Bewegungen, wenn die Bildwiederholrate deines Bildschirms von der des Streams abweicht"
   },
   {
    "zh": "Örnekleme",
@@ -26457,6 +26996,13 @@
    "de": "Verringert auf manchen Systemen das Ruckeln."
   },
   {
+   "zh": "Bazı sistemlerde takılmaları azaltır",
+   "src": "oviora",
+   "tr": "Bazı sistemlerde takılmaları azaltır",
+   "en": "Reduces stutter on some systems",
+   "de": "Verringert auf manchen Systemen das Ruckeln"
+  },
+  {
    "zh": "全屏期间显存持续增长了 %1 GB，已退出全屏保护播放；当前会话使用窗口播放。增强设置保留。",
    "src": "oviora",
    "tr": "Tam ekran sırasında video belleği sürekli olarak %1 GB arttı; oynatmayı korumak için tam ekrandan çıkıldı. Bu oturumda pencere modu kullanılıyor. Geliştirme ayarların korunur.",
@@ -26490,6 +27036,13 @@
    "tr": "Konsol açık ve bu bilgisayarla aynı ağda olmalı.",
    "en": "The console must be on and on the same network as this PC.",
    "de": "Die Konsole muss eingeschaltet und im selben Netzwerk wie dieser PC sein."
+  },
+  {
+   "zh": "Konsol açık ve bu bilgisayarla aynı ağda olmalı",
+   "src": "qml/Oviora/OvioraPairDialog.qml",
+   "tr": "Konsol açık ve bu bilgisayarla aynı ağda olmalı",
+   "en": "The console must be on and on the same network as this PC",
+   "de": "Die Konsole muss eingeschaltet und im selben Netzwerk wie dieser PC sein"
   },
   {
    "zh": "Konsolda oturum açtığın PSN hesabı. Kayıt bu hesaba bağlanır.",
@@ -26527,6 +27080,13 @@
    "de": "Öffne an der Konsole Einstellungen > System > Remote Play > Gerät verknüpfen; ein Code erscheint."
   },
   {
+   "zh": "Konsolda Ayarlar › Sistem › Uzaktan Oynatma › Cihazı Bağla'yı aç; ekranda bir kod görünür",
+   "src": "qml/Oviora/OvioraPairDialog.qml",
+   "tr": "Konsolda Ayarlar › Sistem › Uzaktan Oynatma › Cihazı Bağla'yı aç; ekranda bir kod görünür",
+   "en": "On the console open Settings > System > Remote Play > Link Device; a code appears on screen",
+   "de": "Öffne an der Konsole Einstellungen > System > Remote Play > Gerät verknüpfen; ein Code erscheint"
+  },
+  {
    "zh": "Konsolun gösterdiği 8 haneli kod. Birkaç dakika geçerlidir.",
    "src": "qml/Oviora/OvioraPairDialog.qml",
    "tr": "Konsolun gösterdiği 8 haneli kod. Birkaç dakika geçerlidir.",
@@ -26553,6 +27113,13 @@
    "tr": "%1 tuş başka bir tuşa eşlendi.",
    "en": "%1 buttons are mapped to another button.",
    "de": "%1 Tasten sind einer anderen Taste zugewiesen."
+  },
+  {
+   "zh": "%1 tuş başka bir tuşa eşlendi",
+   "src": "qml/Oviora/ayar/ControllersPage.qml",
+   "tr": "%1 tuş başka bir tuşa eşlendi",
+   "en": "%1 buttons are mapped to another button",
+   "de": "%1 Tasten sind einer anderen Taste zugewiesen"
   },
   {
    "zh": "Bir kutuya tıkla, sonra kumandada o DualSense tuşunun yerine geçecek tuşa bas",
@@ -26870,6 +27437,13 @@
    "de": "Wenn aus, gehen Tastaturtasten während des Streams nicht an die Konsole."
   },
   {
+   "zh": "Kapalıyken yayında klavye tuşları konsola gitmez",
+   "src": "qml/Oviora/ayar/KeysPage.qml",
+   "tr": "Kapalıyken yayında klavye tuşları konsola gitmez",
+   "en": "When off, keyboard keys don't reach the console during the stream",
+   "de": "Wenn aus, gehen Tastaturtasten während des Streams nicht an die Konsole"
+  },
+  {
    "zh": "Fareyle dokunmatik yüzey",
    "src": "qml/Oviora/ayar/KeysPage.qml",
    "tr": "Fareyle dokunmatik yüzey",
@@ -26882,6 +27456,13 @@
    "tr": "Fareye tıklayıp sürükleyince kumandanın dokunmatik yüzeyine dokunmuş gibi olur.",
    "en": "Clicking and dragging the mouse works like touching the controller's touchpad.",
    "de": "Klicken und Ziehen mit der Maus wirkt wie eine Berührung des Controller-Touchpads."
+  },
+  {
+   "zh": "Fareye tıklayıp sürükleyince kumandanın dokunmatik yüzeyine dokunmuş gibi olur",
+   "src": "qml/Oviora/ayar/KeysPage.qml",
+   "tr": "Fareye tıklayıp sürükleyince kumandanın dokunmatik yüzeyine dokunmuş gibi olur",
+   "en": "Clicking and dragging the mouse works like touching the controller's touchpad",
+   "de": "Klicken und Ziehen mit der Maus wirkt wie eine Berührung des Controller-Touchpads"
   },
   {
    "zh": "Tuşları değiştirmek",
@@ -26968,6 +27549,13 @@
    "de": "Bei hohen Werten dreht schon eine kleine Mausbewegung die Kamera schnell."
   },
   {
+   "zh": "Yüksek değerde fareyi az oynatınca kamera hızlı döner",
+   "src": "qml/Oviora/ayar/KeysPage.qml",
+   "tr": "Yüksek değerde fareyi az oynatınca kamera hızlı döner",
+   "en": "At high values a small mouse movement turns the camera quickly",
+   "de": "Bei hohen Werten dreht schon eine kleine Mausbewegung die Kamera schnell"
+  },
+  {
    "zh": "Hızlanma",
    "src": "qml/Oviora/ayar/KeysPage.qml",
    "tr": "Hızlanma",
@@ -26994,6 +27582,13 @@
    "tr": "Fareyi yukarı itince kamera aşağı baksın.",
    "en": "Pushing the mouse up makes the camera look down.",
    "de": "Maus nach oben schieben lässt die Kamera nach unten schauen."
+  },
+  {
+   "zh": "Fareyi yukarı itince kamera aşağı baksın",
+   "src": "qml/Oviora/ayar/KeysPage.qml",
+   "tr": "Fareyi yukarı itince kamera aşağı baksın",
+   "en": "Pushing the mouse up makes the camera look down",
+   "de": "Maus nach oben schieben lässt die Kamera nach unten schauen"
   },
   {
    "zh": "Fare tuşları",
@@ -27045,6 +27640,13 @@
    "de": "Im Stream geht diese Taste nicht an die Konsole."
   },
   {
+   "zh": "Yayında bu tuş konsola gitmez",
+   "src": "qml/Oviora/ayar/KeysPage.qml",
+   "tr": "Yayında bu tuş konsola gitmez",
+   "en": "During the stream this key doesn't go to the console",
+   "de": "Im Stream geht diese Taste nicht an die Konsole"
+  },
+  {
    "zh": "Bir klavye tuşu iki PlayStation tuşuna atanmış. Yayında bu tuş yalnızca birinde çalışır; turuncu işaretli satırlardan birini değiştir.",
    "src": "qml/Oviora/ayar/KeysPage.qml",
    "tr": "Bir klavye tuşu iki PlayStation tuşuna atanmış. Yayında bu tuş yalnızca birinde çalışır; turuncu işaretli satırlardan birini değiştir.",
@@ -27073,6 +27675,13 @@
    "de": "Die vier Richtungen links am Controller."
   },
   {
+   "zh": "Kumandanın solundaki dört yön",
+   "src": "qml/Oviora/ayar/KeysPage.qml",
+   "tr": "Kumandanın solundaki dört yön",
+   "en": "The four directions on the controller's left",
+   "de": "Die vier Richtungen links am Controller"
+  },
+  {
    "zh": "Eylem tuşları",
    "src": "qml/Oviora/ayar/KeysPage.qml",
    "tr": "Eylem tuşları",
@@ -27085,6 +27694,13 @@
    "tr": "Sağdaki dört simgeli tuş.",
    "en": "The four symbol buttons on the right.",
    "de": "Die vier Symboltasten rechts."
+  },
+  {
+   "zh": "Sağdaki dört simgeli tuş",
+   "src": "qml/Oviora/ayar/KeysPage.qml",
+   "tr": "Sağdaki dört simgeli tuş",
+   "en": "The four symbol buttons on the right",
+   "de": "Die vier Symboltasten rechts"
   },
   {
    "zh": "Omuz ve tetik tuşları",
@@ -27101,6 +27717,13 @@
    "de": "Die L- und R-Tasten oben."
   },
   {
+   "zh": "Üstteki L ve R tuşları",
+   "src": "qml/Oviora/ayar/KeysPage.qml",
+   "tr": "Üstteki L ve R tuşları",
+   "en": "The L and R buttons on top",
+   "de": "Die L- und R-Tasten oben"
+  },
+  {
    "zh": "Sol çubuk",
    "src": "qml/Oviora/ayar/KeysPage.qml",
    "tr": "Sol çubuk",
@@ -27113,6 +27736,13 @@
    "tr": "Yürümek ve menülerde gezinmek için.",
    "en": "For walking and moving through menus.",
    "de": "Zum Laufen und Navigieren in Menüs."
+  },
+  {
+   "zh": "Yürümek ve menülerde gezinmek için",
+   "src": "qml/Oviora/ayar/KeysPage.qml",
+   "tr": "Yürümek ve menülerde gezinmek için",
+   "en": "For walking and moving through menus",
+   "de": "Zum Laufen und Navigieren in Menüs"
   },
   {
    "zh": "Sağ çubuk",
@@ -27129,6 +27759,13 @@
    "de": "Dreht meist die Kamera."
   },
   {
+   "zh": "Genelde kamerayı çevirir",
+   "src": "qml/Oviora/ayar/KeysPage.qml",
+   "tr": "Genelde kamerayı çevirir",
+   "en": "Usually turns the camera",
+   "de": "Dreht meist die Kamera"
+  },
+  {
    "zh": "Sistem tuşları",
    "src": "qml/Oviora/ayar/KeysPage.qml",
    "tr": "Sistem tuşları",
@@ -27141,6 +27778,13 @@
    "tr": "Menü, paylaşım ve PS düğmesi.",
    "en": "Menu, sharing and the PS button.",
    "de": "Menü, Teilen und die PS-Taste."
+  },
+  {
+   "zh": "Menü, paylaşım ve PS düğmesi",
+   "src": "qml/Oviora/ayar/KeysPage.qml",
+   "tr": "Menü, paylaşım ve PS düğmesi",
+   "en": "Menu, sharing and the PS button",
+   "de": "Menü, Teilen und die PS-Taste"
   },
   {
    "zh": "PS5 dinlenme moduna geçsin mi?",
@@ -27255,11 +27899,25 @@
    "de": "Wo der Spielton ausgegeben wird und welches Mikrofon an die Konsole geht."
   },
   {
+   "zh": "Oyun sesinin nereden çıkacağı ve konsola hangi mikrofonun gideceği",
+   "src": "qml/Oviora/ayar/AudioNetworkPage.qml",
+   "tr": "Oyun sesinin nereden çıkacağı ve konsola hangi mikrofonun gideceği",
+   "en": "Where the game sound comes out and which microphone goes to the console",
+   "de": "Wo der Spielton ausgegeben wird und welches Mikrofon an die Konsole geht"
+  },
+  {
    "zh": "Otomatik bağlan açıksa Oviora açılınca o konsola kendiliğinden bağlanır.",
    "src": "qml/Oviora/ayar/ConsolesPage.qml",
    "tr": "Otomatik bağlan açıksa Oviora açılınca o konsola kendiliğinden bağlanır.",
    "en": "With auto connect on, Oviora connects to that console by itself when it starts.",
    "de": "Mit automatischem Verbinden verbindet sich Oviora beim Start von selbst mit dieser Konsole."
+  },
+  {
+   "zh": "Otomatik bağlan açıksa Oviora açılınca o konsola kendiliğinden bağlanır",
+   "src": "qml/Oviora/ayar/ConsolesPage.qml",
+   "tr": "Otomatik bağlan açıksa Oviora açılınca o konsola kendiliğinden bağlanır",
+   "en": "With auto connect on, Oviora connects to that console by itself when it starts",
+   "de": "Mit automatischem Verbinden verbindet sich Oviora beim Start von selbst mit dieser Konsole"
   },
   {
    "zh": "Konsolu göster",
@@ -27316,6 +27974,13 @@
    "tr": "Fare bu kadar süre kıpırdamazsa imleç oyun ekranından kalkar; fareyi oynatınca geri gelir.",
    "en": "If the mouse does not move for this long, the cursor leaves the game picture; moving the mouse brings it back.",
    "de": "Bewegt sich die Maus so lange nicht, verschwindet der Mauszeiger vom Spielbild; bewegst du die Maus, kommt er zurück."
+  },
+  {
+   "zh": "Fare bu kadar süre kıpırdamazsa imleç oyun ekranından kalkar; fareyi oynatınca geri gelir",
+   "src": "qml/Oviora/ayar/VideoPage.qml",
+   "tr": "Fare bu kadar süre kıpırdamazsa imleç oyun ekranından kalkar; fareyi oynatınca geri gelir",
+   "en": "If the mouse does not move for this long, the cursor leaves the game picture; moving the mouse brings it back",
+   "de": "Bewegt sich die Maus so lange nicht, verschwindet der Mauszeiger vom Spielbild; bewegst du die Maus, kommt er zurück"
   },
   {
    "zh": "%1 sn",
@@ -27409,6 +28074,13 @@
    "de": "Das gemeinsame Übersetzungsgedächtnis ist aus oder du bist nicht angemeldet; die Korrektur bleibt nur auf diesem PC."
   },
   {
+   "zh": "Ortak çeviri hafızası kapalı ya da hesaba giriş yapılmamış; düzeltme yalnız bu bilgisayarda kalır",
+   "src": "oviora",
+   "tr": "Ortak çeviri hafızası kapalı ya da hesaba giriş yapılmamış; düzeltme yalnız bu bilgisayarda kalır",
+   "en": "The shared translation memory is off or you are not signed in; the correction stays on this PC only",
+   "de": "Das gemeinsame Übersetzungsgedächtnis ist aus oder du bist nicht angemeldet; die Korrektur bleibt nur auf diesem PC"
+  },
+  {
    "zh": "Önerilen çeviriler",
    "src": "oviora",
    "tr": "Önerilen çeviriler",
@@ -27451,6 +28123,13 @@
    "de": "Beim Spielen kannst du es auch mit Strg+T ein- und ausschalten."
   },
   {
+   "zh": "Oynarken Ctrl+T ile de açıp kapatabilirsin",
+   "src": "oviora",
+   "tr": "Oynarken Ctrl+T ile de açıp kapatabilirsin",
+   "en": "While playing you can also turn it on and off with Ctrl+T",
+   "de": "Beim Spielen kannst du es auch mit Strg+T ein- und ausschalten"
+  },
+  {
    "zh": "Oynarken kısayollar",
    "src": "oviora",
    "tr": "Oynarken kısayollar",
@@ -27463,6 +28142,13 @@
    "tr": "Altyazı yanlış yerde okunuyorsa bölgeyi fareyle yeniden çiz.",
    "en": "If the subtitle is read in the wrong place, draw the region again with the mouse.",
    "de": "Wird der Untertitel an der falschen Stelle gelesen, zeichne den Bereich mit der Maus neu."
+  },
+  {
+   "zh": "Altyazı yanlış yerde okunuyorsa bölgeyi fareyle yeniden çiz",
+   "src": "oviora",
+   "tr": "Altyazı yanlış yerde okunuyorsa bölgeyi fareyle yeniden çiz",
+   "en": "If the subtitle is read in the wrong place, draw the region again with the mouse",
+   "de": "Wird der Untertitel an der falschen Stelle gelesen, zeichne den Bereich mit der Maus neu"
   },
   {
    "zh": "Çeviriyi aç ya da kapat",
@@ -27514,6 +28200,13 @@
    "de": "Wie der gelesene Text ins Türkische übersetzt wird."
   },
   {
+   "zh": "Okunan yazının nasıl Türkçeye çevrileceği",
+   "src": "oviora",
+   "tr": "Okunan yazının nasıl Türkçeye çevrileceği",
+   "en": "How the text that is read gets translated into Turkish",
+   "de": "Wie der gelesene Text ins Türkische übersetzt wird"
+  },
+  {
    "zh": "Ortak çeviri hafızası",
    "src": "oviora",
    "tr": "Ortak çeviri hafızası",
@@ -27549,6 +28242,13 @@
    "de": "DeepL benötigt deinen eigenen API-Schlüssel."
   },
   {
+   "zh": "DeepL için kendi API anahtarın gerekir",
+   "src": "oviora",
+   "tr": "DeepL için kendi API anahtarın gerekir",
+   "en": "DeepL needs your own API key",
+   "de": "DeepL benötigt deinen eigenen API-Schlüssel"
+  },
+  {
    "zh": "Yalnızca bu bilgisayardaki yapay zeka çevirir; internet gerekmez.",
    "src": "oviora",
    "tr": "Yalnızca bu bilgisayardaki yapay zeka çevirir; internet gerekmez.",
@@ -27556,11 +28256,25 @@
    "de": "Nur die KI auf diesem PC übersetzt; kein Internet nötig."
   },
   {
+   "zh": "Yalnızca bu bilgisayardaki yapay zeka çevirir; internet gerekmez",
+   "src": "oviora",
+   "tr": "Yalnızca bu bilgisayardaki yapay zeka çevirir; internet gerekmez",
+   "en": "Only the AI on this PC translates; no internet needed",
+   "de": "Nur die KI auf diesem PC übersetzt; kein Internet nötig"
+  },
+  {
    "zh": "Anahtar gerekmez; internet bağlantısı yeterli.",
    "src": "oviora",
    "tr": "Anahtar gerekmez; internet bağlantısı yeterli.",
    "en": "No key needed; an internet connection is enough.",
    "de": "Kein Schlüssel nötig; eine Internetverbindung genügt."
+  },
+  {
+   "zh": "Anahtar gerekmez; internet bağlantısı yeterli",
+   "src": "oviora",
+   "tr": "Anahtar gerekmez; internet bağlantısı yeterli",
+   "en": "No key needed; an internet connection is enough",
+   "de": "Kein Schlüssel nötig; eine Internetverbindung genügt"
   },
   {
    "zh": "Google (anahtarsız)",
@@ -27589,6 +28303,13 @@
    "tr": "Ücretsiz anahtarlar :fx ile biter.",
    "en": "Free keys end in :fx.",
    "de": "Kostenlose Schlüssel enden auf :fx."
+  },
+  {
+   "zh": "Ücretsiz anahtarlar :fx ile biter",
+   "src": "oviora",
+   "tr": "Ücretsiz anahtarlar :fx ile biter",
+   "en": "Free keys end in :fx",
+   "de": "Kostenlose Schlüssel enden auf :fx"
   },
   {
    "zh": "Anahtarı yapıştır",
@@ -27724,6 +28445,13 @@
    "de": "Auf diesem PC wurde keine NVIDIA- oder AMD-Grafikkarte gefunden; die Übersetzung läuft mit dem allgemeinen Treiber langsam (einige Sekunden pro Zeile)."
   },
   {
+   "zh": "Bu bilgisayarda NVIDIA ya da AMD ekran kartı bulunamadı; çeviri genel sürücüyle yavaş çalışır (satır başına birkaç saniye)",
+   "src": "oviora",
+   "tr": "Bu bilgisayarda NVIDIA ya da AMD ekran kartı bulunamadı; çeviri genel sürücüyle yavaş çalışır (satır başına birkaç saniye)",
+   "en": "No NVIDIA or AMD graphics card was found on this PC; translation runs slowly on the generic driver (a few seconds per line)",
+   "de": "Auf diesem PC wurde keine NVIDIA- oder AMD-Grafikkarte gefunden; die Übersetzung läuft mit dem allgemeinen Treiber langsam (einige Sekunden pro Zeile)"
+  },
+  {
    "zh": "Model ayarları",
    "src": "oviora",
    "tr": "Model ayarları",
@@ -27738,6 +28466,13 @@
    "de": "Standard: das Ollama auf diesem PC."
   },
   {
+   "zh": "Varsayılan, bu bilgisayardaki Ollama",
+   "src": "oviora",
+   "tr": "Varsayılan, bu bilgisayardaki Ollama",
+   "en": "Default: the Ollama on this PC",
+   "de": "Standard: das Ollama auf diesem PC"
+  },
+  {
    "zh": "Model adı",
    "src": "oviora",
    "tr": "Model adı",
@@ -27750,6 +28485,13 @@
    "tr": "Varsayılan translategemma:4b.",
    "en": "Default translategemma:4b.",
    "de": "Standard translategemma:4b."
+  },
+  {
+   "zh": "Varsayılan translategemma:4b",
+   "src": "oviora",
+   "tr": "Varsayılan translategemma:4b",
+   "en": "Default translategemma:4b",
+   "de": "Standard translategemma:4b"
   },
   {
    "zh": "Altyazının ekrandan nasıl okunacağı. Yanlış ya da eksik okuyorsa buraya bak.",
@@ -27785,6 +28527,13 @@
    "tr": "Oyundaki telefon ve menü yazılarını eler.",
    "en": "Filters out phone and menu text in the game.",
    "de": "Filtert Telefon- und Menütexte im Spiel aus."
+  },
+  {
+   "zh": "Oyundaki telefon ve menü yazılarını eler",
+   "src": "oviora",
+   "tr": "Oyundaki telefon ve menü yazılarını eler",
+   "en": "Filters out phone and menu text in the game",
+   "de": "Filtert Telefon- und Menütexte im Spiel aus"
   },
   {
    "zh": "Yazı parlaklığı eşiği",
@@ -27850,6 +28599,13 @@
    "de": "Speichert die gelesenen Bilder im Ordner logs/altyazi; nur zur Fehlersuche einschalten."
   },
   {
+   "zh": "Okunan görüntüleri logs/altyazi klasörüne kaydeder; yalnızca sorun ararken aç",
+   "src": "oviora",
+   "tr": "Okunan görüntüleri logs/altyazi klasörüne kaydeder; yalnızca sorun ararken aç",
+   "en": "Saves the images that are read to the logs/altyazi folder; turn it on only when looking for a problem",
+   "de": "Speichert die gelesenen Bilder im Ordner logs/altyazi; nur zur Fehlersuche einschalten"
+  },
+  {
    "zh": "Görünüm",
    "src": "oviora",
    "tr": "Görünüm",
@@ -27862,6 +28618,13 @@
    "tr": "Türkçe altyazının ekranda nasıl duracağı.",
    "en": "How the Turkish subtitle looks on screen.",
    "de": "Wie der türkische Untertitel auf dem Bildschirm aussieht."
+  },
+  {
+   "zh": "Türkçe altyazının ekranda nasıl duracağı",
+   "src": "oviora",
+   "tr": "Türkçe altyazının ekranda nasıl duracağı",
+   "en": "How the Turkish subtitle looks on screen",
+   "de": "Wie der türkische Untertitel auf dem Bildschirm aussieht"
   },
   {
    "zh": "Oyunun kendi altyazısına göre. Varsayılan %100.",
@@ -27906,6 +28669,13 @@
    "de": "Schreibt das Original klein zum türkischen Text."
   },
   {
+   "zh": "Türkçenin altında aslını küçük yazar",
+   "src": "oviora",
+   "tr": "Türkçenin altında aslını küçük yazar",
+   "en": "Writes the original in small type with the Turkish",
+   "de": "Schreibt das Original klein zum türkischen Text"
+  },
+  {
    "zh": "Okunan bölgeyi göster",
    "src": "oviora",
    "tr": "Okunan bölgeyi göster",
@@ -27932,6 +28702,13 @@
    "tr": "Bu sayfadaki her şey ilk haline döner.",
    "en": "Everything on this page goes back to how it was at first.",
    "de": "Alles auf dieser Seite wird zurückgesetzt."
+  },
+  {
+   "zh": "Bu sayfadaki her şey ilk haline döner",
+   "src": "oviora",
+   "tr": "Bu sayfadaki her şey ilk haline döner",
+   "en": "Everything on this page goes back to how it was at first",
+   "de": "Alles auf dieser Seite wird zurückgesetzt"
   },
   {
    "zh": "Vulkan (yavaş olabilir)",
@@ -28410,9 +29187,23 @@
    "de": "Zum Zeichnen eines Kreises über das Bild ziehen · Esc: abbrechen"
   },
   {
+   "zh": "Görüntünün üzerinde sürükleyerek bir daire çiz · Esc: vazgeç",
+   "src": "src/ui/bridge/View.cpp",
+   "tr": "Görüntünün üzerinde sürükleyerek bir daire çiz · Esc: vazgeç",
+   "en": "Drag on the picture to draw a circle · Esc: cancel",
+   "de": "Zum Zeichnen eines Kreises über das Bild ziehen · Esc: abbrechen"
+  },
+  {
    "zh": "Görüntünün üzerinde sürükleyerek bir dikdörtgen çizin · Esc: vazgeç",
    "src": "src/ui/bridge/View.cpp",
    "tr": "Görüntünün üzerinde sürükleyerek bir dikdörtgen çizin · Esc: vazgeç",
+   "en": "Drag on the picture to draw a rectangle · Esc: cancel",
+   "de": "Zum Zeichnen eines Rechtecks über das Bild ziehen · Esc: abbrechen"
+  },
+  {
+   "zh": "Görüntünün üzerinde sürükleyerek bir dikdörtgen çiz · Esc: vazgeç",
+   "src": "src/ui/bridge/View.cpp",
+   "tr": "Görüntünün üzerinde sürükleyerek bir dikdörtgen çiz · Esc: vazgeç",
    "en": "Drag on the picture to draw a rectangle · Esc: cancel",
    "de": "Zum Zeichnen eines Rechtecks über das Bild ziehen · Esc: abbrechen"
   },
@@ -28433,8 +29224,15 @@
   {
    "zh": "Windows HDR kapalı; bu özellik yalnızca HDR açıkken çalışır. Windows Ayarları > Ekran > HDR kullan",
    "src": "qml/Oviora/ProPage.qml",
-   "tr": "Windows HDR kapalı; bu özellik yalnızca HDR açıkken çalışır. Windows Ayarları > Ekran > HDR kullan",
-   "en": "Windows HDR is off; this feature only works with HDR on. Windows Settings > Display > Use HDR",
+   "tr": "Windows HDR kapalı; bu özellik yalnız HDR açıkken çalışır. Windows Ayarları › Ekran › HDR kullan'ı aç.",
+   "en": "Windows HDR is off; this feature only works with HDR on. Turn on Windows Settings › Display › Use HDR.",
+   "de": "Windows-HDR ist aus; diese Funktion wirkt nur mit eingeschaltetem HDR. Windows-Einstellungen > Anzeige > HDR verwenden"
+  },
+  {
+   "zh": "Windows HDR kapalı; bu özellik yalnızca HDR açıkken çalışır. Windows Ayarları › Ekran › HDR kullan",
+   "src": "qml/Oviora/ProPage.qml",
+   "tr": "Windows HDR kapalı; bu özellik yalnızca HDR açıkken çalışır. Windows Ayarları › Ekran › HDR kullan",
+   "en": "Windows HDR is off; this feature only works with HDR on. Turn on Windows Settings › Display › Use HDR.",
    "de": "Windows-HDR ist aus; diese Funktion wirkt nur mit eingeschaltetem HDR. Windows-Einstellungen > Anzeige > HDR verwenden"
   },
   {
@@ -28518,6 +29316,13 @@
    "zh": "Yayın menüsünü klavyede Ctrl+O, kolda %1 ile açabilirsin.",
    "src": "qml/Oviora/ConnectingView.qml",
    "tr": "Yayın menüsünü klavyede Ctrl+O, kolda %1 ile açabilirsin.",
+   "en": "You can open the stream menu with Ctrl+O on the keyboard or %1 on the controller.",
+   "de": "Das Stream-Menü öffnest du mit Strg+O auf der Tastatur oder %1 auf dem Controller."
+  },
+  {
+   "zh": "Yayın menüsünü klavyede Ctrl+O, kumandada %1 ile açabilirsin.",
+   "src": "qml/Oviora/ConnectingView.qml",
+   "tr": "Yayın menüsünü klavyede Ctrl+O, kumandada %1 ile açabilirsin.",
    "en": "You can open the stream menu with Ctrl+O on the keyboard or %1 on the controller.",
    "de": "Das Stream-Menü öffnest du mit Strg+O auf der Tastatur oder %1 auf dem Controller."
   },
@@ -28648,6 +29453,13 @@
    "de": "Blendet Kontonamen, IP-Adressen und Freundescodes beim Streamen aus."
   },
   {
+   "zh": "Yayın açarken hesap adını, IP adreslerini ve arkadaş kodlarını gizler",
+   "src": "qml/Oviora/ayar/GeneralPage.qml",
+   "tr": "Yayın açarken hesap adını, IP adreslerini ve arkadaş kodlarını gizler",
+   "en": "Hides your account name, IP addresses and friend codes while streaming",
+   "de": "Blendet Kontonamen, IP-Adressen und Freundescodes beim Streamen aus"
+  },
+  {
    "zh": "Gizli",
    "src": "qml/Oviora/OvioraHome.qml",
    "tr": "Gizli",
@@ -28706,7 +29518,7 @@
   {
    "zh": "İptal",
    "src": "qml/Oviora/ConsoleKeyboardDialog.qml",
-   "tr": "İptal",
+   "tr": "Vazgeç",
    "en": "Cancel",
    "de": "Abbrechen"
   },
@@ -28739,11 +29551,25 @@
    "de": "So wechselst du das Konto: Melde dich auf der Konsole mit dem neuen Konto an, öffne Einstellungen > System > Remote Play > Gerät verbinden und gib den angezeigten Code ein. Er ersetzt die alte Registrierung."
   },
   {
+   "zh": "Hesabı değiştirmek için: konsolda yeni hesapla oturum aç, Ayarlar › Sistem › Uzaktan Oynatma › Cihazı Bağla'yı aç ve çıkan kodu gir. Eski kayıt bunun yerine geçer.",
+   "src": "qml/Oviora/OvioraPairDialog.qml",
+   "tr": "Hesabı değiştirmek için: konsolda yeni hesapla oturum aç, Ayarlar › Sistem › Uzaktan Oynatma › Cihazı Bağla'yı aç ve çıkan kodu gir. Eski kayıt bunun yerine geçer.",
+   "en": "To change the account: sign in on the console with the new account, open Settings > System > Remote Play > Link Device and enter the code shown. It replaces the old registration.",
+   "de": "So wechselst du das Konto: Melde dich auf der Konsole mit dem neuen Konto an, öffne Einstellungen > System > Remote Play > Gerät verbinden und gib den angezeigten Code ein. Er ersetzt die alte Registrierung."
+  },
+  {
    "zh": "Değişiklik kaydedildi.",
    "src": "qml/Oviora/OvioraPairDialog.qml",
    "tr": "Değişiklik kaydedildi.",
    "en": "Changes saved.",
    "de": "Änderung gespeichert."
+  },
+  {
+   "zh": "Değişiklik kaydedildi",
+   "src": "qml/Oviora/OvioraPairDialog.qml",
+   "tr": "Değişiklik kaydedildi",
+   "en": "Changes saved",
+   "de": "Änderung gespeichert"
   },
   {
    "zh": "Geçerli bir konsol adresi gir.",
@@ -28786,6 +29612,13 @@
    "tr": "Oviora'ya bağlı PSN hesabından alındı.",
    "en": "Taken from the PSN account linked to Oviora.",
    "de": "Vom mit Oviora verknüpften PSN-Konto übernommen."
+  },
+  {
+   "zh": "Oviora'ya bağlı PSN hesabından alındı",
+   "src": "qml/Oviora/OvioraPairDialog.qml",
+   "tr": "Oviora'ya bağlı PSN hesabından alındı",
+   "en": "Taken from the PSN account linked to Oviora",
+   "de": "Vom mit Oviora verknüpften PSN-Konto übernommen"
   },
   {
    "zh": "base64 biçiminde bir kimlik. Bağlı PSN hesabını kullanabilir ya da kullanıcı adınla arayabilirsin.",
@@ -28951,7 +29784,7 @@
   {
    "zh": "{} 初始化失败，已关闭依赖效果；原因见诊断日志",
    "src": "src/engine/EngineController.cpp",
-   "tr": "{} başlatılamadı; buna bağlı efektler kapatıldı. Tanılama günlüğüne bak",
+   "tr": "{} başlatılamadı; buna bağlı efektler kapatıldı. Ekran kartı sürücünü güncelleyip yeniden dene.",
    "en": "{} failed to initialize; effects that depend on it are off. See the diagnostic log",
    "de": "{} konnte nicht initialisiert werden; abhängige Effekte wurden deaktiviert. Siehe Diagnoseprotokoll"
   },
@@ -28972,7 +29805,7 @@
   {
    "zh": "{}执行失败；请查看日志",
    "src": "src/engine/EngineController.cpp",
-   "tr": "{} yürütme başarısız; günlüğe bak",
+   "tr": "{} çalıştırılamadı. Oviora'yı yeniden başlat; sürerse Ayarlar › Hesap › Sorun bildir'den bize yaz.",
    "en": "{} execution failed; see the log",
    "de": "{} Ausführung fehlgeschlagen; siehe Protokoll"
   },
@@ -29021,7 +29854,7 @@
   {
    "zh": "此 PSN 账号在 PS5 上未开启远程游玩，请在 PS5 上以该账号打开 设置 > 系统 > 远程游玩 > 启用远程游玩。",
    "src": "src/source/RemotePlaySessionSource.cpp",
-   "tr": "Bu PSN hesabı için PS5'te Uzaktan Oynatma kapalı. PS5'te bu hesaba geçip Ayarlar > Sistem > Uzaktan Oynatma > Uzaktan Oynatma'yı Etkinleştir'i aç.",
+   "tr": "Bu PSN hesabı için PS5'te Uzaktan Oynatma kapalı. PS5'te bu hesaba geçip Ayarlar › Sistem › Uzaktan Oynatma › Uzaktan Oynatma'yı Etkinleştir'i aç.",
    "en": "Remote Play is off on the PS5 for this PSN account. Switch to this account on the PS5 and turn on Settings > System > Remote Play > Enable Remote Play.",
    "de": "Remote Play ist auf der PS5 für dieses PSN-Konto ausgeschaltet. Wechsle auf der PS5 zu diesem Konto und aktiviere Einstellungen > System > Remote Play > Remote Play aktivieren."
   },
@@ -29180,6 +30013,13 @@
    "de": "IP-Adresse der Konsole."
   },
   {
+   "zh": "Konsolun IP adresi",
+   "src": "qml/Oviora/OvioraPairDialog.qml",
+   "tr": "Konsolun IP adresi",
+   "en": "Console IP address",
+   "de": "IP-Adresse der Konsole"
+  },
+  {
    "zh": "192.168.1.20",
    "src": "qml/Oviora/OvioraPairDialog.qml",
    "tr": "192.168.1.20",
@@ -29229,6 +30069,13 @@
    "de": "Registrierung fehlgeschlagen. Überprüfe PIN und Adresse."
   },
   {
+   "zh": "Kaydedilemedi: kod ya da adres yanlış olabilir. Konsoldaki kodu ve adresi kontrol edip yeniden dene.",
+   "src": "qml/Oviora/OvioraPairDialog.qml",
+   "tr": "Kaydedilemedi: kod ya da adres yanlış olabilir. Konsoldaki kodu ve adresi kontrol edip yeniden dene.",
+   "en": "Could not register: the code or the address may be wrong. Check the code on the console and the address, then try again.",
+   "de": "Registrierung fehlgeschlagen: Code oder Adresse könnten falsch sein. Prüfe den Code auf der Konsole und die Adresse und versuche es erneut."
+  },
+  {
    "zh": "Kumandalar",
    "src": "qml/Oviora/OvioraSettings.qml",
    "tr": "Kumandalar",
@@ -29266,7 +30113,7 @@
   {
    "zh": "1% low",
    "src": "qml/Oviora/ProDisplayPanel.qml",
-   "tr": "1% low",
+   "tr": "En düşük %1 kare hızı",
    "en": "1% low",
    "de": "1 % Low"
   },
@@ -29346,6 +30193,13 @@
    "tr": "Gizlenen konsol yok.",
    "en": "No hidden consoles.",
    "de": "Keine ausgeblendeten Konsolen."
+  },
+  {
+   "zh": "Gizlenen konsol yok",
+   "src": "qml/Oviora/ayar/ConsolesPage.qml",
+   "tr": "Gizlenen konsol yok",
+   "en": "No hidden consoles",
+   "de": "Keine ausgeblendeten Konsolen"
   },
   {
    "zh": "Pencere arkadayken de dinle",
@@ -29642,6 +30496,13 @@
    "de": "Blendet den Mauszeiger während des Spielens aus."
   },
   {
+   "zh": "Oynarken fare imleci ekranda durmaz",
+   "src": "qml/Oviora/ayar/VideoPage.qml",
+   "tr": "Oynarken fare imleci ekranda durmaz",
+   "en": "Hides the mouse cursor while playing",
+   "de": "Blendet den Mauszeiger während des Spielens aus"
+  },
+  {
    "zh": "Ekran ve HDR",
    "src": "qml/Oviora/ayar/VideoPage.qml",
    "tr": "Ekran ve HDR",
@@ -29768,11 +30629,25 @@
    "de": "Freunde kannst du auf dem Startbildschirm hinzufügen; danach schreibt ihr euch hier, ohne das Spiel zu verlassen."
   },
   {
+   "zh": "Arkadaşlarını ana ekrandan ekleyebilirsin; sonra oyundan çıkmadan buradan yazışırsınız",
+   "src": "qml/Oviora/StreamMenu.qml",
+   "tr": "Arkadaşlarını ana ekrandan ekleyebilirsin; sonra oyundan çıkmadan buradan yazışırsınız",
+   "en": "You can add friends from the home screen; then you can message them here without leaving the game",
+   "de": "Freunde kannst du auf dem Startbildschirm hinzufügen; danach schreibt ihr euch hier, ohne das Spiel zu verlassen"
+  },
+  {
    "zh": "Ana ekranda Oviora hesabına giriş yaptığında arkadaşlarınla oyundan çıkmadan buradan yazışabilirsin.",
    "src": "qml/Oviora/StreamMenu.qml",
    "tr": "Ana ekranda Oviora hesabına giriş yaptığında arkadaşlarınla oyundan çıkmadan buradan yazışabilirsin.",
    "en": "Once you sign in to your Oviora account on the home screen, you can message your friends here without leaving the game.",
    "de": "Sobald du dich auf dem Startbildschirm bei deinem Oviora-Konto anmeldest, kannst du hier mit deinen Freunden schreiben, ohne das Spiel zu verlassen."
+  },
+  {
+   "zh": "Ana ekranda Oviora hesabına giriş yaptığında arkadaşlarınla oyundan çıkmadan buradan yazışabilirsin",
+   "src": "qml/Oviora/StreamMenu.qml",
+   "tr": "Ana ekranda Oviora hesabına giriş yaptığında arkadaşlarınla oyundan çıkmadan buradan yazışabilirsin",
+   "en": "Once you sign in to your Oviora account on the home screen, you can message your friends here without leaving the game",
+   "de": "Sobald du dich auf dem Startbildschirm bei deinem Oviora-Konto anmeldest, kannst du hier mit deinen Freunden schreiben, ohne das Spiel zu verlassen"
   },
   {
    "zh": "%1 için güvenlik anahtarı değişti. Yeni bir cihaz kurmuş olabilir; emin olmak için güvenlik kodunu ana ekrandaki sohbetten onunla karşılaştır.",
@@ -29838,6 +30713,13 @@
    "de": "Während des Streams zeigt dein Discord-Profil das Spiel und auf wessen PS5 du spielst."
   },
   {
+   "zh": "Yayın sürerken Discord profilinde oyunun adı ve kimin PS5'inde oynadığın görünür",
+   "src": "qml/Oviora/ayar/GeneralPage.qml",
+   "tr": "Yayın sürerken Discord profilinde oyunun adı ve kimin PS5'inde oynadığın görünür",
+   "en": "While streaming, your Discord profile shows the game and whose PS5 you are playing on",
+   "de": "Während des Streams zeigt dein Discord-Profil das Spiel und auf wessen PS5 du spielst"
+  },
+  {
    "zh": "PSN hesapları",
    "src": "qml/Oviora/ayar/AccountPage.qml",
    "tr": "PSN hesapları",
@@ -29892,6 +30774,13 @@
    "tr": "Başka bir PSN hesabıyla giriş yap; o hesabın PS5'leri de buraya gelir.",
    "en": "Sign in with another PSN account; its PS5s show up here too.",
    "de": "Melde dich mit einem weiteren PSN-Konto an; dessen PS5s erscheinen dann auch hier."
+  },
+  {
+   "zh": "Başka bir PSN hesabıyla giriş yap; o hesabın PS5'leri de buraya gelir",
+   "src": "qml/Oviora/ayar/AccountPage.qml",
+   "tr": "Başka bir PSN hesabıyla giriş yap; o hesabın PS5'leri de buraya gelir",
+   "en": "Sign in with another PSN account; its PS5s show up here too",
+   "de": "Melde dich mit einem weiteren PSN-Konto an; dessen PS5s erscheinen dann auch hier"
   },
   {
    "zh": "PSN hesabı ekle",
@@ -29955,6 +30844,13 @@
    "tr": "Uçtan uca şifreli: mesajları yalnız grubun üyeleri okuyabilir, Oviora sunucusu bile göremez.",
    "en": "End-to-end encrypted: only the group's members can read the messages; not even the Oviora server can see them.",
    "de": "Ende-zu-Ende-verschlüsselt: Nur die Mitglieder der Gruppe können die Nachrichten lesen, nicht einmal der Oviora-Server sieht sie."
+  },
+  {
+   "zh": "Uçtan uca şifreli: mesajları yalnız grubun üyeleri okuyabilir, Oviora sunucusu bile göremez",
+   "src": "qml/Oviora/OvioraHome.qml",
+   "tr": "Uçtan uca şifreli: mesajları yalnız grubun üyeleri okuyabilir, Oviora sunucusu bile göremez",
+   "en": "End-to-end encrypted: only the group's members can read the messages; not even the Oviora server can see them",
+   "de": "Ende-zu-Ende-verschlüsselt: Nur die Mitglieder der Gruppe können die Nachrichten lesen, nicht einmal der Oviora-Server sieht sie"
   },
   {
    "zh": "Grupta %1 için güvenlik anahtarı değişti. Yeni bir cihaz kurmuş olabilir; emin olmak için güvenlik kodunu onunla birebir sohbetinizde karşılaştır.",
@@ -30025,6 +30921,13 @@
    "tr": "Bütün arkadaşların zaten bu grupta.",
    "en": "All your friends are in this group already.",
    "de": "Alle deine Freunde sind schon in dieser Gruppe."
+  },
+  {
+   "zh": "Bütün arkadaşların zaten bu grupta",
+   "src": "qml/Oviora/OvioraHome.qml",
+   "tr": "Bütün arkadaşların zaten bu grupta",
+   "en": "All your friends are in this group already",
+   "de": "Alle deine Freunde sind schon in dieser Gruppe"
   },
   {
    "zh": "%1 (sen)",
@@ -30118,6 +31021,13 @@
    "de": "Eine Gruppe kann höchstens %1 Personen haben (du eingeschlossen)."
   },
   {
+   "zh": "Bir grupta en çok %1 kişi olabilir (sen dahil)",
+   "src": "qml/Oviora/OvioraHome.qml",
+   "tr": "Bir grupta en çok %1 kişi olabilir (sen dahil)",
+   "en": "A group can have at most %1 people (you included)",
+   "de": "Eine Gruppe kann höchstens %1 Personen haben (du eingeschlossen)"
+  },
+  {
    "zh": "%1 arkadaş seçildi",
    "src": "qml/Oviora/OvioraHome.qml",
    "tr": "%1 arkadaş seçildi",
@@ -30151,6 +31061,13 @@
    "tr": "Henüz bir grubun yok.",
    "en": "You are not in any group yet.",
    "de": "Du bist noch in keiner Gruppe."
+  },
+  {
+   "zh": "Henüz bir grubun yok",
+   "src": "qml/Oviora/OvioraHome.qml",
+   "tr": "Henüz bir grubun yok",
+   "en": "You are not in any group yet",
+   "de": "Du bist noch in keiner Gruppe"
   },
   {
    "zh": "Kendi PS5'inde oynuyor",
@@ -30342,6 +31259,13 @@
    "de": "Leer lassen, um den Namen aus dem PSN wiederherzustellen."
   },
   {
+   "zh": "Boş bırakırsan PSN'deki adı geri gelir",
+   "src": "qml/Oviora/OvioraHome.qml",
+   "tr": "Boş bırakırsan PSN'deki adı geri gelir",
+   "en": "Leave it empty to bring back its name on PSN",
+   "de": "Leer lassen, um den Namen aus dem PSN wiederherzustellen"
+  },
+  {
    "zh": "Konsolun adı değiştirilemedi",
    "src": "src/platform/OvioraServer.cpp",
    "tr": "Konsolun adı değiştirilemedi",
@@ -30396,6 +31320,13 @@
    "tr": "Bu adda bir PS5 yok.",
    "en": "No PS5 with that name.",
    "de": "Keine PS5 mit diesem Namen."
+  },
+  {
+   "zh": "Bu adda bir PS5 yok",
+   "src": "qml/Oviora/OvioraHome.qml",
+   "tr": "Bu adda bir PS5 yok",
+   "en": "No PS5 with that name",
+   "de": "Keine PS5 mit diesem Namen"
   },
   {
    "zh": "%1 PSN hesabı",
@@ -30545,9 +31476,16 @@
    "de": "Deine Freunde sehen, was du auf der PS5 spielst. Deine Anmeldung wird auf dem Server stark verschlüsselt gespeichert; du kannst es jederzeit unter Einstellungen > Konto ausschalten."
   },
   {
+   "zh": "Arkadaşların PS5'te ne oynadığını görür. Giriş bilgin sunucuda güçlü şifrelemeyle saklanır; istediğin zaman Ayarlar › Hesap'tan kapatabilirsin.",
+   "src": "qml/Oviora/OvioraHome.qml",
+   "tr": "Arkadaşların PS5'te ne oynadığını görür. Giriş bilgin sunucuda güçlü şifrelemeyle saklanır; istediğin zaman Ayarlar › Hesap'tan kapatabilirsin.",
+   "en": "Your friends see what you're playing on PS5. Your sign-in is kept on the server with strong encryption; you can turn it off at any time in Settings > Account.",
+   "de": "Deine Freunde sehen, was du auf der PS5 spielst. Deine Anmeldung wird auf dem Server stark verschlüsselt gespeichert; du kannst es jederzeit unter Einstellungen > Konto ausschalten."
+  },
+  {
    "zh": "PSN bağlandı; oyun bilgisi açılamadı, Ayarlar > Hesap'tan tekrar deneyebilirsin.",
    "src": "src/platform/OvioraServer.cpp",
-   "tr": "PSN bağlandı; oyun bilgisi açılamadı, Ayarlar > Hesap'tan tekrar deneyebilirsin.",
+   "tr": "PSN bağlandı ama oyun bilgisi açılamadı. Ayarlar › Hesap'tan yeniden dene.",
    "en": "PSN is linked, but game info couldn't be turned on. You can try again in Settings > Account.",
    "de": "PSN ist verbunden, aber die Spielinfo konnte nicht aktiviert werden. Du kannst es unter Einstellungen > Konto noch einmal versuchen."
   },
@@ -30734,6 +31672,13 @@
    "de": "Das Menü öffnet sich an diesem Rand des Spielbilds."
   },
   {
+   "zh": "Menü, oyun ekranının bu kenarından açılır",
+   "src": "qml/Oviora/StreamMenu.qml",
+   "tr": "Menü, oyun ekranının bu kenarından açılır",
+   "en": "The menu opens from this edge of the game picture",
+   "de": "Das Menü öffnet sich an diesem Rand des Spielbilds"
+  },
+  {
    "zh": "Bugün",
    "src": "qml/Oviora/ChatView.qml",
    "tr": "Bugün",
@@ -30809,6 +31754,454 @@
    "tr": "PS5 ile bağlantı kuruldu",
    "en": "Connected to the PS5",
    "de": "Mit der PS5 verbunden"
+  },
+  {
+   "zh": "Kapalıyken seçili günlerde gün boyu bağlanabilir",
+   "src": "qml/Oviora",
+   "tr": "Kapalıyken seçili günlerde gün boyu bağlanabilir",
+   "en": "When off, they can connect all day on the chosen days",
+   "de": "Wenn aus, kann an den gewählten Tagen den ganzen Tag verbunden werden"
+  },
+  {
+   "zh": "Başlangıç ve bitiş aynı olamaz",
+   "src": "qml/Oviora",
+   "tr": "Başlangıç ve bitiş aynı olamaz",
+   "en": "Start and end cannot be the same",
+   "de": "Beginn und Ende dürfen nicht gleich sein"
+  },
+  {
+   "zh": "Gece yarısını geçer: başladığı günün gecesi sayılır",
+   "src": "qml/Oviora",
+   "tr": "Gece yarısını geçer: başladığı günün gecesi sayılır",
+   "en": "Runs past midnight: counts as the night of the day it starts",
+   "de": "Geht über Mitternacht: zählt als Nacht des Starttags"
+  },
+  {
+   "zh": "PS5 yayını",
+   "src": "qml/Oviora/Ps5SourceDialog.qml",
+   "tr": "PS5 yayını",
+   "en": "PS5 streaming",
+   "de": "PS5-Stream"
+  },
+  {
+   "zh": "Ev ağında doğrudan bağlantı; eşleştirme bilgileri bu bilgisayarda şifreli saklanır",
+   "src": "qml/Oviora/Ps5SourceDialog.qml",
+   "tr": "Ev ağında doğrudan bağlantı; eşleştirme bilgileri bu bilgisayarda şifreli saklanır",
+   "en": "Direct connection on your home network; pairing details are stored encrypted on this PC",
+   "de": "Direkte Verbindung im Heimnetz; die Kopplungsdaten werden verschlüsselt auf diesem PC gespeichert"
+  },
+  {
+   "zh": "Uygula ve yeniden bağlan",
+   "src": "qml/Oviora/Ps5SourceDialog.qml",
+   "tr": "Uygula ve yeniden bağlan",
+   "en": "Apply and reconnect",
+   "de": "Übernehmen und neu verbinden"
+  },
+  {
+   "zh": "Kayıtlı PS5",
+   "src": "qml/Oviora/Ps5SourceDialog.qml",
+   "tr": "Kayıtlı PS5",
+   "en": "Saved PS5",
+   "de": "Gespeicherte PS5"
+  },
+  {
+   "zh": "Seç",
+   "src": "qml/Oviora/Ps5SourceDialog.qml",
+   "tr": "Seç",
+   "en": "Choose",
+   "de": "Auswählen"
+  },
+  {
+   "zh": "PS5'in adresi",
+   "src": "qml/Oviora/Ps5SourceDialog.qml",
+   "tr": "PS5'in adresi",
+   "en": "PS5 address",
+   "de": "Adresse der PS5"
+  },
+  {
+   "zh": "PS5'te Ayarlar › Ağ › Bağlantı Durumu; bulunamazsa IP adresini elle yaz",
+   "src": "qml/Oviora/Ps5SourceDialog.qml",
+   "tr": "PS5'te Ayarlar › Ağ › Bağlantı Durumu; bulunamazsa IP adresini elle yaz",
+   "en": "On the PS5: Settings › Network › Connection Status; if it is not found, type the IP address",
+   "de": "Auf der PS5: Einstellungen › Netzwerk › Verbindungsstatus; wird sie nicht gefunden, gib die IP-Adresse ein"
+  },
+  {
+   "zh": "Ara",
+   "src": "qml/Oviora/Ps5SourceDialog.qml",
+   "tr": "Ara",
+   "en": "Search",
+   "de": "Suchen"
+  },
+  {
+   "zh": "Eşleştirme (ilk kez)",
+   "src": "qml/Oviora/Ps5SourceDialog.qml",
+   "tr": "Eşleştirme (ilk kez)",
+   "en": "Pairing (first time)",
+   "de": "Kopplung (erstes Mal)"
+  },
+  {
+   "zh": "PSN hesap kimliği",
+   "src": "qml/Oviora/Ps5SourceDialog.qml",
+   "tr": "PSN hesap kimliği",
+   "en": "PSN account ID",
+   "de": "PSN-Konto-ID"
+  },
+  {
+   "zh": "\"Hesap kimliğini al\"a tıkla, açılan sayfadaki kimliği buraya kopyala. Sayısal kimlik ya da 8 baytlık Base64 olur; PSN kullanıcı adın değil.",
+   "src": "qml/Oviora/Ps5SourceDialog.qml",
+   "tr": "\"Hesap kimliğini al\"a tıkla, açılan sayfadaki kimliği buraya kopyala. Sayısal kimlik ya da 8 baytlık Base64 olur; PSN kullanıcı adın değil.",
+   "en": "Click \"Get account ID\" and copy the ID from the page that opens. It is a numeric ID or 8-byte Base64, not your PSN user name.",
+   "de": "Klicke auf „Konto-ID abrufen“ und kopiere die ID von der geöffneten Seite hierher. Es ist eine Zahlen-ID oder 8-Byte-Base64, nicht dein PSN-Name."
+  },
+  {
+   "zh": "Hesap kimliğini al",
+   "src": "qml/Oviora/Ps5SourceDialog.qml",
+   "tr": "Hesap kimliğini al",
+   "en": "Get account ID",
+   "de": "Konto-ID abrufen"
+  },
+  {
+   "zh": "8 haneli eşleştirme kodu",
+   "src": "qml/Oviora/Ps5SourceDialog.qml",
+   "tr": "8 haneli eşleştirme kodu",
+   "en": "8-digit pairing code",
+   "de": "8-stelliger Kopplungscode"
+  },
+  {
+   "zh": "PS5'te Ayarlar › Sistem › Uzaktan Oynatma › Cihazı Bağla",
+   "src": "qml/Oviora/Ps5SourceDialog.qml",
+   "tr": "PS5'te Ayarlar › Sistem › Uzaktan Oynatma › Cihazı Bağla",
+   "en": "On the PS5: Settings › System › Remote Play › Link Device",
+   "de": "Auf der PS5: Einstellungen › System › Remote Play › Gerät verknüpfen"
+  },
+  {
+   "zh": "Eşleştir ve kaydet",
+   "src": "qml/Oviora/Ps5SourceDialog.qml",
+   "tr": "Eşleştir ve kaydet",
+   "en": "Pair and save",
+   "de": "Koppeln und speichern"
+  },
+  {
+   "zh": "Eşleştirmeyi kaldır",
+   "src": "qml/Oviora/Ps5SourceDialog.qml",
+   "tr": "Eşleştirmeyi kaldır",
+   "en": "Remove pairing",
+   "de": "Kopplung entfernen"
+  },
+  {
+   "zh": "Yalnız bu PS5'i bu bilgisayardan kaldırır; sonra yeniden eşleştirmen gerekir",
+   "src": "qml/Oviora/Ps5SourceDialog.qml",
+   "tr": "Yalnız bu PS5'i bu bilgisayardan kaldırır; sonra yeniden eşleştirmen gerekir",
+   "en": "Removes only this PS5 from this PC; you will need to pair again later",
+   "de": "Entfernt nur diese PS5 von diesem PC; danach musst du sie neu koppeln"
+  },
+  {
+   "zh": "Yayın (yeniden bağlanınca geçerli)",
+   "src": "qml/Oviora/Ps5SourceDialog.qml",
+   "tr": "Yayın (yeniden bağlanınca geçerli)",
+   "en": "Stream (applies on reconnect)",
+   "de": "Stream (gilt nach dem Neuverbinden)"
+  },
+  {
+   "zh": "HDR için PS5'in HDR görüntü vermesi ve Windows'ta HDR'nin açık olması gerekir",
+   "src": "qml/Oviora/Ps5SourceDialog.qml",
+   "tr": "HDR için PS5'in HDR görüntü vermesi ve Windows'ta HDR'nin açık olması gerekir",
+   "en": "HDR needs the PS5 to send an HDR picture and HDR to be on in Windows",
+   "de": "HDR braucht ein HDR-Bild von der PS5 und eingeschaltetes HDR in Windows"
+  },
+  {
+   "zh": "İstenen bit hızı",
+   "src": "qml/Oviora/Ps5SourceDialog.qml",
+   "tr": "İstenen bit hızı",
+   "en": "Requested bitrate",
+   "de": "Angeforderte Bitrate"
+  },
+  {
+   "zh": "PS5'ten istenen bant genişliği; PS5 bunu her zaman veremeyebilir",
+   "src": "qml/Oviora/Ps5SourceDialog.qml",
+   "tr": "PS5'ten istenen bant genişliği; PS5 bunu her zaman veremeyebilir",
+   "en": "The bandwidth asked of the PS5; it cannot always deliver it",
+   "de": "Die bei der PS5 angefragte Bandbreite; sie kann sie nicht immer liefern"
+  },
+  {
+   "zh": "Görüntüyü çözme",
+   "src": "qml/Oviora/Ps5SourceDialog.qml",
+   "tr": "Görüntüyü çözme",
+   "en": "Decoding",
+   "de": "Dekodierung"
+  },
+  {
+   "zh": "Otomatik çoğu bilgisayarda doğru seçimdir; donanım ekran kartını, yazılım işlemciyi kullanır",
+   "src": "qml/Oviora/Ps5SourceDialog.qml",
+   "tr": "Otomatik çoğu bilgisayarda doğru seçimdir; donanım ekran kartını, yazılım işlemciyi kullanır",
+   "en": "Auto is right on most PCs; hardware uses the graphics card, software the processor",
+   "de": "Automatisch passt auf den meisten PCs; Hardware nutzt die Grafikkarte, Software den Prozessor"
+  },
+  {
+   "zh": "Yazılım (işlemci)",
+   "src": "qml/Oviora/Ps5SourceDialog.qml",
+   "tr": "Yazılım (işlemci)",
+   "en": "Software (processor)",
+   "de": "Software (Prozessor)"
+  },
+  {
+   "zh": "Donanım (ekran kartı)",
+   "src": "qml/Oviora/Ps5SourceDialog.qml",
+   "tr": "Donanım (ekran kartı)",
+   "en": "Hardware (graphics card)",
+   "de": "Hardware (Grafikkarte)"
+  },
+  {
+   "zh": "Renk örnekleme",
+   "src": "qml/Oviora/Ps5SourceDialog.qml",
+   "tr": "Renk örnekleme",
+   "en": "Colour sampling",
+   "de": "Farbabtastung"
+  },
+  {
+   "zh": "İnce: renkleri daha keskin geri kurar, ekran kartını biraz daha çalıştırır",
+   "src": "qml/Oviora/Ps5SourceDialog.qml",
+   "tr": "İnce: renkleri daha keskin geri kurar, ekran kartını biraz daha çalıştırır",
+   "en": "Fine: rebuilds colours more sharply and works the graphics card a little more",
+   "de": "Fein: stellt Farben schärfer wieder her und fordert die Grafikkarte etwas mehr"
+  },
+  {
+   "zh": "Uyumlu",
+   "src": "qml/Oviora/Ps5SourceDialog.qml",
+   "tr": "Uyumlu",
+   "en": "Compatible",
+   "de": "Kompatibel"
+  },
+  {
+   "zh": "İnce",
+   "src": "qml/Oviora/Ps5SourceDialog.qml",
+   "tr": "İnce",
+   "en": "Fine",
+   "de": "Fein"
+  },
+  {
+   "zh": "Yalnız izleme",
+   "src": "qml/Oviora/Ps5SourceDialog.qml",
+   "tr": "Yalnız izleme",
+   "en": "View only",
+   "de": "Nur zuschauen"
+  },
+  {
+   "zh": "Bu bilgisayardaki kumandanın tuşları PS5'e gitmez",
+   "src": "qml/Oviora/Ps5SourceDialog.qml",
+   "tr": "Bu bilgisayardaki kumandanın tuşları PS5'e gitmez",
+   "en": "The buttons of this PC's controller do not reach the PS5",
+   "de": "Die Tasten des Controllers an diesem PC gehen nicht an die PS5"
+  },
+  {
+   "zh": "Hareket sensörü",
+   "src": "qml/Oviora/Ps5SourceDialog.qml",
+   "tr": "Hareket sensörü",
+   "en": "Motion sensor",
+   "de": "Bewegungssensor"
+  },
+  {
+   "zh": "Kumandada hareket sensörü var",
+   "src": "qml/Oviora/Ps5SourceDialog.qml",
+   "tr": "Kumandada hareket sensörü var",
+   "en": "The controller has a motion sensor",
+   "de": "Der Controller hat einen Bewegungssensor"
+  },
+  {
+   "zh": "Kumandada hareket sensörü yok",
+   "src": "qml/Oviora/Ps5SourceDialog.qml",
+   "tr": "Kumandada hareket sensörü yok",
+   "en": "The controller has no motion sensor",
+   "de": "Der Controller hat keinen Bewegungssensor"
+  },
+  {
+   "zh": "Yayın açıkken ve kumanda bağlıyken ayarlanabilir",
+   "src": "qml/Oviora/Ps5SourceDialog.qml",
+   "tr": "Yayın açıkken ve kumanda bağlıyken ayarlanabilir",
+   "en": "Can be set while streaming with a controller connected",
+   "de": "Lässt sich einstellen, während gestreamt wird und ein Controller verbunden ist"
+  },
+  {
+   "zh": "Oturum açma PIN'i",
+   "src": "qml/Oviora/Ps5SourceDialog.qml",
+   "tr": "Oturum açma PIN'i",
+   "en": "Sign-in PIN",
+   "de": "Anmelde-PIN"
+  },
+  {
+   "zh": "PS5 isteyince yaz",
+   "src": "qml/Oviora/Ps5SourceDialog.qml",
+   "tr": "PS5 isteyince yaz",
+   "en": "Type it when the PS5 asks",
+   "de": "Eingeben, wenn die PS5 danach fragt"
+  },
+  {
+   "zh": "8 haneli eşleştirme kodu değil, PS5 kullanıcının PIN'i",
+   "src": "qml/Oviora/Ps5SourceDialog.qml",
+   "tr": "8 haneli eşleştirme kodu değil, PS5 kullanıcının PIN'i",
+   "en": "Not the 8-digit pairing code: the PS5 user's PIN",
+   "de": "Nicht der 8-stellige Kopplungscode, sondern die PIN des PS5-Benutzers"
+  },
+  {
+   "zh": "Sürüyor · ",
+   "src": "qml/Oviora/Ps5SourceDialog.qml",
+   "tr": "Sürüyor · ",
+   "en": "Working · ",
+   "de": "Läuft · "
+  },
+  {
+   "zh": "Nesnelerin kenarlarındaki merdiven gibi tırtıkları yumuşatır.",
+   "src": "qml/Oviora/ProPage.qml",
+   "tr": "Nesnelerin kenarlarındaki merdiven gibi tırtıkları yumuşatır.",
+   "en": "Smooths the stair-step jaggies on the edges of objects.",
+   "de": "Glättet die treppenartigen Zacken an Objektkanten."
+  },
+  {
+   "zh": "Nesnelerin kenarlarındaki merdiven gibi tırtıkları yumuşatır",
+   "src": "qml/Oviora/ProPage.qml",
+   "tr": "Nesnelerin kenarlarındaki merdiven gibi tırtıkları yumuşatır",
+   "en": "Smooths the stair-step jaggies on the edges of objects",
+   "de": "Glättet die treppenartigen Zacken an Objektkanten"
+  },
+  {
+   "zh": "Görüntüyü ekran kartıyla ekranının çözünürlüğüne büyütüp keskinleştirir. Ekran kartını en çok çalıştıran ayardır.",
+   "src": "qml/Oviora/ProPage.qml",
+   "tr": "Görüntüyü ekran kartıyla ekranının çözünürlüğüne büyütüp keskinleştirir. Ekran kartını en çok çalıştıran ayardır.",
+   "en": "Scales the picture up to your screen's resolution on the graphics card and sharpens it. This is the setting that works the graphics card hardest.",
+   "de": "Skaliert das Bild mit der Grafikkarte auf die Auflösung deines Bildschirms und schärft es. Diese Einstellung fordert die Grafikkarte am meisten."
+  },
+  {
+   "zh": "Normal (SDR) görüntüyü HDR'ye çevirir; yalnız Windows'ta HDR açıkken çalışır.",
+   "src": "qml/Oviora/ProPage.qml",
+   "tr": "Normal (SDR) görüntüyü HDR'ye çevirir; yalnız Windows'ta HDR açıkken çalışır.",
+   "en": "Turns the normal (SDR) picture into HDR; works only while HDR is on in Windows.",
+   "de": "Wandelt das normale (SDR-)Bild in HDR um; funktioniert nur, wenn HDR in Windows an ist."
+  },
+  {
+   "zh": "Normal (SDR) görüntüyü HDR'ye çevirir; yalnız Windows'ta HDR açıkken çalışır",
+   "src": "qml/Oviora/ProPage.qml",
+   "tr": "Normal (SDR) görüntüyü HDR'ye çevirir; yalnız Windows'ta HDR açıkken çalışır",
+   "en": "Turns the normal (SDR) picture into HDR; works only while HDR is on in Windows",
+   "de": "Wandelt das normale (SDR-)Bild in HDR um; funktioniert nur, wenn HDR in Windows an ist"
+  },
+  {
+   "zh": "Yapay zekayla görüntüdeki gürültüyü ve sıkıştırma izlerini temizler. RTX ekran kartı ve ek bileşen gerekir.",
+   "src": "qml/Oviora/ProPage.qml",
+   "tr": "Yapay zekayla görüntüdeki gürültüyü ve sıkıştırma izlerini temizler. RTX ekran kartı ve ek bileşen gerekir.",
+   "en": "Uses AI to clean noise and compression marks from the picture. Needs an RTX graphics card and an add-on.",
+   "de": "Entfernt mit KI Rauschen und Kompressionsspuren aus dem Bild. Braucht eine RTX-Grafikkarte und eine Zusatzkomponente."
+  },
+  {
+   "zh": "Durağan alanlardaki titremeyi bastırır; hareketli yerlere dokunmaz.",
+   "src": "qml/Oviora/ProPage.qml",
+   "tr": "Durağan alanlardaki titremeyi bastırır; hareketli yerlere dokunmaz.",
+   "en": "Calms flicker in still areas; leaves moving parts alone.",
+   "de": "Beruhigt Flimmern in ruhigen Bereichen; bewegte Stellen bleiben unberührt."
+  },
+  {
+   "zh": "Durağan alanlardaki titremeyi bastırır; hareketli yerlere dokunmaz",
+   "src": "qml/Oviora/ProPage.qml",
+   "tr": "Durağan alanlardaki titremeyi bastırır; hareketli yerlere dokunmaz",
+   "en": "Calms flicker in still areas; leaves moving parts alone",
+   "de": "Beruhigt Flimmern in ruhigen Bereichen; bewegte Stellen bleiben unberührt"
+  },
+  {
+   "zh": "Ekran kartı yetişemediğinde bazı karelerde NR işini atlayıp öncekini kullanır; akıcılık için biraz kaliteden verir.",
+   "src": "qml/Oviora/ProPage.qml",
+   "tr": "Ekran kartı yetişemediğinde bazı karelerde NR işini atlayıp öncekini kullanır; akıcılık için biraz kaliteden verir.",
+   "en": "When the graphics card cannot keep up, some frames skip NR and reuse the previous result, trading a little quality for smoothness.",
+   "de": "Wenn die Grafikkarte nicht hinterherkommt, überspringen einige Bilder NR und nutzen das vorige Ergebnis: etwas Qualität für mehr Flüssigkeit."
+  },
+  {
+   "zh": "Ekran kartı yetişemediğinde bazı karelerde NR işini atlayıp öncekini kullanır; akıcılık için biraz kaliteden verir",
+   "src": "qml/Oviora/ProPage.qml",
+   "tr": "Ekran kartı yetişemediğinde bazı karelerde NR işini atlayıp öncekini kullanır; akıcılık için biraz kaliteden verir",
+   "en": "When the graphics card cannot keep up, some frames skip NR and reuse the previous result, trading a little quality for smoothness",
+   "de": "Wenn die Grafikkarte nicht hinterherkommt, überspringen einige Bilder NR und nutzen das vorige Ergebnis: etwas Qualität für mehr Flüssigkeit"
+  },
+  {
+   "zh": "Seçtiğin bölgelere (ör. oyunun arayüzü) NR uygulanmaz.",
+   "src": "qml/Oviora/ProPage.qml",
+   "tr": "Seçtiğin bölgelere (ör. oyunun arayüzü) NR uygulanmaz.",
+   "en": "NR is not applied to the regions you pick (for example the game's HUD).",
+   "de": "In den gewählten Bereichen (z. B. dem HUD des Spiels) wird kein NR angewendet."
+  },
+  {
+   "zh": "Seçtiğin bölgelerde bütün görüntü işlemleri kapanır, ham görüntü görünür.",
+   "src": "qml/Oviora/ProPage.qml",
+   "tr": "Seçtiğin bölgelerde bütün görüntü işlemleri kapanır, ham görüntü görünür.",
+   "en": "In the regions you pick every picture effect is off and the raw picture shows.",
+   "de": "In den gewählten Bereichen sind alle Bildeffekte aus und das unbearbeitete Bild ist zu sehen."
+  },
+  {
+   "zh": "Seçtiğin bölgelerde bütün görüntü işlemleri kapanır, ham görüntü görünür",
+   "src": "qml/Oviora/ProPage.qml",
+   "tr": "Seçtiğin bölgelerde bütün görüntü işlemleri kapanır, ham görüntü görünür",
+   "en": "In the regions you pick every picture effect is off and the raw picture shows",
+   "de": "In den gewählten Bereichen sind alle Bildeffekte aus und das unbearbeitete Bild ist zu sehen"
+  },
+  {
+   "zh": "Gerçek karelerin arasına ara kare ekleyerek hareketi akıcılaştırır; biraz gecikme ekler.",
+   "src": "qml/Oviora/ProPage.qml",
+   "tr": "Gerçek karelerin arasına ara kare ekleyerek hareketi akıcılaştırır; biraz gecikme ekler.",
+   "en": "Adds in-between frames between the real ones so motion looks smoother; adds a little latency.",
+   "de": "Fügt Zwischenbilder zwischen die echten Bilder ein, damit Bewegung flüssiger wirkt; erhöht die Latenz etwas."
+  },
+  {
+   "zh": "Gerçek karelerin arasına ara kare ekleyerek hareketi akıcılaştırır; biraz gecikme ekler",
+   "src": "qml/Oviora/ProPage.qml",
+   "tr": "Gerçek karelerin arasına ara kare ekleyerek hareketi akıcılaştırır; biraz gecikme ekler",
+   "en": "Adds in-between frames between the real ones so motion looks smoother; adds a little latency",
+   "de": "Fügt Zwischenbilder zwischen die echten Bilder ein, damit Bewegung flüssiger wirkt; erhöht die Latenz etwas"
+  },
+  {
+   "zh": "Gelişmiş",
+   "src": "qml/Oviora/StreamMenu.qml",
+   "tr": "Gelişmiş",
+   "en": "Advanced",
+   "de": "Erweitert"
+  },
+  {
+   "zh": "Ekran kartıyla görüntüyü tek tek iyileştiren işlemler. Her biri ekran kartını daha çok çalıştırır; emin değilsen yukarıdaki kalite seçeneklerinden birini kullan.",
+   "src": "qml/Oviora/StreamMenu.qml",
+   "tr": "Ekran kartıyla görüntüyü tek tek iyileştiren işlemler. Her biri ekran kartını daha çok çalıştırır; emin değilsen yukarıdaki kalite seçeneklerinden birini kullan.",
+   "en": "Effects that improve the picture one by one on the graphics card. Each one works the card harder; if you are not sure, use one of the quality choices above.",
+   "de": "Effekte, die das Bild einzeln mit der Grafikkarte verbessern. Jeder fordert die Grafikkarte mehr; wenn du unsicher bist, nimm eine der Qualitätsstufen oben."
+  },
+  {
+   "zh": "Altyazı önizlemesi",
+   "src": "qml/Oviora/SubtitleSettingsDialog.qml",
+   "tr": "Altyazı önizlemesi",
+   "en": "Subtitle preview",
+   "de": "Untertitelvorschau"
+  },
+  {
+   "zh": "Değişiklikler burada hemen görünür",
+   "src": "qml/Oviora/SubtitleSettingsDialog.qml",
+   "tr": "Değişiklikler burada hemen görünür",
+   "en": "Changes show here at once",
+   "de": "Änderungen erscheinen hier sofort"
+  },
+  {
+   "zh": "Doğru",
+   "src": "qml/Oviora/SubtitleFixDialog.qml",
+   "tr": "Doğru",
+   "en": "Correct",
+   "de": "Richtig"
+  },
+  {
+   "zh": "Yanlış",
+   "src": "qml/Oviora/SubtitleFixDialog.qml",
+   "tr": "Yanlış",
+   "en": "Wrong",
+   "de": "Falsch"
+  },
+  {
+   "zh": "Arayüz gözden geçirme yöntemi: <a href=\"https://github.com/heydamir/unslop\">unslop</a> — Damir Sokolovsky (@heydamir), CC BY 4.0",
+   "src": "qml/Oviora/ayar/AboutCard.qml",
+   "tr": "Arayüz gözden geçirme yöntemi: <a href=\"https://github.com/heydamir/unslop\">unslop</a> — Damir Sokolovsky (@heydamir), CC BY 4.0",
+   "en": "Interface review method: <a href=\"https://github.com/heydamir/unslop\">unslop</a> — Damir Sokolovsky (@heydamir), CC BY 4.0",
+   "de": "Methode der Oberflächenprüfung: <a href=\"https://github.com/heydamir/unslop\">unslop</a> — Damir Sokolovsky (@heydamir), CC BY 4.0"
   }
  ]
 }

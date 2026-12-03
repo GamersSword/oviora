@@ -7,18 +7,19 @@ Rectangle {
     property string text: ""
     Layout.fillWidth: true
     Layout.topMargin: 8
-    implicitHeight: noteText.implicitHeight + 18
-    radius: 9
-    color: Qt.rgba(0.961, 0.784, 0.294, 0.06)
+    implicitHeight: noteText.implicitHeight + 24
+    radius: Tema.radiusControl
+    color: Tema.surface2
+    border.color: Tema.line
     Text {
         textFormat: Text.PlainText
         id: noteText
         anchors.fill: parent
-        anchors.margins: 9
+        anchors.margins: 12
         text: parent.text
-        color: Theme.t2
-        font.family: Theme.fontUi
-        font.pixelSize: Theme.fsSmall
+        color: Tema.muted
+        font.family: Tema.body
+        font.pixelSize: Tema.smallSize
         wrapMode: Text.WordWrap
     }
 }

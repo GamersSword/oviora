@@ -22,10 +22,10 @@ SettingsPage {
 
     SettingsCard {
         title: qsTr("Kumanda")
-        description: oviora.ps5.controller ? qsTr("Bilgisayara bağlı bir kumanda var.") : qsTr("Bilgisayara bağlı kumanda bulunamadı. DualSense'i kabloyla ya da Bluetooth ile bağla.")
+        description: oviora.ps5.controller ? qsTr("Bilgisayara bağlı bir kumanda var") : qsTr("Bilgisayara bağlı kumanda bulunamadı. DualSense'i kabloyla ya da Bluetooth ile bağla.")
         SettingRow {
             title: qsTr("Jiroskop")
-            help: oviora.ps5.gyro ? qsTr("Kullanılabilir.") : qsTr("Bu kumandada yok ya da kullanılamıyor.")
+            help: oviora.ps5.gyro ? qsTr("Kullanılabilir") : qsTr("Bu kumandada yok ya da kullanılamıyor")
             PillButton {
                 text: oviora.ps5.calibrating ? qsTr("Ayarlanıyor…") : qsTr("Ayarla")
                 enabled: oviora.ps5.gyro === true && !oviora.ps5.calibrating
@@ -34,7 +34,7 @@ SettingsPage {
         }
         SettingRow {
             title: qsTr("Yalnız izle")
-            help: qsTr("Bilgisayardaki kumanda PS5'e gönderilmez; oyunu PS5'in kendi kumandasıyla oynarsın.")
+            help: qsTr("Bilgisayardaki kumanda PS5'e gönderilmez; oyunu PS5'in kendi kumandasıyla oynarsın")
             Toggle {
                 checked: oviora.ps5.viewOnly === true
                 onToggled: oviora.ps5Set("viewOnly", checked)
@@ -64,10 +64,10 @@ SettingsPage {
         SettingRow {
             title: qsTr("Kumandanın tuşlarını eşle")
             help: page.padChanged > 0
-                ? qsTr("%1 tuş başka bir tuşa eşlendi.").arg(page.padChanged)
+                ? qsTr("%1 tuş başka bir tuşa eşlendi").arg(page.padChanged)
                 : qsTr("Bir kutuya tıkla, sonra kumandada o DualSense tuşunun yerine geçecek tuşa bas")
             RowLayout {
-                spacing: 10
+                spacing: 12
                 PillButton {
                     id: changeMapping
                     text: qsTr("Eşle")
@@ -85,14 +85,14 @@ SettingsPage {
         SettingRow {
             visible: false
             title: qsTr("Tuşları yerine göre kullan")
-            help: qsTr("Nintendo düzenindeki kumandalarda tuşlar üstündeki harfe göre değil, durduğu yere göre çalışır.")
+            help: qsTr("Nintendo düzenindeki kumandalarda tuşlar üstündeki harfe göre değil, durduğu yere göre çalışır")
             Toggle {
                 checked: false
             }
         }
         SettingRow {
             title: qsTr("Pencere arkadayken de dinle")
-            help: qsTr("Oviora öne alınmamışken de kumanda tuşları konsola gider.")
+            help: qsTr("Oviora öne alınmamışken de kumanda tuşları konsola gider")
             Toggle {
                 checked: oviora.preferences.padBackground !== false
                 onToggled: oviora.setPreference("padBackground", checked)
@@ -143,7 +143,7 @@ SettingsPage {
 
     SettingsCard {
         title: qsTr("Titreşim")
-        description: qsTr("Oyunların gönderdiği titreşimin kumandanda ne kadar güçlü hissedileceği.")
+        description: qsTr("Oyunların gönderdiği titreşimin kumandanda ne kadar güçlü hissedileceği")
 
         SettingRow {
             title: qsTr("Titreşim gücü")
@@ -174,14 +174,14 @@ SettingsPage {
             title: qsTr("Steam Deck")
             SettingRow {
                 title: qsTr("Steam Deck dokunsal geri bildirim")
-                help: qsTr("Steam Deck'te gerçek dokunsal titreşim; daha iyi hissedilir ama daha gürültülüdür.")
+                help: qsTr("Steam Deck'te gerçek dokunsal titreşim; daha iyi hissedilir ama daha gürültülüdür")
                 Toggle {
                     checked: false
                 }
             }
             SettingRow {
                 title: qsTr("Steam Deck dik tutuluyor")
-                help: qsTr("Hareket algılayıcıları Steam Deck dik tutuluyormuş gibi okunur.")
+                help: qsTr("Hareket algılayıcıları Steam Deck dik tutuluyormuş gibi okunur")
                 Toggle {
                     checked: false
                 }
@@ -193,7 +193,7 @@ SettingsPage {
     SettingsCard {
         visible: false
         title: qsTr("Yön tuşlarıyla dokunmatik yüzey")
-        description: qsTr("Dokunmatik yüzeyi olmayan kumandalar için: bir tuş kombinasyonuyla yön tuşları, yüzeyde parmak kaydırmaya dönüşür.")
+        description: qsTr("Dokunmatik yüzeyi olmayan kumandalar için: bir tuş kombinasyonuyla yön tuşları, yüzeyde parmak kaydırmaya dönüşür")
 
         SettingRow {
             title: qsTr("Kullan")
@@ -204,10 +204,10 @@ SettingsPage {
         SettingRow {
             stacked: true
             title: qsTr("Açıp kapatan tuşlar")
-            help: qsTr("Varsayılan: L1 + R1 + yön yukarı.")
+            help: qsTr("Varsayılan: L1 + R1 + yön yukarı")
             RowLayout {
                 width: parent.width
-                spacing: 10
+                spacing: 12
                 Repeater {
                     model: 4
                     delegate: Dropdown {

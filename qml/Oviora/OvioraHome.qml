@@ -6,9 +6,10 @@ import QtQuick.Controls.Basic as Basic
 import "ayar"
 
 
-// Home of a platform package: nothing works before signing in. Then a greeting, the PS5s this
-// account can reach as plain rows under two quiet section labels ("PSN üzerinden", "Bu ağda"), and
-// friends with sharing in a quiet column on the right. Colours and faces come from Tema.
+// Home of a platform package: nothing works before signing in. Then "Konsollarım" (no greeting), the
+// PS5s this account can reach as rows with the light bar under two quiet section labels ("PSN
+// üzerinden", "Bu ağda"), and friends with sharing in a quiet column on the right. Colours, faces,
+// corners and motion come from Tema. One filled violet button on the screen: the first free PS5's "Oyna".
 Pane {
     id: home
     padding: 0
@@ -177,6 +178,27 @@ Pane {
         return (name || "").trim();
     }
 
+    // The one filled button of the home screen: the "Oyna" of the first PS5 that can be played now
+    // ("psn:<duid>" or "lan:<key>"); "" when none (then "PSN hesabını bağla" is the primary action)
+    readonly property string primaryKey: {
+        if (server.sessionState != "idle")
+            return "";
+        for (const g of ps5Groups(server.available))
+            for (const c of g.rows)
+                if (c && !(c.busy || "").length && c.open_now !== false)
+                    return "psn:" + c.duid;
+        let resting = "";
+        for (const h of (oviora.lanConsoles || [])) {
+            if (!h || !h.display || !(!h.duid || h.discovered) || !h.discovered)
+                continue;
+            if (h.state == "ready")
+                return "lan:" + h.key;
+            if (!resting.length && h.state == "standby")
+                resting = "lan:" + h.key;
+        }
+        return resting;
+    }
+
     // My console with this duid, from the account view
     function myConsole(duid) {
         for (const c of (server.consoles || []))
@@ -291,7 +313,8 @@ Pane {
     function groupUnreadOf(id) { return (msgs.groupUnread && msgs.groupUnread[String(id)]) || 0; }
 
     // ── Pieces ───────────────────────────────────────────────────────────
-    // kind: "primary" (purple fill, the main action of a row), "secondary" (outlined), "quiet" (text only)
+    // kind: "primary" (the one violet fill of a screen), "secondary" (surface with a hairline),
+    // "quiet" (text only), "selected" (a chosen chip: a soft accent step, not a second fill)
     component TextButton: AbstractButton {
         id: tb
         property string kind: "secondary"
@@ -301,18 +324,23 @@ Pane {
         property color tone: kind === "quiet" ? Tema.muted : Tema.text
         focusPolicy: Qt.NoFocus
         hoverEnabled: true
-        implicitHeight: large ? 52 : (compact ? 32 : 40)
-        implicitWidth: label.implicitWidth + (kind === "quiet" ? (compact ? 16 : 20) : (large ? 56 : (compact ? 28 : 36)))
+        implicitHeight: large ? 48 : (compact ? 32 : 40)
+        implicitWidth: label.implicitWidth + (kind === "quiet" ? (compact ? 16 : 20) : (large ? 48 : (compact ? 24 : 32)))
         background: Rectangle {
-            radius: height / 2
+            radius: Tema.radiusControl
             opacity: tb.enabled ? 1 : 0.45
             color: {
                 if (tb.kind === "primary")
                     return tb.down ? Tema.accentDown : (tb.hovered ? Tema.accentHover : Tema.accent);
+                if (tb.kind === "selected")
+                    return Tema.accentSoft;
+                if (tb.kind === "secondary")
+                    return tb.down ? Tema.line : (tb.hovered ? Tema.surface2 : Tema.surface);
                 return tb.down ? Tema.line : (tb.hovered ? Tema.surface2 : "transparent");
             }
-            border.width: tb.kind === "secondary" ? 1 : 0
-            border.color: tb.hovered ? Tema.lineStrong : Tema.line
+            border.width: tb.kind === "secondary" || tb.kind === "selected" ? 1 : 0
+            border.color: tb.kind === "selected" ? Tema.accent : (tb.hovered ? Tema.lineStrong : Tema.line)
+            Behavior on color { ColorAnimation { duration: Theme.d(Tema.fast) } }
         }
         contentItem: Label {
             textFormat: Text.PlainText
@@ -321,8 +349,9 @@ Pane {
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
             font.family: Tema.body
-            font.pixelSize: tb.large ? 17 : (tb.compact ? 14 : 15)
-            font.weight: tb.kind === "quiet" ? Font.Medium : Font.DemiBold
+            font.pixelSize: tb.large ? Tema.leadSize : (tb.compact ? Tema.smallSize : Tema.bodySize)
+            font.weight: Font.Medium
+            font.variableAxes: Tema.mediumAxes
             color: tb.kind === "primary" ? Tema.inkOnAccent : (tb.kind === "quiet" && tb.hovered ? Tema.text : tb.tone)
             opacity: tb.enabled ? 1 : 0.55
         }
@@ -332,15 +361,15 @@ Pane {
     component Field: Basic.TextField {
         Layout.fillWidth: true
         font.family: Tema.body
-        font.pixelSize: 17
+        font.pixelSize: Tema.leadSize
         color: Tema.text
         placeholderTextColor: Tema.faint
         selectionColor: Tema.accent
         selectedTextColor: Tema.inkOnAccent
         leftPadding: 16
         rightPadding: 16
-        topPadding: 13
-        bottomPadding: 13
+        topPadding: 12
+        bottomPadding: 12
         background: Rectangle {
             radius: Tema.radiusInput
             color: Tema.surface2
@@ -349,7 +378,7 @@ Pane {
         }
     }
 
-    // A quiet section label with a small "?" that explains it on hover
+    // A quiet section label; a small line icon after it explains the section on hover
     component SectionLabel: RowLayout {
         id: sl
         property string text
@@ -360,32 +389,28 @@ Pane {
             text: sl.text
             font.family: Tema.body
             font.pixelSize: Tema.labelSize
-            font.weight: Font.DemiBold
+            font.weight: Font.Medium
+            font.variableAxes: Tema.mediumAxes
             color: Tema.muted
         }
-        Rectangle {
+        Item {
             visible: sl.info.length > 0
-            implicitWidth: 18
-            implicitHeight: 18
-            radius: 9
-            color: infoHover.hovered ? Tema.surface2 : "transparent"
-            border.color: infoHover.hovered ? Tema.lineStrong : Tema.line
-            Label {
-                textFormat: Text.PlainText
+            implicitWidth: 16
+            implicitHeight: 16
+            VIcon {
                 anchors.centerIn: parent
-                text: "?"
-                font.family: Tema.body
-                font.pixelSize: 11
-                font.weight: Font.DemiBold
-                color: Tema.muted
+                name: "help"
+                size: 16
+                strokeWidth: 1.6
+                color: infoHover.hovered ? Tema.muted : Tema.faint
             }
             HoverHandler { id: infoHover }
             ToolTip {
                 visible: infoHover.hovered
                 delay: 150
-                x: 26
-                y: -6
-                width: Math.min(360, infoText.implicitWidth + 28)
+                x: 24
+                y: -8
+                width: Math.min(360, infoText.implicitWidth + 24)
                 padding: 12
                 contentItem: Text {
                     textFormat: Text.PlainText
@@ -393,12 +418,12 @@ Pane {
                     text: sl.info
                     wrapMode: Text.WordWrap
                     font.family: Tema.body
-                    font.pixelSize: 14
-                    lineHeight: 1.25
+                    font.pixelSize: Tema.smallSize
+                    lineHeight: 1.3
                     color: Tema.text
                 }
                 background: Rectangle {
-                    radius: 10
+                    radius: Tema.radiusControl
                     color: Tema.surface2
                     border.color: Tema.lineStrong
                 }
@@ -406,18 +431,12 @@ Pane {
         }
     }
 
-    // State line under a console's name: a small light and a few words
+    // State line under a console's name: a few words (the light bar on the left shows the state)
     component StateLine: RowLayout {
         id: st
         property color tone: Tema.muted
         property string text
         spacing: 8
-        Rectangle {
-            implicitWidth: 7
-            implicitHeight: 7
-            radius: 3.5
-            color: st.tone
-        }
         Label {
             textFormat: Text.PlainText
             Layout.fillWidth: true
@@ -429,24 +448,62 @@ Pane {
         }
     }
 
-    // One console: glyph in its state colour, name and state, actions at the end
+    // The signature: a 4 px light on the left edge of a PS5 row, as the PS5's own light reads in a
+    // dark room. White on and free, amber resting, a slow violet pulse while someone plays (still
+    // under reduced motion), grey when it cannot be played now. Used on PS5 rows only.
+    component LightBar: Rectangle {
+        id: lb
+        property string state: "off"
+        width: Tema.lightBarWidth
+        radius: 2
+        color: Tema.lightColor(lb.state)
+        Behavior on color { ColorAnimation { duration: Theme.d(Tema.enter) } }
+        SequentialAnimation on opacity {
+            running: lb.state === "playing" && lb.visible && !Theme.reduced
+            loops: Animation.Infinite
+            onRunningChanged: if (!running) lb.opacity = 1
+            NumberAnimation { to: 0.35; duration: Tema.lightBarPulse / 2; easing.type: Easing.InOutQuad }
+            NumberAnimation { to: 1; duration: Tema.lightBarPulse / 2; easing.type: Easing.InOutQuad }
+        }
+    }
+
+    // One console: a card with the light bar, the PS5 picture, name and state, actions at the end
     component ConsoleRow: Item {
         id: cr
         property color tone: Tema.muted
+        // the light bar: "on", "rest", "playing" or "off"
+        property string light: "off"
         property string name
         property string stateText
         // small grey words right after the name (the PSN account of my own PS5), "" for none
         property string nameNote
         default property alias actions: actionRow.data
         Layout.fillWidth: true
-        implicitHeight: 78
+        implicitHeight: 96
 
+        Rectangle {
+            anchors.fill: parent
+            anchors.topMargin: 8
+            anchors.bottomMargin: 8
+            radius: Tema.radiusCard
+            color: Tema.surface
+            border.color: Tema.line
+            LightBar {
+                anchors.left: parent.left
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                anchors.topMargin: 16
+                anchors.bottomMargin: 16
+                state: cr.light
+            }
+        }
         KonsolSimge {
             id: crGlyph
             anchors.left: parent.left
+            anchors.leftMargin: 24
             anchors.verticalCenter: parent.verticalCenter
-            width: 64
-            height: 18
+            width: 72
+            height: 20
             tone: cr.tone
         }
         ColumnLayout {
@@ -454,10 +511,10 @@ Pane {
                 left: crGlyph.right
                 right: actionRow.left
                 verticalCenter: parent.verticalCenter
-                leftMargin: 18
+                leftMargin: 20
                 rightMargin: 16
             }
-            spacing: 3
+            spacing: 4
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 12
@@ -469,9 +526,10 @@ Pane {
                     Layout.alignment: Qt.AlignBaseline
                     text: cr.name
                     elide: Text.ElideRight
-                    font.family: Tema.body
-                    font.pixelSize: 18
+                    font.family: Tema.display
+                    font.pixelSize: Tema.leadSize
                     font.weight: Font.DemiBold
+                    font.variableAxes: Tema.headingAxes
                     color: Tema.text
                 }
                 Label {
@@ -495,18 +553,9 @@ Pane {
         RowLayout {
             id: actionRow
             anchors.right: parent.right
+            anchors.rightMargin: 20
             anchors.verticalCenter: parent.verticalCenter
             spacing: 8
-        }
-        // rows are separated by hairlines; the first one also parts the list from its label
-        Rectangle {
-            anchors {
-                left: parent.left
-                right: parent.right
-                top: parent.top
-            }
-            height: 1
-            color: Tema.line
         }
     }
 
@@ -584,9 +633,9 @@ Pane {
         TextButton {
             visible: !pa.canQueue && !(home.server.sessionState == "waiting" && home.server.sessionDuid == pa.c.duid)
             compact: pa.compact
-            kind: pa.taken ? "secondary" : "primary"
+            kind: !pa.taken && home.primaryKey === "psn:" + pa.c.duid ? "primary" : "secondary"
             enabled: !pa.taken && home.server.sessionState == "idle"
-            text: pa.taken ? qsTr("Dolu") : ((pa.c.turn > 0) ? qsTr("Bağlan (sıra sende)") : qsTr("Bağlan"))
+            text: pa.taken ? qsTr("Dolu") : ((pa.c.turn > 0) ? qsTr("Oyna (sıra sende)") : qsTr("Oyna"))
             onClicked: {
                 const h = pa.c.host;
                 const d = pa.c.duid;
@@ -603,6 +652,7 @@ Pane {
         readonly property bool here: home.server.sessionDuid == c.duid
         readonly property bool taken: (c.busy || "").length > 0
         tone: taken && !here ? Tema.warm : Tema.ok
+        light: taken || here ? "playing" : (c.open_now === false ? "off" : "on")
         name: c.name || ""
         nameNote: home.psnOf(c)
         stateText: home.psnStateLine(c, home.psnStateWord(c), c.app)
@@ -642,8 +692,24 @@ Pane {
             return null;
         }
         Layout.fillWidth: true
-        implicitHeight: pcHead.height + pcSubs.implicitHeight + 12
+        implicitHeight: pcHead.height + pcSubs.implicitHeight + 24
 
+        Rectangle {
+            anchors.fill: parent
+            anchors.topMargin: 8
+            anchors.bottomMargin: 8
+            radius: Tema.radiusCard
+            color: Tema.surface
+            border.color: Tema.line
+            LightBar {
+                anchors.left: parent.left
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                anchors.topMargin: 16
+                anchors.bottomMargin: 16
+                state: pc.taken || pc.here ? "playing" : "on"
+            }
+        }
         Item {
             id: pcHead
             anchors {
@@ -651,14 +717,15 @@ Pane {
                 right: parent.right
                 top: parent.top
             }
-            height: 70
+            height: 84
             KonsolSimge {
                 id: pcGlyph
                 anchors.left: parent.left
+                anchors.leftMargin: 24
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.verticalCenterOffset: 4
-                width: 64
-                height: 18
+                width: 72
+                height: 20
                 tone: pc.taken && !pc.here ? Tema.warm : Tema.ok
             }
             ColumnLayout {
@@ -667,10 +734,10 @@ Pane {
                     right: pcHeadActions.left
                     verticalCenter: parent.verticalCenter
                     verticalCenterOffset: 4
-                    leftMargin: 18
+                    leftMargin: 20
                     rightMargin: 16
                 }
-                spacing: 3
+                spacing: 4
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 12
@@ -682,9 +749,10 @@ Pane {
                         Layout.alignment: Qt.AlignBaseline
                         text: home.ps5Title(pc.rows)
                         elide: Text.ElideRight
-                        font.family: Tema.body
-                        font.pixelSize: 18
+                        font.family: Tema.display
+                        font.pixelSize: Tema.leadSize
                         font.weight: Font.DemiBold
+                        font.variableAxes: Tema.headingAxes
                         color: Tema.text
                     }
                     Label {
@@ -707,6 +775,7 @@ Pane {
             RowLayout {
                 id: pcHeadActions
                 anchors.right: parent.right
+                anchors.rightMargin: 20
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.verticalCenterOffset: 4
                 spacing: 8
@@ -728,7 +797,8 @@ Pane {
                 left: parent.left
                 right: parent.right
                 top: pcHead.bottom
-                leftMargin: 82
+                leftMargin: 116
+                rightMargin: 20
             }
             spacing: 0
             Repeater {
@@ -756,7 +826,7 @@ Pane {
                             right: parent.right
                             verticalCenter: parent.verticalCenter
                         }
-                        spacing: 10
+                        spacing: 12
                         Label {
                             textFormat: Text.PlainText
                             Layout.fillWidth: true
@@ -766,7 +836,7 @@ Pane {
                             text: sub.modelData.name
                             elide: Text.ElideRight
                             font.family: Tema.body
-                            font.pixelSize: 15
+                            font.pixelSize: Tema.bodySize
                             font.weight: Font.Medium
                             color: Tema.text
                         }
@@ -803,26 +873,16 @@ Pane {
                 }
             }
         }
-        // Parted from the rows around it by a hairline, as a plain row
-        Rectangle {
-            anchors {
-                left: parent.left
-                right: parent.right
-                top: parent.top
-            }
-            height: 1
-            color: Tema.line
-        }
     }
 
     // A plain sentence where a list is empty
     component EmptyNote: Label {
         Layout.fillWidth: true
-        Layout.topMargin: 10
-        Layout.bottomMargin: 6
+        Layout.topMargin: 8
+        Layout.bottomMargin: 8
         wrapMode: Text.WordWrap
         font.family: Tema.body
-        font.pixelSize: 15
+        font.pixelSize: Tema.bodySize
         lineHeight: 1.3
         color: Tema.muted
     }
@@ -836,14 +896,14 @@ Pane {
             right: parent.right
             leftMargin: 56
             rightMargin: 40
-            topMargin: 26
+            topMargin: 24
         }
         height: 48
-        spacing: 10
+        spacing: 8
 
         OvioraMark {
-            Layout.preferredWidth: 30
-            Layout.preferredHeight: 30
+            Layout.preferredWidth: 28
+            Layout.preferredHeight: 28
         }
         Label {
             textFormat: Text.PlainText
@@ -851,8 +911,9 @@ Pane {
             font.family: Tema.display
             font.pixelSize: 24
             font.weight: Font.DemiBold
-            font.letterSpacing: -0.5
+            font.letterSpacing: -0.48
             color: Tema.text
+            font.variableAxes: Tema.headingAxes
         }
         Item { Layout.fillWidth: true }
         // Notifications: recent events, a count of the unseen ones
@@ -877,9 +938,9 @@ Pane {
                 anchors.top: parent.top
                 anchors.rightMargin: -10
                 anchors.topMargin: -2
-                width: Math.max(18, badge.implicitWidth + 8)
-                height: 18
-                radius: 9
+                width: Math.max(16, badge.implicitWidth + 8)
+                height: 16
+                radius: 8
                 color: Tema.accent
                 Label {
                     textFormat: Text.PlainText
@@ -888,7 +949,7 @@ Pane {
                     text: home.server.unreadCount > 9 ? "9+" : home.server.unreadCount
                     font.family: Tema.body
                     font.pixelSize: 11
-                    font.weight: Font.DemiBold
+                    font.weight: Font.Medium
                     color: Tema.inkOnAccent
                 }
             }
@@ -930,7 +991,8 @@ Pane {
                         text: qsTr("Bildirimler")
                         font.family: Tema.body
                         font.pixelSize: Tema.labelSize
-                        font.weight: Font.DemiBold
+                        font.weight: Font.Medium
+                        font.variableAxes: Tema.mediumAxes
                         color: Tema.muted
                     }
                     Label {
@@ -938,7 +1000,7 @@ Pane {
                         visible: home.server.notifications.length == 0
                         Layout.fillWidth: true
                         wrapMode: Text.WordWrap
-                        text: qsTr("Henüz bildirim yok.")
+                        text: qsTr("Henüz bildirim yok")
                         font.family: Tema.body
                         font.pixelSize: 15
                         color: Tema.muted
@@ -964,7 +1026,8 @@ Pane {
                                     elide: Text.ElideRight
                                     font.family: Tema.body
                                     font.pixelSize: 15
-                                    font.weight: Font.DemiBold
+                                    font.weight: Font.Medium
+                                    font.variableAxes: Tema.mediumAxes
                                     color: Tema.text
                                 }
                                 Label {
@@ -1042,7 +1105,8 @@ Pane {
                         text: qsTr("Oturum geçmişim")
                         font.family: Tema.body
                         font.pixelSize: Tema.labelSize
-                        font.weight: Font.DemiBold
+                        font.weight: Font.Medium
+                        font.variableAxes: Tema.mediumAxes
                         color: Tema.muted
                     }
                     Label {
@@ -1050,7 +1114,7 @@ Pane {
                         Layout.fillWidth: true
                         Layout.bottomMargin: 8
                         wrapMode: Text.WordWrap
-                        text: qsTr("Arkadaşlarının PS5'lerinde oynadıkların ve senin PS5'inde oynayanlar, son 180 gün.")
+                        text: qsTr("Arkadaşlarının PS5'lerinde oynadıkların ve senin PS5'inde oynayanlar, son 180 gün")
                         font.family: Tema.body
                         font.pixelSize: 13
                         color: Tema.faint
@@ -1060,7 +1124,7 @@ Pane {
                         visible: !home.server.historyLoading && home.server.history.length == 0
                         Layout.fillWidth: true
                         wrapMode: Text.WordWrap
-                        text: qsTr("Henüz bir oturum yok.")
+                        text: qsTr("Henüz bir oturum yok")
                         font.family: Tema.body
                         font.pixelSize: 15
                         color: Tema.muted
@@ -1091,7 +1155,8 @@ Pane {
                                         : qsTr("Kendi PS5'inde oynadın")
                                     font.family: Tema.body
                                     font.pixelSize: 15
-                                    font.weight: Font.DemiBold
+                                    font.weight: Font.Medium
+                                    font.variableAxes: Tema.mediumAxes
                                     color: Tema.text
                                 }
                                 Label {
@@ -1143,19 +1208,20 @@ Pane {
         // Who is signed in: the first letter in the brand colour
         Rectangle {
             visible: home.signedIn
-            Layout.leftMargin: 10
-            implicitWidth: 34
-            implicitHeight: 34
-            radius: 17
-            color: Tema.accent
+            Layout.leftMargin: 8
+            implicitWidth: 32
+            implicitHeight: 32
+            radius: 16
+            color: Tema.surface2
+            border.color: Tema.lineStrong
             Label {
                 textFormat: Text.PlainText
                 anchors.centerIn: parent
                 text: home.streamerMode ? "•" : home.initials(home.server.user).substring(0, 1)
                 font.family: Tema.body
-                font.pixelSize: 15
-                font.weight: Font.DemiBold
-                color: Tema.inkOnAccent
+                font.pixelSize: Tema.smallSize
+                font.weight: Font.Medium
+                color: Tema.text
             }
         }
     }
@@ -1213,7 +1279,7 @@ Pane {
             border.color: Tema.lineStrong
         }
         contentItem: ColumnLayout {
-            spacing: 10
+            spacing: 12
             RowLayout {
                 Layout.fillWidth: true
                 Label {
@@ -1222,9 +1288,10 @@ Pane {
                     text: msgs.chatTitle
                     elide: Text.ElideRight
                     font.family: Tema.display
-                    font.pixelSize: 26
-                    font.weight: Font.ExtraBold
+                    font.pixelSize: 20
+                    font.weight: Font.DemiBold
                     color: Tema.text
+                    font.variableAxes: Tema.headingAxes
                 }
                 // A group: its members and tools; the safety code is compared in each member's own chat
                 TextButton {
@@ -1268,7 +1335,7 @@ Pane {
                     textFormat: Text.PlainText
                     id: keyWarn
                     anchors.fill: parent
-                    anchors.margins: 10
+                    anchors.margins: 12
                     wrapMode: Text.WordWrap
                     text: msgs.chatIsGroup
                         ? qsTr("Grupta %1 için güvenlik anahtarı değişti. Yeni bir cihaz kurmuş olabilir; emin olmak için güvenlik kodunu onunla birebir sohbetinizde karşılaştır.").arg(msgs.chatKeyChangedNames.join(", "))
@@ -1300,7 +1367,7 @@ Pane {
                     text: {
                         msgs.chat;	// refresh with the keys
                         const c = msgs.safetyCode(msgs.chatWith);
-                        return c.length ? c : qsTr("Anahtar henüz alınmadı.");
+                        return c.length ? c : qsTr("Anahtar henüz alınmadı");
                     }
                     font.family: "Consolas"
                     font.pixelSize: 20
@@ -1393,7 +1460,7 @@ Pane {
                         border.color: Tema.lineStrong
                     }
                     contentItem: ColumnLayout {
-                        spacing: 10
+                        spacing: 12
                         RowLayout {
                             Layout.fillWidth: true
                             Label {
@@ -1402,9 +1469,10 @@ Pane {
                                 text: groupPopup.group.name || ""
                                 elide: Text.ElideRight
                                 font.family: Tema.display
-                                font.pixelSize: 26
-                                font.weight: Font.ExtraBold
+                                font.pixelSize: 20
+                                font.weight: Font.DemiBold
                                 color: Tema.text
+                                font.variableAxes: Tema.headingAxes
                             }
                             TextButton {
                                 kind: "quiet"
@@ -1457,9 +1525,9 @@ Pane {
                                 placeholderText: qsTr("Grubun adı")
                                 maximumLength: 40
                                 font.pixelSize: 15
-                                topPadding: 9
-                                bottomPadding: 9
-                                leftPadding: 14
+                                topPadding: 8
+                                bottomPadding: 8
+                                leftPadding: 16
                                 onAccepted: renameSave.clicked()
                             }
                             TextButton {
@@ -1488,7 +1556,7 @@ Pane {
                             }
                             EmptyNote {
                                 visible: groupPopup.candidates.length === 0
-                                text: qsTr("Bütün arkadaşların zaten bu grupta.")
+                                text: qsTr("Bütün arkadaşların zaten bu grupta")
                             }
                             Repeater {
                                 model: groupPopup.candidates
@@ -1503,7 +1571,8 @@ Pane {
                                         elide: Text.ElideRight
                                         font.family: Tema.body
                                         font.pixelSize: 15
-                                        font.weight: Font.DemiBold
+                                        font.weight: Font.Medium
+                                        font.variableAxes: Tema.mediumAxes
                                         color: Tema.text
                                     }
                                     TextButton {
@@ -1543,8 +1612,8 @@ Pane {
                                     anchors.fill: parent
                                     spacing: 12
                                     Rectangle {
-                                        implicitWidth: 30
-                                        implicitHeight: 30
+                                        implicitWidth: 32
+                                        implicitHeight: 32
                                         radius: 15
                                         color: Tema.surface2
                                         border.color: Tema.line
@@ -1554,7 +1623,8 @@ Pane {
                                             text: home.initials(memberRow.modelData.name)
                                             font.family: Tema.body
                                             font.pixelSize: 11
-                                            font.weight: Font.DemiBold
+                                            font.weight: Font.Medium
+                                            font.variableAxes: Tema.mediumAxes
                                             color: Tema.text
                                         }
                                         Rectangle {
@@ -1582,7 +1652,8 @@ Pane {
                                                 elide: Text.ElideRight
                                                 font.family: Tema.body
                                                 font.pixelSize: 15
-                                                font.weight: Font.DemiBold
+                                                font.weight: Font.Medium
+                                                font.variableAxes: Tema.mediumAxes
                                                 color: Tema.text
                                             }
                                             Label {
@@ -1592,7 +1663,8 @@ Pane {
                                                 text: qsTr("yönetici")
                                                 font.family: Tema.body
                                                 font.pixelSize: 12
-                                                font.weight: Font.DemiBold
+                                                font.weight: Font.Medium
+                                                font.variableAxes: Tema.mediumAxes
                                                 color: Tema.accentText
                                             }
                                             Item { Layout.fillWidth: true }
@@ -1621,7 +1693,7 @@ Pane {
                         }
                         RowLayout {
                             Layout.fillWidth: true
-                            Layout.topMargin: 6
+                            Layout.topMargin: 8
                             spacing: 8
                             TextButton {
                                 kind: "primary"
@@ -1696,9 +1768,10 @@ Pane {
                             textFormat: Text.PlainText
                             text: qsTr("Grup kur")
                             font.family: Tema.display
-                            font.pixelSize: 26
-                            font.weight: Font.ExtraBold
+                            font.pixelSize: 20
+                            font.weight: Font.DemiBold
                             color: Tema.text
+                            font.variableAxes: Tema.headingAxes
                         }
                         Label {
                             textFormat: Text.PlainText
@@ -1715,9 +1788,9 @@ Pane {
                             placeholderText: qsTr("Grubun adı")
                             maximumLength: 40
                             font.pixelSize: 15
-                            topPadding: 10
-                            bottomPadding: 10
-                            leftPadding: 14
+                            topPadding: 12
+                            bottomPadding: 12
+                            leftPadding: 16
                         }
                         SectionLabel {
                             Layout.topMargin: 4
@@ -1777,7 +1850,8 @@ Pane {
                                         elide: Text.ElideRight
                                         font.family: Tema.body
                                         font.pixelSize: 15
-                                        font.weight: Font.DemiBold
+                                        font.weight: Font.Medium
+                                        font.variableAxes: Tema.mediumAxes
                                         color: Tema.text
                                     }
                                     Label {
@@ -1797,7 +1871,7 @@ Pane {
                             Layout.fillWidth: true
                             wrapMode: Text.WordWrap
                             text: groupCreatePopup.tooMany
-                                ? qsTr("Bir grupta en çok %1 kişi olabilir (sen dahil).").arg(home.server.groupMembersMax)
+                                ? qsTr("Bir grupta en çok %1 kişi olabilir (sen dahil)").arg(home.server.groupMembersMax)
                                 : qsTr("%1 arkadaş seçildi").arg(groupCreatePopup.picked.length)
                             font.family: Tema.body
                             font.pixelSize: 13
@@ -1862,25 +1936,25 @@ Pane {
                 textFormat: Text.PlainText
                 text: qsTr("Arkadaşını davet et")
                 font.family: Tema.display
-                font.pixelSize: 28
-                font.weight: Font.ExtraBold
-                font.letterSpacing: -0.6
+                font.pixelSize: 20
+                font.weight: Font.DemiBold
                 color: Tema.text
+                font.variableAxes: Tema.headingAxes
             }
             Label {
                 textFormat: Text.PlainText
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 text: invitePopup.info.approve
-                    ? qsTr("Bağlantıyla gelen kişi sana arkadaşlık isteği gönderir; sen onaylarsın.")
-                    : qsTr("Bağlantıyla kayıt olan ya da giriş yapan kişiyle hemen arkadaş olursunuz.")
+                    ? qsTr("Bağlantıyla gelen kişi sana arkadaşlık isteği gönderir, sen onaylarsın")
+                    : qsTr("Bağlantıyla kayıt olan ya da giriş yapan kişiyle hemen arkadaş olursunuz")
                 font.family: Tema.body
                 font.pixelSize: 15
                 color: Tema.muted
             }
             RowLayout {
                 Layout.fillWidth: true
-                Layout.topMargin: 6
+                Layout.topMargin: 8
                 spacing: 20
                 Rectangle {
                     implicitWidth: 168
@@ -1908,7 +1982,7 @@ Pane {
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: 6
+                    spacing: 8
                     Label {
                         textFormat: Text.PlainText
                         text: qsTr("Davet kodu")
@@ -1921,9 +1995,10 @@ Pane {
                         text: home.streamerMode ? "••••••" : (invitePopup.info.code ? invitePopup.info.code : "…")
                         font.family: Tema.display
                         font.pixelSize: 32
-                        font.weight: Font.Bold
+                        font.weight: Font.DemiBold
                         font.letterSpacing: 2
                         color: Tema.text
+                        font.variableAxes: Tema.headingAxes
                     }
                     Label {
                         textFormat: Text.PlainText
@@ -1937,7 +2012,7 @@ Pane {
                     Label {
                         textFormat: Text.PlainText
                         visible: (invitePopup.info.uses || 0) > 0
-                        text: qsTr("Bu davetle %1 kişi geldi.").arg(invitePopup.info.uses || 0)
+                        text: qsTr("Bu davetle %1 kişi geldi").arg(invitePopup.info.uses || 0)
                         font.family: Tema.body
                         font.pixelSize: 13
                         color: Tema.faint
@@ -1945,7 +2020,7 @@ Pane {
                 }
             }
             RowLayout {
-                Layout.topMargin: 6
+                Layout.topMargin: 8
                 spacing: 8
                 TextButton {
                     kind: "primary"
@@ -1986,11 +2061,12 @@ Pane {
             Rectangle { Layout.fillWidth: true; Layout.topMargin: 8; implicitHeight: 1; color: Tema.line }
             Label {
                 textFormat: Text.PlainText
-                Layout.topMargin: 6
+                Layout.topMargin: 8
                 text: qsTr("Sana bir davet mi geldi?")
                 font.family: Tema.body
                 font.pixelSize: 15
-                font.weight: Font.DemiBold
+                font.weight: Font.Medium
+                font.variableAxes: Tema.mediumAxes
                 color: Tema.text
             }
             RowLayout {
@@ -2000,8 +2076,8 @@ Pane {
                     id: acceptField
                     placeholderText: qsTr("Davet kodu ya da bağlantısı")
                     font.pixelSize: 15
-                    topPadding: 9
-                    bottomPadding: 9
+                    topPadding: 8
+                    bottomPadding: 8
                     onAccepted: acceptButton.clicked()
                 }
                 TextButton {
@@ -2039,17 +2115,18 @@ Pane {
             textFormat: Text.PlainText
             text: home.registering ? qsTr("Hesap aç") : qsTr("Giriş yap")
             font.family: Tema.display
-            font.pixelSize: 48
-            font.weight: Font.ExtraBold
-            font.letterSpacing: -1.4
+            font.pixelSize: 32
+            font.weight: Font.DemiBold
+            font.letterSpacing: -0.64
             color: Tema.text
+            font.variableAxes: Tema.headingAxes
         }
         Label {
             textFormat: Text.PlainText
             Layout.fillWidth: true
-            Layout.bottomMargin: 22
+            Layout.bottomMargin: 24
             wrapMode: Text.WordWrap
-            text: qsTr("PS5'ini arkadaşlarınla paylaş, onlarınkinde oyna.")
+            text: qsTr("PS5'ini arkadaşlarınla paylaş, onlarınkinde oyna")
             font.family: Tema.body
             font.pixelSize: 19
             color: Tema.muted
@@ -2122,7 +2199,7 @@ Pane {
         RowLayout {
             visible: home.registering
             Layout.fillWidth: true
-            Layout.topMargin: 6
+            Layout.topMargin: 8
             spacing: 12
             AbstractButton {
                 id: termsBox
@@ -2130,23 +2207,23 @@ Pane {
                 focusPolicy: Qt.StrongFocus
                 Layout.alignment: Qt.AlignTop
                 Layout.topMargin: 2
-                implicitWidth: 22
-                implicitHeight: 22
+                implicitWidth: 24
+                implicitHeight: 24
                 background: Rectangle {
                     radius: 6
                     color: termsBox.checked ? Tema.accent : (termsBox.hovered ? Tema.line : Tema.surface2)
                     border.width: termsBox.checked ? 0 : 1
                     border.color: termsBox.visualFocus ? Tema.accent : Tema.lineStrong
                 }
-                contentItem: Text {
-                    textFormat: Text.PlainText
-                    text: "\u2713"
-                    visible: termsBox.checked
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                    font.pixelSize: 15
-                    font.bold: true
-                    color: Tema.inkOnAccent
+                contentItem: Item {
+                    VIcon {
+                        anchors.centerIn: parent
+                        visible: termsBox.checked
+                        name: "check"
+                        size: 16
+                        strokeWidth: 2.4
+                        color: Tema.inkOnAccent
+                    }
                 }
                 Keys.onReturnPressed: termsBox.toggle()
                 Keys.onEnterPressed: termsBox.toggle()
@@ -2190,7 +2267,7 @@ Pane {
                 cursorShape: parent.hoveredLink.length ? Qt.PointingHandCursor : Qt.ArrowCursor
             }
         }        RowLayout {
-            Layout.topMargin: 18
+            Layout.topMargin: 20
             spacing: 12
             TextButton {
                 kind: "primary"
@@ -2217,7 +2294,7 @@ Pane {
             bottom: updateBar.top
             leftMargin: 56
             rightMargin: 40
-            topMargin: 34
+            topMargin: 32
             bottomMargin: 8
         }
         spacing: 64
@@ -2227,11 +2304,11 @@ Pane {
             id: consoleScroll
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.maximumWidth: 900
+            Layout.maximumWidth: 1040
             contentWidth: availableWidth
             clip: true
             // The scroll bar gets its own lane (it used to lie over the Bağlan buttons)
-            rightPadding: 14
+            rightPadding: 16
 
             ColumnLayout {
                 width: parent.width
@@ -2240,32 +2317,33 @@ Pane {
                 Label {
                     textFormat: Text.PlainText
                     Layout.fillWidth: true
-                    text: home.streamerMode ? qsTr("Merhaba") : qsTr("Merhaba, %1").arg(home.server.user)
+                    text: qsTr("Konsollarım")
                     elide: Text.ElideRight
                     font.family: Tema.display
-                    font.pixelSize: 40
-                    font.weight: Font.ExtraBold
-                    font.letterSpacing: -1.2
+                    font.pixelSize: 32
+                    font.weight: Font.DemiBold
+                    font.letterSpacing: -0.64
                     color: Tema.text
+                    font.variableAxes: Tema.headingAxes
                 }
                 Label {
                     textFormat: Text.PlainText
                     Layout.fillWidth: true
                     Layout.topMargin: 4
-                    Layout.bottomMargin: 30
+                    Layout.bottomMargin: 32
                     text: qsTr("Hangi PS5'te oynuyorsun?")
                     font.family: Tema.body
-                    font.pixelSize: 20
+                    font.pixelSize: Tema.leadSize
                     color: Tema.muted
                 }
 
                 // ── Over PSN: own PS5s and the ones friends opened, reachable from anywhere ──
                 RowLayout {
                     Layout.fillWidth: true
-                    Layout.bottomMargin: 2
+                    Layout.bottomMargin: 4
                     SectionLabel {
                         text: qsTr("PSN üzerinden")
-                        info: qsTr("İnternet üzerinden bağlanır; PS5 evde, sen başka yerde olsan da olur.")
+                        info: qsTr("İnternet üzerinden bağlanır; PS5 evde, sen başka yerde olsan da olur")
                     }
                     Item { Layout.fillWidth: true }
                     TextButton {
@@ -2288,15 +2366,16 @@ Pane {
                 ColumnLayout {
                     visible: home.server.loaded && !home.server.psnLinked
                     Layout.fillWidth: true
-                    Layout.topMargin: 10
+                    Layout.topMargin: 8
                     Layout.bottomMargin: 8
-                    spacing: 6
+                    spacing: 8
                     Label {
                         textFormat: Text.PlainText
                         text: qsTr("Kendi PS5'ini ekle")
-                        font.family: Tema.body
-                        font.pixelSize: 18
+                        font.family: Tema.display
+                        font.pixelSize: Tema.leadSize
                         font.weight: Font.DemiBold
+                        font.variableAxes: Tema.headingAxes
                         color: Tema.text
                     }
                     Label {
@@ -2311,8 +2390,8 @@ Pane {
                         color: Tema.muted
                     }
                     TextButton {
-                        Layout.topMargin: 10
-                        kind: "primary"
+                        Layout.topMargin: 8
+                        kind: home.primaryKey === "" ? "primary" : "secondary"
                         enabled: !home.server.busy
                         text: home.server.busy ? qsTr("Bağlanıyor…") : qsTr("PSN hesabını bağla")
                         onClicked: home.showPsnLinkDialog()
@@ -2321,7 +2400,7 @@ Pane {
 
                 EmptyNote {
                     visible: home.server.loaded && home.server.available.length == 0 && home.server.psnLinked
-                    text: qsTr("PSN hesabında PS5 bulunamadı. PS5'te Ayarlar → Sistem → Uzaktan Oynatma açık olmalı; sonra \"PS5 listemi yenile\".")
+                    text: qsTr("PSN hesabında PS5 bulunamadı. PS5'te Ayarlar › Sistem › Uzaktan Oynatma açık olmalı; sonra \"PS5 listemi yenile\".")
                 }
 
                 // One entry per physical PS5 (home.ps5Groups): the plain row when it is on one PSN account,
@@ -2347,12 +2426,12 @@ Pane {
                 // ── This network: PS5s found next to this PC, straight connection without PSN ──
                 RowLayout {
                     Layout.fillWidth: true
-                    Layout.topMargin: 40
-                    Layout.bottomMargin: 2
+                    Layout.topMargin: 32
+                    Layout.bottomMargin: 4
                     spacing: 4
                     SectionLabel {
                         text: qsTr("Bu ağda")
-                        info: qsTr("Bu bilgisayarla aynı ağdaki PS5'lere doğrudan bağlanır; daha hızlıdır, PSN gerekmez.")
+                        info: qsTr("Bu bilgisayarla aynı ağdaki PS5'lere doğrudan bağlanır; daha hızlıdır, PSN gerekmez")
                     }
                     Item { Layout.fillWidth: true }
                     TextButton {
@@ -2387,6 +2466,7 @@ Pane {
                         readonly property bool ready: modelData.state == "ready"
                         readonly property bool resting: modelData.state == "standby"
                         tone: ready ? Tema.ok : resting ? Tema.warm : Tema.faint
+                        light: !modelData.discovered ? "off" : ready ? "on" : resting ? "rest" : "off"
                         name: modelData.name
                         stateText: {
                             const h = local.modelData;
@@ -2415,7 +2495,7 @@ Pane {
                                 if (h.manual)
                                     home.showConfirmDialog(qsTr("Konsolu sil"), qsTr("%1 listeden silinsin mi?").arg(h.name), () => oviora.lanForget(local.modelData.key));
                                 else
-                                    home.showConfirmDialog(qsTr("Konsolu gizle"), qsTr("%1 gizlensin mi? Ayarlar → Konsollar'dan geri açabilirsin.").arg(h.name), () => oviora.lanHide(local.modelData.key));
+                                    home.showConfirmDialog(qsTr("Konsolu gizle"), qsTr("%1 gizlensin mi? Ayarlar › Konsollar'dan geri açabilirsin.").arg(h.name), () => oviora.lanHide(local.modelData.key));
                             }
                         }
                         // A registered console: its address, or another PSN account (new code from the console)
@@ -2443,10 +2523,10 @@ Pane {
                             onClicked: oviora.lanWake(local.modelData.key)
                         }
                         TextButton {
-                            kind: "primary"
+                            kind: home.primaryKey === "lan:" + local.modelData.key ? "primary" : "secondary"
                             enabled: home.server.sessionState == "idle"
                             // Not registered yet: connecting starts the one-time registration with the PS5's code
-                            text: local.modelData.registered ? qsTr("Bağlan") : qsTr("Kaydet ve bağlan")
+                            text: local.modelData.registered ? qsTr("Oyna") : qsTr("Kaydet ve oyna")
                             onClicked: local.connect()
                         }
                     }
@@ -2463,7 +2543,7 @@ Pane {
             contentWidth: availableWidth
             clip: true
             // The scroll bar gets its own lane on the right (it used to lie over the Kaldır buttons)
-            rightPadding: 14
+            rightPadding: 16
 
             ColumnLayout {
                 width: parent.width
@@ -2472,7 +2552,7 @@ Pane {
                 // ── Friend groups: a row per group, its messages and its page (members, owner's tools) ──
                 RowLayout {
                     Layout.fillWidth: true
-                    Layout.topMargin: 14
+                    Layout.topMargin: 16
                     SectionLabel {
                         text: qsTr("Gruplar")
                         info: qsTr("Arkadaşlarınla bir grup kur; grupta herkes uçtan uca şifreli olarak birlikte yazışır. Grubu kuran kişi yönetir, herkes istediğinde ayrılabilir.")
@@ -2487,7 +2567,7 @@ Pane {
                 }
                 EmptyNote {
                     visible: home.server.groups.length == 0
-                    text: qsTr("Henüz bir grubun yok.")
+                    text: qsTr("Henüz bir grubun yok")
                 }
                 Repeater {
                     model: home.server.groups
@@ -2504,9 +2584,9 @@ Pane {
                             spacing: 12
                             // A rounded square, not a circle: a group, not a person
                             Rectangle {
-                                implicitWidth: 30
-                                implicitHeight: 30
-                                radius: 9
+                                implicitWidth: 32
+                                implicitHeight: 32
+                                radius: Tema.radiusControl
                                 color: Tema.surface
                                 border.color: groupRow.modelData.playing > 0 ? Tema.ok : Tema.line
                                 Label {
@@ -2515,7 +2595,8 @@ Pane {
                                     text: home.initials(groupRow.modelData.name)
                                     font.family: Tema.body
                                     font.pixelSize: 11
-                                    font.weight: Font.DemiBold
+                                    font.weight: Font.Medium
+                                    font.variableAxes: Tema.mediumAxes
                                     color: Tema.text
                                 }
                             }
@@ -2530,7 +2611,8 @@ Pane {
                                     elide: Text.ElideRight
                                     font.family: Tema.body
                                     font.pixelSize: 16
-                                    font.weight: Font.DemiBold
+                                    font.weight: Font.Medium
+                                    font.variableAxes: Tema.mediumAxes
                                     color: Tema.text
                                 }
                                 Label {
@@ -2544,7 +2626,8 @@ Pane {
                                 }
                             }
                             TextButton {
-                                kind: groupRow.unread > 0 ? "primary" : "quiet"
+                                kind: "quiet"
+                                tone: groupRow.unread > 0 ? Tema.accentText : Tema.muted
                                 text: groupRow.unread > 0 ? qsTr("Mesaj (%1)").arg(groupRow.unread) : qsTr("Mesaj")
                                 implicitHeight: 32
                                 onClicked: home.openGroupChat(groupRow.modelData.id)
@@ -2558,7 +2641,7 @@ Pane {
                         }
                         Rectangle {
                             Layout.fillWidth: true
-                            Layout.topMargin: 10
+                            Layout.topMargin: 12
                             implicitHeight: 1
                             color: Tema.line
                         }
@@ -2567,7 +2650,7 @@ Pane {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    Layout.topMargin: 26
+                    Layout.topMargin: 28
                     SectionLabel {
                         text: qsTr("Arkadaşlar")
                         info: qsTr("Arkadaşının Oviora kullanıcı adını yaz ve ekle; o kabul edince birbirinize PS5'lerinizi açabilirsiniz.")
@@ -2593,15 +2676,15 @@ Pane {
                 RowLayout {
                     Layout.fillWidth: true
                     Layout.topMargin: 12
-                    Layout.bottomMargin: 6
+                    Layout.bottomMargin: 8
                     spacing: 8
                     Field {
                         id: friendField
                         placeholderText: qsTr("Kullanıcı adıyla ekle")
                         font.pixelSize: 15
-                        topPadding: 9
-                        bottomPadding: 9
-                        leftPadding: 14
+                        topPadding: 8
+                        bottomPadding: 8
+                        leftPadding: 16
                         onAccepted: addButton.clicked()
                     }
                     TextButton {
@@ -2617,7 +2700,7 @@ Pane {
 
                 EmptyNote {
                     visible: home.server.loaded && home.server.friends.length == 0 && home.server.incoming.length == 0 && home.server.outgoing.length == 0
-                    text: qsTr("Henüz arkadaşın yok.")
+                    text: qsTr("Henüz arkadaşın yok")
                 }
 
                 Repeater {
@@ -2634,8 +2717,8 @@ Pane {
                             Layout.bottomMargin: 4
                             spacing: 12
                             Rectangle {
-                                implicitWidth: 30
-                                implicitHeight: 30
+                                implicitWidth: 32
+                                implicitHeight: 32
                                 radius: 15
                                 color: Tema.surface
                                 border.color: Tema.line
@@ -2645,7 +2728,8 @@ Pane {
                                     text: home.initials(friendRow.modelData.name)
                                     font.family: Tema.body
                                     font.pixelSize: 11
-                                    font.weight: Font.DemiBold
+                                    font.weight: Font.Medium
+                                    font.variableAxes: Tema.mediumAxes
                                     color: Tema.text
                                 }
                                 // playing or online: a green light on the circle, grey when offline
@@ -2668,14 +2752,16 @@ Pane {
                                 elide: Text.ElideRight
                                 font.family: Tema.body
                                 font.pixelSize: 16
-                                font.weight: Font.DemiBold
+                                font.weight: Font.Medium
+                                font.variableAxes: Tema.mediumAxes
                                 color: Tema.text
                             }
                             // Oviora: end-to-end encrypted messages
                             TextButton {
                                 id: messageButton
                                 readonly property int unread: (msgs.unread && friendRow.modelData && friendRow.modelData.name && msgs.unread[friendRow.modelData.name.toLowerCase()]) || 0
-                                kind: unread > 0 ? "primary" : "quiet"
+                                kind: "quiet"
+                                tone: unread > 0 ? Tema.accentText : Tema.muted
                                 text: unread > 0 ? qsTr("Mesaj (%1)").arg(unread) : qsTr("Mesaj")
                                 implicitHeight: 32
                                 onClicked: home.openChat(friendRow.modelData.name)
@@ -2693,7 +2779,7 @@ Pane {
                         Label {
                             textFormat: Text.PlainText
                             Layout.fillWidth: true
-                            Layout.leftMargin: 42
+                            Layout.leftMargin: 44
                             Layout.topMargin: 2
                             Layout.bottomMargin: 4
                             wrapMode: Text.WordWrap
@@ -2705,8 +2791,8 @@ Pane {
                         // Which of my PS5s this friend may use: one line, the switches in "PS5 paylaş"
                         RowLayout {
                             Layout.fillWidth: true
-                            Layout.leftMargin: 42
-                            spacing: 6
+                            Layout.leftMargin: 44
+                            spacing: 8
                             visible: home.server.consoles.length > 0
                             Label {
                                 textFormat: Text.PlainText
@@ -2727,7 +2813,7 @@ Pane {
                         Label {
                             textFormat: Text.PlainText
                             Layout.fillWidth: true
-                            Layout.leftMargin: 42
+                            Layout.leftMargin: 44
                             Layout.topMargin: 2
                             visible: friendRow.modelData.shares.length > 0
                             wrapMode: Text.WordWrap
@@ -2738,7 +2824,7 @@ Pane {
                         }
                         Rectangle {
                             Layout.fillWidth: true
-                            Layout.topMargin: 10
+                            Layout.topMargin: 12
                             implicitHeight: 1
                             color: Tema.line
                         }
@@ -2748,7 +2834,7 @@ Pane {
                 // Requests to me
                 SectionLabel {
                     visible: home.server.incoming.length > 0
-                    Layout.topMargin: 26
+                    Layout.topMargin: 28
                     Layout.bottomMargin: 4
                     text: qsTr("Gelen istek")
                 }
@@ -2759,8 +2845,8 @@ Pane {
                         Layout.fillWidth: true
                         spacing: 12
                         Rectangle {
-                            implicitWidth: 30
-                            implicitHeight: 30
+                            implicitWidth: 32
+                            implicitHeight: 32
                             radius: 15
                             color: Tema.surface
                             border.color: Tema.line
@@ -2770,7 +2856,8 @@ Pane {
                                 text: home.initials(modelData)
                                 font.family: Tema.body
                                 font.pixelSize: 11
-                                font.weight: Font.DemiBold
+                                font.weight: Font.Medium
+                                font.variableAxes: Tema.mediumAxes
                                 color: Tema.text
                             }
                         }
@@ -2781,7 +2868,8 @@ Pane {
                             elide: Text.ElideRight
                             font.family: Tema.body
                             font.pixelSize: 16
-                            font.weight: Font.DemiBold
+                            font.weight: Font.Medium
+                            font.variableAxes: Tema.mediumAxes
                             color: Tema.text
                         }
                         TextButton { kind: "quiet"; tone: Tema.accentText; implicitHeight: 32; text: qsTr("Kabul et"); onClicked: home.server.acceptFriend(modelData) }
@@ -2792,7 +2880,7 @@ Pane {
                 // My requests still waiting
                 SectionLabel {
                     visible: home.server.outgoing.length > 0
-                    Layout.topMargin: 26
+                    Layout.topMargin: 28
                     Layout.bottomMargin: 4
                     text: qsTr("Gönderdiğin istek")
                 }
@@ -2865,21 +2953,22 @@ Pane {
         ColumnLayout {
             anchors.centerIn: parent
             width: Math.min(parent.width - 96, 560)
-            spacing: 10
+            spacing: 12
             OvioraMark {
                 Layout.preferredWidth: 56
                 Layout.preferredHeight: 56
-                Layout.bottomMargin: 18
+                Layout.bottomMargin: 20
                 travelling: home.server.updateState != "error"
             }
             Label {
                 textFormat: Text.PlainText
                 text: qsTr("Oviora güncelleniyor")
                 font.family: Tema.display
-                font.pixelSize: 40
-                font.weight: Font.ExtraBold
-                font.letterSpacing: -1.2
+                font.pixelSize: 32
+                font.weight: Font.DemiBold
+                font.letterSpacing: -0.64
                 color: Tema.text
+                font.variableAxes: Tema.headingAxes
             }
             Label {
                 textFormat: Text.PlainText
@@ -2895,7 +2984,7 @@ Pane {
             }
             Rectangle {
                 Layout.fillWidth: true
-                Layout.topMargin: 22
+                Layout.topMargin: 24
                 height: 3
                 radius: 1.5
                 color: Tema.line
@@ -2925,7 +3014,7 @@ Pane {
                 readonly property string heading: lines.length > 0 ? lines[0].trim() : ""
                 readonly property string body: lines.slice(1).join("\n").trim()
                 Layout.fillWidth: true
-                Layout.topMargin: 14
+                Layout.topMargin: 16
                 Layout.preferredHeight: Math.min(notesColumn.implicitHeight + 32,
                                                  Math.max(140, home.height - 420))
                 visible: notes.length > 0
@@ -2949,11 +3038,9 @@ Pane {
                             Layout.fillWidth: true
                             text: home.server.updateNotesCount > 1 ? qsTr("Son %1 sürümde").arg(home.server.updateNotesCount) : qsTr("Bu sürümde")
                             font.family: Tema.body
-                            font.pixelSize: 12
-                            font.weight: Font.DemiBold
-                            font.capitalization: Font.AllUppercase
-                            font.letterSpacing: 0.6
-                            color: Tema.accent
+                            font.pixelSize: Tema.smallSize
+                            font.weight: Font.Medium
+                            color: Tema.faint
                         }
                         Label {
                             textFormat: Text.PlainText
@@ -2963,7 +3050,8 @@ Pane {
                             text: notesCard.heading
                             font.family: Tema.body
                             font.pixelSize: 16
-                            font.weight: Font.DemiBold
+                            font.weight: Font.Medium
+                            font.variableAxes: Tema.mediumAxes
                             color: Tema.text
                         }
                         Label {
@@ -3010,17 +3098,15 @@ Pane {
                     onClosed: home.server.dismissWhatsNew()
                     background: Rectangle { radius: Tema.radiusPanel; color: Tema.surface; border.color: Tema.lineStrong }
                     contentItem: ColumnLayout {
-                        spacing: 14
+                        spacing: 16
                         Label {
                             textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: home.server.whatsNewCount > 1 ? qsTr("Son %1 sürümde").arg(home.server.whatsNewCount) : qsTr("Bu sürümde")
                             font.family: Tema.body
-                            font.pixelSize: 12
-                            font.weight: Font.DemiBold
-                            font.capitalization: Font.AllUppercase
-                            font.letterSpacing: 0.6
-                            color: Tema.accent
+                            font.pixelSize: Tema.smallSize
+                            font.weight: Font.Medium
+                            color: Tema.faint
                         }
                         Label {
                             textFormat: Text.PlainText
@@ -3028,8 +3114,10 @@ Pane {
                             wrapMode: Text.WordWrap
                             text: qsTr("Oviora güncellendi")
                             font.family: Tema.display
-                            font.pixelSize: 22
+                            font.pixelSize: 20
                             color: Tema.text
+                            font.weight: Font.DemiBold
+                            font.variableAxes: Tema.headingAxes
                         }
                         Flickable {
                             id: whatsNewFlick
@@ -3097,8 +3185,8 @@ Pane {
         onClosed: { const c = cancelAction; cancelAction = null; if (!accepted && c) c(); }
         background: Rectangle { radius: Tema.radiusPanel; color: Tema.surface; border.color: Tema.lineStrong }
         contentItem: ColumnLayout {
-            spacing: 14
-            Label { textFormat: Text.PlainText; text: confirmPopup.title; font.family: Tema.display; font.pixelSize: 22; color: Tema.text; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+            spacing: 16
+            Label { textFormat: Text.PlainText; text: confirmPopup.title; font.family: Tema.display; font.weight: Font.DemiBold; font.variableAxes: Tema.headingAxes; font.pixelSize: 20; color: Tema.text; Layout.fillWidth: true; wrapMode: Text.WordWrap }
             Label { textFormat: Text.PlainText; text: confirmPopup.text; font.family: Tema.body; font.pixelSize: Tema.bodySize; color: Tema.muted; Layout.fillWidth: true; wrapMode: Text.WordWrap }
             RowLayout {
                 Layout.alignment: Qt.AlignRight
@@ -3165,15 +3253,15 @@ Pane {
         }
         background: Rectangle { radius: Tema.radiusPanel; color: Tema.surface; border.color: Tema.lineStrong }
         contentItem: ColumnLayout {
-            spacing: 14
-            Label { textFormat: Text.PlainText; text: qsTr("Konsolun adı"); font.family: Tema.display; font.pixelSize: 22; color: Tema.text; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+            spacing: 16
+            Label { textFormat: Text.PlainText; text: qsTr("Konsolun adı"); font.family: Tema.display; font.weight: Font.DemiBold; font.variableAxes: Tema.headingAxes; font.pixelSize: 20; color: Tema.text; Layout.fillWidth: true; wrapMode: Text.WordWrap }
             Field {
                 id: consoleNameField
                 placeholderText: qsTr("PS5'in adı")
                 maximumLength: 40
                 onAccepted: consoleRename.save()
             }
-            Label { textFormat: Text.PlainText; text: qsTr("Boş bırakırsan PSN'deki adı geri gelir."); font.family: Tema.body; font.pixelSize: Tema.smallSize; color: Tema.muted; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+            Label { textFormat: Text.PlainText; text: qsTr("Boş bırakırsan PSN'deki adı geri gelir"); font.family: Tema.body; font.pixelSize: Tema.smallSize; color: Tema.muted; Layout.fillWidth: true; wrapMode: Text.WordWrap }
             RowLayout {
                 Layout.alignment: Qt.AlignRight
                 spacing: 8
@@ -3388,15 +3476,17 @@ Pane {
                       ColumnLayout {
                         id: rulesBody
                         width: rulesFlick.width - (rulesFlick.contentHeight > rulesFlick.height ? 14 : 0)
-                        spacing: 14
+                        spacing: 16
                         Label {
                             textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: qsTr("%1 için kurallar").arg(shareRules.friend)
                             elide: Text.ElideRight
                             font.family: Tema.display
-                            font.pixelSize: 22
+                            font.pixelSize: 20
                             color: Tema.text
+                            font.weight: Font.DemiBold
+                            font.variableAxes: Tema.headingAxes
                         }
                         Label {
                             textFormat: Text.PlainText
@@ -3414,7 +3504,8 @@ Pane {
                             text: qsTr("Bir oturumda oynama süresi")
                             font.family: Tema.body
                             font.pixelSize: 14
-                            font.weight: Font.DemiBold
+                            font.weight: Font.Medium
+                            font.variableAxes: Tema.mediumAxes
                             color: Tema.text
                         }
                         Flow {
@@ -3425,14 +3516,14 @@ Pane {
                                 delegate: TextButton {
                                     required property var modelData
                                     compact: true
-                                    kind: !shareRules.custom && shareRules.limit === modelData[0] ? "primary" : "secondary"
+                                    kind: !shareRules.custom && shareRules.limit === modelData[0] ? "selected" : "secondary"
                                     text: modelData[1]
                                     onClicked: { shareRules.custom = false; shareRules.limit = modelData[0]; }
                                 }
                             }
                             TextButton {
                                 compact: true
-                                kind: shareRules.custom ? "primary" : "secondary"
+                                kind: shareRules.custom ? "selected" : "secondary"
                                 text: qsTr("Özel")
                                 onClicked: {
                                     shareRules.custom = true;
@@ -3448,20 +3539,20 @@ Pane {
                             spacing: 8
                             InputField {
                                 id: customField
-                                implicitWidth: 90
+                                implicitWidth: 92
                                 text: shareRules.customText
                                 onTextEdited: shareRules.customText = text
                                 invalid: !shareRules.customValid
                             }
                             TextButton {
                                 compact: true
-                                kind: shareRules.customHours ? "secondary" : "primary"
+                                kind: shareRules.customHours ? "secondary" : "selected"
                                 text: qsTr("dakika")
                                 onClicked: shareRules.customHours = false
                             }
                             TextButton {
                                 compact: true
-                                kind: shareRules.customHours ? "primary" : "secondary"
+                                kind: shareRules.customHours ? "selected" : "secondary"
                                 text: qsTr("saat")
                                 onClicked: shareRules.customHours = true
                             }
@@ -3509,14 +3600,14 @@ Pane {
                             Layout.fillWidth: true
                             Layout.leftMargin: 28
                             visible: shareRules.useHours
-                            spacing: 6
+                            spacing: 8
                             Repeater {
                                 model: [qsTr("Pzt"), qsTr("Sal"), qsTr("Çar"), qsTr("Per"), qsTr("Cum"), qsTr("Cmt"), qsTr("Paz")]
                                 delegate: TextButton {
                                     required property var modelData
                                     required property int index
                                     compact: true
-                                    kind: (shareRules.days & (1 << index)) ? "primary" : "secondary"
+                                    kind: (shareRules.days & (1 << index)) ? "selected" : "secondary"
                                     text: modelData
                                     onClicked: shareRules.days = shareRules.days ^ (1 << index)
                                 }
@@ -3529,7 +3620,7 @@ Pane {
                             checked: shareRules.limitHours
                             onToggled: shareRules.limitHours = checked
                             text: qsTr("Saatleri de sınırla")
-                            note: qsTr("Kapalıyken seçili günlerde gün boyu bağlanabilir.")
+                            note: qsTr("Kapalıyken seçili günlerde gün boyu bağlanabilir")
                         }
                         ColumnLayout {
                             Layout.fillWidth: true
@@ -3564,8 +3655,8 @@ Pane {
                                 wrapMode: Text.WordWrap
                                 visible: shareRules.hourEnd <= shareRules.hourStart
                                 text: shareRules.hourStart === shareRules.hourEnd % 24
-                                      ? qsTr("Başlangıç ve bitiş aynı olamaz.")
-                                      : qsTr("Gece yarısını geçer: başladığı günün gecesi sayılır.")
+                                      ? qsTr("Başlangıç ve bitiş aynı olamaz")
+                                      : qsTr("Gece yarısını geçer: başladığı günün gecesi sayılır")
                                 font.family: Tema.body
                                 font.pixelSize: 12
                                 color: shareRules.hourStart === shareRules.hourEnd % 24 ? Tema.danger : Tema.faint
@@ -3631,23 +3722,23 @@ Pane {
         id: rc
         property string note: ""
         padding: 0
-        spacing: 10
+        spacing: 12
         indicator: Rectangle {
             x: rc.leftPadding
             y: rc.topPadding + 2
-            implicitWidth: 18
-            implicitHeight: 18
+            implicitWidth: 20
+            implicitHeight: 20
             radius: 4
             color: rc.checked ? Tema.accent : (rc.hovered ? Tema.line : Tema.surface2)
             border.width: rc.checked ? 0 : 1
             border.color: rc.visualFocus ? Tema.accent : Tema.lineStrong
-            Text {
+            VIcon {
                 anchors.centerIn: parent
                 visible: rc.checked
-                text: "✓"
+                name: "check"
+                size: 14
+                strokeWidth: 2.6
                 color: Tema.inkOnAccent
-                font.pixelSize: 13
-                font.bold: true
             }
         }
         contentItem: ColumnLayout {
@@ -3748,22 +3839,24 @@ Pane {
                             text: qsTr("%1 ile paylaş").arg(shareConsoles.friend)
                             elide: Text.ElideRight
                             font.family: Tema.display
-                            font.pixelSize: 22
+                            font.pixelSize: 20
                             color: Tema.text
+                            font.weight: Font.DemiBold
+                            font.variableAxes: Tema.headingAxes
                         }
                         Field {
                             id: shareSearch
                             visible: shareConsoles.many
                             placeholderText: qsTr("PS5 ara")
                             font.pixelSize: 15
-                            topPadding: 9
-                            bottomPadding: 9
-                            leftPadding: 14
+                            topPadding: 8
+                            bottomPadding: 8
+                            leftPadding: 16
                         }
                         EmptyNote {
                             visible: shareConsoles.rows.length === 0
                             Layout.topMargin: 0
-                            text: qsTr("Bu adda bir PS5 yok.")
+                            text: qsTr("Bu adda bir PS5 yok")
                         }
                         ScrollView {
                             id: shareScroll
@@ -3775,7 +3868,7 @@ Pane {
                             contentWidth: availableWidth
                             clip: true
                             // The scroll bar gets its own lane on the right, off the switches
-                            rightPadding: 14
+                            rightPadding: 16
 
                             ColumnLayout {
                                 id: shareList
@@ -3799,7 +3892,8 @@ Pane {
                                             elide: Text.ElideRight
                                             font.family: Tema.body
                                             font.pixelSize: 12
-                                            font.weight: Font.DemiBold
+                                            font.weight: Font.Medium
+                                            font.variableAxes: Tema.mediumAxes
                                             color: Tema.muted
                                         }
                                         Basic.Switch {
@@ -3833,7 +3927,7 @@ Pane {
                                                     () => { if (sw) sw.checked = false; });
                                             }
                                             contentItem: RowLayout {
-                                                spacing: 10
+                                                spacing: 12
                                                 Item { implicitWidth: shareSwitch.indicator.width }
                                                 Label {
                                                     textFormat: Text.PlainText
@@ -3859,7 +3953,7 @@ Pane {
                                                 }
                                             }
                                             indicator: Rectangle {
-                                                implicitWidth: 34
+                                                implicitWidth: 36
                                                 implicitHeight: 20
                                                 x: shareSwitch.leftPadding
                                                 y: parent.height / 2 - height / 2
@@ -3884,7 +3978,7 @@ Pane {
                                             visible: shareSwitch.checked
                                             Layout.fillWidth: true
                                             Layout.leftMargin: (shareEntry.modelData.sub ? 14 : 2) + 44
-                                            Layout.bottomMargin: 6
+                                            Layout.bottomMargin: 8
                                             spacing: 8
                                             Label {
                                                 textFormat: Text.PlainText
@@ -3909,7 +4003,7 @@ Pane {
                         RowLayout {
                             Layout.alignment: Qt.AlignRight
                             spacing: 8
-                            TextButton { kind: "primary"; text: qsTr("Kapat"); onClicked: shareConsoles.close() }
+                            TextButton { kind: "secondary"; text: qsTr("Kapat"); onClicked: shareConsoles.close() }
                         }
                     }
                 }
@@ -3936,9 +4030,9 @@ Pane {
         ColumnLayout {
             id: toastColumn
             anchors.fill: parent
-            anchors.margins: 14
+            anchors.margins: 16
             spacing: 4
-            Label { textFormat: Text.PlainText; id: toastTitle; font.family: Tema.body; font.weight: Font.DemiBold; font.pixelSize: Tema.bodySize; color: Tema.text; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+            Label { textFormat: Text.PlainText; id: toastTitle; font.family: Tema.body; font.weight: Font.Medium; font.variableAxes: Tema.mediumAxes; font.pixelSize: Tema.bodySize; color: Tema.text; Layout.fillWidth: true; wrapMode: Text.WordWrap }
             Label { textFormat: Text.PlainText; id: toastText; font.family: Tema.body; font.pixelSize: Tema.smallSize; color: Tema.muted; Layout.fillWidth: true; wrapMode: Text.WordWrap }
         }
     }
@@ -3971,7 +4065,7 @@ Pane {
         height: Math.min(760, home.Window.height - 48)
         modal: true
         dim: true
-        padding: 20
+        padding: 24
         closePolicy: Popup.CloseOnEscape
         property string url: ""
         property bool sent: false
@@ -4035,7 +4129,7 @@ Pane {
             spacing: 12
             RowLayout {
                 Layout.fillWidth: true
-                Label { textFormat: Text.PlainText; text: psnLink.wideLink > 0 ? qsTr("Oyun bilgisi") : platform.psnLinked ? qsTr("PSN hesabı ekle") : qsTr("PSN hesabını bağla"); font.family: Tema.display; font.pixelSize: 22; color: Tema.text; Layout.fillWidth: true }
+                Label { textFormat: Text.PlainText; text: psnLink.wideLink > 0 ? qsTr("Oyun bilgisi") : platform.psnLinked ? qsTr("PSN hesabı ekle") : qsTr("PSN hesabını bağla"); font.family: Tema.display; font.pixelSize: Tema.headSize; font.weight: Font.DemiBold; font.variableAxes: Tema.headingAxes; color: Tema.text; Layout.fillWidth: true }
                 TextButton { kind: "quiet"; text: qsTr("Kapat"); onClicked: psnLink.close() }
             }
             Label {
@@ -4045,16 +4139,17 @@ Pane {
                 font.family: Tema.body
                 font.pixelSize: Tema.smallSize
                 color: psnWeb.state === "error" ? Tema.danger : Tema.muted
-                text: !psnWeb.available ? qsTr("Bu bilgisayarda Microsoft Edge WebView2 yok; PSN girişi açılamıyor.")
+                text: !psnWeb.available ? qsTr("PSN giriş sayfası açılamıyor: bu bilgisayarda Windows'un web bileşeni (WebView2) yok. Microsoft'un sitesinden WebView2'yi kurup Oviora'yı yeniden aç.")
                     : psnWeb.state === "error" ? psnWeb.errorText
                     : psnLink.wideLink > 0 ? qsTr("%1 hesabıyla Sony'ye giriş yap; giriş bitince oyun bilgisi kendiliğinden açılır. Başka bir hesapla girersen açılmaz.").arg(psnLink.wideName)
                     : platform.psnLinked ? qsTr("Eklemek istediğin PSN hesabıyla giriş yap; bağlı hesapların yerinde kalır. Zaten bağlı bir hesapla girersen yalnız girişi yenilenir.")
-                    : qsTr("Sony'nin giriş sayfası; giriş bitince hesabın kendiliğinden bağlanır.")
+                    : qsTr("Sony'nin giriş sayfası; giriş bitince hesabın kendiliğinden bağlanır")
             }
             // Oyun bilgisi in the same sign-in (not for the Oyun bilgisi sign-in of a linked account)
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: 2
+                Layout.bottomMargin: 4
+                spacing: 4
                 visible: psnLink.wideLink <= 0
                 Basic.CheckBox {
                     id: alsoWideBox
@@ -4062,23 +4157,23 @@ Pane {
                     checked: psnLink.alsoWide
                     onToggled: psnLink.alsoWide = checked
                     padding: 0
-                    spacing: 10
+                    spacing: 12
                     indicator: Rectangle {
                         x: alsoWideBox.leftPadding
                         y: alsoWideBox.topPadding + (alsoWideBox.availableHeight - height) / 2
-                        implicitWidth: 18
-                        implicitHeight: 18
+                        implicitWidth: 20
+                        implicitHeight: 20
                         radius: 4
                         color: alsoWideBox.checked ? Tema.accent : (alsoWideBox.hovered ? Tema.line : Tema.surface2)
                         border.width: alsoWideBox.checked ? 0 : 1
                         border.color: alsoWideBox.visualFocus ? Tema.accent : Tema.lineStrong
-                        Text {
+                        VIcon {
                             anchors.centerIn: parent
                             visible: alsoWideBox.checked
-                            text: "✓"
+                            name: "check"
+                            size: 14
+                            strokeWidth: 2.6
                             color: Tema.inkOnAccent
-                            font.pixelSize: 13
-                            font.bold: true
                         }
                     }
                     contentItem: Label {
@@ -4099,9 +4194,15 @@ Pane {
                     wrapMode: Text.WordWrap
                     font.family: Tema.body
                     font.pixelSize: Tema.smallSize
+                    lineHeight: 1.3
                     color: Tema.muted
-                    text: qsTr("Arkadaşların PS5'te ne oynadığını görür. Giriş bilgin sunucuda güçlü şifrelemeyle saklanır; istediğin zaman Ayarlar > Hesap'tan kapatabilirsin.")
+                    text: qsTr("Arkadaşların PS5'te ne oynadığını görür. Giriş bilgin sunucuda güçlü şifrelemeyle saklanır; istediğin zaman Ayarlar › Hesap'tan kapatabilirsin.")
                 }
+            }
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 1
+                color: Tema.line
             }
             Item {
                 id: webArea

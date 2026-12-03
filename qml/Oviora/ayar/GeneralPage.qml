@@ -34,11 +34,11 @@ SettingsPage {
     // PS5 stream, Main.qml) and "nothing" / "sleep" (the PC going to sleep, bridge/StreamSession.cpp)
     SettingsCard {
         title: qsTr("Oyunu bırakınca")
-        description: qsTr("Yayından çıktığında ya da bilgisayarın uykuya geçtiğinde PS5'e ne olacağı.")
+        description: qsTr("Yayından çıktığında ya da bilgisayarın uykuya geçtiğinde PS5'e ne olacağı")
 
         SettingRow {
             title: qsTr("Yayından çıkınca")
-            help: qsTr("Bana sor dersen her çıkışta konsolu uyutup uyutmayacağın sorulur.")
+            help: qsTr("Bana sor dersen her çıkışta konsolu uyutup uyutmayacağın sorulur")
             Segmented {
                 readonly property var ids: ["nothing", "sleep", "ask"]
                 model: [qsTr("Bir şey yapma"), qsTr("Konsolu uyut"), qsTr("Bana sor")]
@@ -48,7 +48,7 @@ SettingsPage {
         }
         SettingRow {
             title: qsTr("Bilgisayar uykuya geçince")
-            help: qsTr("Bilgisayarın uyku moduna girerken konsolu da uyutabilir.")
+            help: qsTr("Bilgisayarın uyku moduna girerken konsolu da uyutabilir")
             Segmented {
                 readonly property var ids: ["nothing", "sleep"]
                 model: [qsTr("Bir şey yapma"), qsTr("Konsolu uyut")]
@@ -63,11 +63,11 @@ SettingsPage {
     readonly property var menuButtons: oviora.preferences.padMenuButtons !== undefined ? oviora.preferences.padMenuButtons : [9, 10, 11, 12]
     SettingsCard {
         title: qsTr("Yayın menüsü")
-        description: qsTr("Oyun sırasında ses, görüntü ve altyazı gibi ayarlara ulaştığın menü.")
+        description: qsTr("Oyun sırasında ses, görüntü ve altyazı gibi ayarlara ulaştığın menü")
 
         SettingRow {
             title: qsTr("Kumandayla açılsın")
-            help: qsTr("Aşağıdaki tuşlara birlikte basınca menü açılır.")
+            help: qsTr("Aşağıdaki tuşlara birlikte basınca menü açılır")
             Toggle {
                 checked: oviora.preferences.padMenuCombo !== false
                 onToggled: oviora.setPreference("padMenuCombo", checked)
@@ -80,7 +80,7 @@ SettingsPage {
             help: qsTr("En fazla dört tuş. Varsayılan: L1 + R1 + L3 + R3.")
             RowLayout {
                 width: parent.width
-                spacing: 10
+                spacing: 12
                 Repeater {
                     model: 4
                     delegate: Dropdown {
@@ -103,11 +103,11 @@ SettingsPage {
     // Streamer mode (preferences.streamerMode), Discord's "playing" line; audio/video switch-off stays hidden
     SettingsCard {
         title: qsTr("Gizlilik")
-        description: qsTr("Ekranını başkalarına gösterirken işine yarar.")
+        description: qsTr("Ekranını başkalarına gösterirken işine yarar")
 
         SettingRow {
             title: qsTr("Yayıncı modu")
-            help: qsTr("Yayın açarken hesap adını, IP adreslerini ve arkadaş kodlarını gizler.")
+            help: qsTr("Yayın açarken hesap adını, IP adreslerini ve arkadaş kodlarını gizler")
             Toggle {
                 checked: oviora.preferences.streamerMode === true
                 onToggled: oviora.setPreference("streamerMode", checked)
@@ -116,7 +116,7 @@ SettingsPage {
         // preferences.discordPresence, on unless switched off (platform/DiscordPresence.cpp via main.cpp)
         SettingRow {
             title: qsTr("Discord'da oynadığını göster")
-            help: qsTr("Yayın sürerken Discord profilinde oyunun adı ve kimin PS5'inde oynadığın görünür.")
+            help: qsTr("Yayın sürerken Discord profilinde oyunun adı ve kimin PS5'inde oynadığın görünür")
             Toggle {
                 checked: oviora.preferences.discordPresence !== false
                 onToggled: oviora.setPreference("discordPresence", checked)

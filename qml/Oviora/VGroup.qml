@@ -14,11 +14,13 @@ import QtQuick.Layouts
 Rectangle {
     id: group
     default property alias body: inner2.data
+    // The rows' distance from the card's edge (0 for the flat dialog groups)
+    property int inset: 16
     // For the staggered tab redraw (VRise.Stagger).
     property real motionDy: 0
     transform: Translate { y: group.motionDy }
     Layout.fillWidth: true
-    radius: 12
+    radius: Theme.rCard
     color: Theme.card2
     border.width: 1
     border.color: Theme.stroke
@@ -34,16 +36,16 @@ Rectangle {
         }
         return true
     }
-    readonly property int topPad: edgeIsRow(false) ? 3 : 10
-    readonly property int bottomPad: edgeIsRow(true) ? 3 : 10
+    readonly property int topPad: edgeIsRow(false) ? 4 : 12
+    readonly property int bottomPad: edgeIsRow(true) ? 4 : 12
     implicitHeight: inner2.height + topPad + bottomPad
 
     ColumnLayout {
         id: inner2
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.leftMargin: 14
-        anchors.rightMargin: 14
+        anchors.leftMargin: group.inset
+        anchors.rightMargin: group.inset
         anchors.top: parent.top
         anchors.topMargin: group.topPad
         spacing: 0

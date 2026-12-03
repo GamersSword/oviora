@@ -10,7 +10,7 @@ T.AbstractButton {
     focusPolicy: Qt.StrongFocus
     hoverEnabled: true
     implicitWidth: 52
-    implicitHeight: 30
+    implicitHeight: 32
     padding: 0
 
     Keys.onPressed: (event) => {

@@ -26,7 +26,7 @@ Rectangle {
             leftMargin: 16
             rightMargin: 16
         }
-        spacing: 10
+        spacing: 12
         Label {
             textFormat: Text.PlainText
             Layout.fillWidth: true

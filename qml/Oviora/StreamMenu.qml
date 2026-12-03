@@ -416,7 +416,8 @@ Item {
                     text: tile.badge > 99 ? "99+" : String(tile.badge)
                     font.family: Tema.body
                     font.pixelSize: 12
-                    font.weight: Font.DemiBold
+                    font.weight: Font.Medium
+                    font.variableAxes: Tema.mediumAxes
                     color: "white"
                 }
             }
@@ -426,9 +427,9 @@ Item {
                     top: tileGlyph.bottom
                     left: parent.left
                     right: parent.right
-                    topMargin: 10
-                    leftMargin: 10
-                    rightMargin: 10
+                    topMargin: 12
+                    leftMargin: 12
+                    rightMargin: 12
                 }
                 text: tile.text
                 horizontalAlignment: Text.AlignHCenter
@@ -454,7 +455,7 @@ Item {
         Keys.onReturnPressed: pill.clicked()
         Keys.onEnterPressed: pill.clicked()
         background: Rectangle {
-            radius: height / 2
+            radius: Tema.radiusControl
             color: pill.selected ? Tema.accentSoft : (pill.hovered || pill.activeFocus ? Tema.surface2 : "transparent")
             border.width: pill.activeFocus ? 2 : 0
             border.color: Tema.accent
@@ -489,7 +490,7 @@ Item {
         Keys.onReturnPressed: clicked()
         Keys.onEnterPressed: clicked()
         background: Rectangle {
-            radius: height / 2
+            radius: Tema.radiusControl
             color: outline.hovered || outline.activeFocus ? Tema.surface2 : "transparent"
             border.width: outline.activeFocus ? 2 : 1
             border.color: outline.activeFocus ? Tema.accent : Tema.line
@@ -563,7 +564,7 @@ Item {
         property string value: ""
         property string label: ""
         property color tone: Tema.text
-        spacing: 6
+        spacing: 8
         Text {
             textFormat: Text.PlainText
             anchors.baseline: statLabel.baseline
@@ -572,6 +573,7 @@ Item {
             font.weight: Font.DemiBold
             font.pixelSize: 20
             color: parent.tone
+            font.variableAxes: Tema.headingAxes
         }
         Text {
             textFormat: Text.PlainText
@@ -583,8 +585,8 @@ Item {
         }
     }
 
-    // A row of the drawer: icon, label, a count or a value on the right. The focused (or pointed) row gets a
-    // light band fading out to the right, as a game's pause menu; the pointer moves the focus with it.
+    // A row of the drawer: icon, label, a count or a value on the right. The focused (or pointed) row is one
+    // surface step lighter with a hairline (no bright band); the pointer moves the focus with it.
     component DrawerItem: AbstractButton {
         id: row
         property string glyph: ""
@@ -595,32 +597,28 @@ Item {
         focusPolicy: Qt.StrongFocus
         hoverEnabled: true
         Layout.fillWidth: true
-        implicitHeight: 50
+        implicitHeight: 48
         Keys.onReturnPressed: clicked()
         Keys.onEnterPressed: clicked()
         // Only a pointer that moves: rows appearing under a resting one (the menu or a section opening) keep the focus
         onHoveredChanged: if (hovered && enabled && !activeFocus && menu.hoverFollows) forceActiveFocus(Qt.MouseFocusReason)
         readonly property bool lit: activeFocus && enabled
-        readonly property color ink: lit ? "#16141d" : tone
+        readonly property color ink: lit ? Tema.text : (Qt.colorEqual(tone, Tema.text) ? Tema.muted : tone)
         background: Rectangle {
-            radius: 3
+            radius: Tema.radiusControl
             opacity: row.enabled ? 1 : 0.45
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0.0; color: row.lit ? Qt.rgba(1, 1, 1, 0.94) : (row.hovered ? Qt.rgba(1, 1, 1, 0.06) : "transparent") }
-                GradientStop { position: 0.6; color: row.lit ? Qt.rgba(0.92, 0.92, 0.95, 0.84) : (row.hovered ? Qt.rgba(1, 1, 1, 0.04) : "transparent") }
-                GradientStop { position: 1.0; color: row.lit ? Qt.rgba(0.85, 0.85, 0.9, 0.5) : "transparent" }
-            }
+            color: row.lit ? Tema.surface2 : (row.hovered ? Tema.soft(Tema.surface2, 0.6) : "transparent")
             border.width: row.lit ? 1 : 0
-            border.color: Qt.rgba(1, 1, 1, 0.4)
+            border.color: Tema.lineStrong
+            Behavior on color { ColorAnimation { duration: Theme.d(Tema.fast) } }
         }
         contentItem: RowLayout {
-            spacing: 14
+            spacing: 12
             opacity: row.enabled ? 1 : 0.5
             Ikon {
                 Layout.leftMargin: 16
-                Layout.preferredWidth: 24
-                Layout.preferredHeight: 24
+                Layout.preferredWidth: 20
+                Layout.preferredHeight: 20
                 name: row.glyph
                 color: row.ink
             }
@@ -630,13 +628,13 @@ Item {
                 text: row.text
                 elide: Text.ElideRight
                 font.family: Tema.body
-                font.pixelSize: 18
-                font.weight: row.lit ? Font.DemiBold : Font.Normal
-                color: row.ink
+                font.pixelSize: Tema.leadSize
+                font.weight: Font.Normal
+                color: row.lit ? Tema.text : (Qt.colorEqual(row.tone, Tema.text) ? Tema.text : row.tone)
             }
             Rectangle {
                 visible: row.badge > 0
-                Layout.preferredHeight: 22
+                Layout.preferredHeight: 24
                 Layout.preferredWidth: Math.max(22, rowBadge.implicitWidth + 12)
                 radius: 11
                 color: Tema.accent
@@ -647,7 +645,8 @@ Item {
                     text: row.badge > 99 ? "99+" : String(row.badge)
                     font.family: Tema.body
                     font.pixelSize: 13
-                    font.weight: Font.DemiBold
+                    font.weight: Font.Medium
+                    font.variableAxes: Tema.mediumAxes
                     color: "white"
                 }
             }
@@ -656,17 +655,17 @@ Item {
                 visible: text.length > 0
                 text: row.value
                 font.family: Tema.body
-                font.pixelSize: 15
-                color: row.lit ? "#2a2733" : Tema.muted
+                font.pixelSize: Tema.bodySize
+                color: Tema.faint
             }
             Ikon {
                 visible: row.opens
                 Layout.preferredWidth: 16
                 Layout.preferredHeight: 16
                 name: "chevron-right"
-                color: row.lit ? "#2a2733" : Tema.faint
+                color: row.lit ? Tema.muted : Tema.faint
             }
-            Item { Layout.preferredWidth: 6 }
+            Item { Layout.preferredWidth: 8 }
         }
     }
 
@@ -690,8 +689,8 @@ Item {
             font.family: Tema.display
             font.weight: Font.DemiBold
             font.pixelSize: 20
-            font.letterSpacing: -0.3
             color: Tema.text
+            font.variableAxes: Tema.headingAxes
         }
         AbstractButton {
             id: headerClose
@@ -701,7 +700,7 @@ Item {
             implicitHeight: 40
             onClicked: menu.hide()
             background: Rectangle {
-                radius: 20
+                radius: Tema.radiusControl
                 color: headerClose.hovered || headerClose.activeFocus ? Tema.surface2 : "transparent"
                 border.width: headerClose.activeFocus ? 2 : 0
                 border.color: Tema.accent
@@ -823,8 +822,8 @@ Item {
             function keepInView(item) {
                 if (!item || !menu.within(listColumn, item)) return
                 const p = item.mapToItem(listColumn, 0, 0)
-                const top = p.y + 30 - 8
-                const bottom = p.y + 30 + item.height + 8
+                const top = p.y + 24 - 8
+                const bottom = p.y + 24 + item.height + 8
                 if (top < contentY) contentY = Math.max(0, top)
                 else if (bottom > contentY + height) contentY = Math.min(contentHeight - height, bottom - height)
             }
@@ -835,38 +834,36 @@ Item {
 
         ColumnLayout {
             id: listColumn
-            x: 26
-            y: 30
-            width: listFlick.width - 26 - 22
+            x: 24
+            y: 24
+            width: listFlick.width - 24 - 24
             // As tall as the window allows, so the last two rows sit at the bottom; taller when they do not fit
-            height: Math.max(implicitHeight, listFlick.height - 54)
+            height: Math.max(implicitHeight, listFlick.height - 48)
             spacing: 2
 
-            RowLayout {
-                spacing: 12
-                OvioraMark {
-                    Layout.preferredWidth: 34
-                    Layout.preferredHeight: 34
-                }
-                Text {
-                    textFormat: Text.PlainText
-                    text: "Oviora"
-                    font.family: Tema.display
-                    font.pixelSize: 28
-                    font.weight: Font.DemiBold
-                    font.letterSpacing: -0.6
-                    color: Tema.text
-                }
-            }
-
-            // ── The console and the connection ──
+            // ── The console and the connection: the menu's head, with the PS5's light bar ──
             RowLayout {
                 Layout.fillWidth: true
-                Layout.topMargin: 22
-                spacing: 14
+                Layout.topMargin: 8
+                spacing: 16
+                Rectangle {
+                    id: menuLight
+                    readonly property string state: !oviora.hasSource && !menu.ps5Active ? "off" : (menu.connected ? "playing" : "on")
+                    Layout.preferredWidth: Tema.lightBarWidth
+                    Layout.preferredHeight: 40
+                    radius: 2
+                    color: Tema.lightColor(state)
+                    SequentialAnimation on opacity {
+                        running: menuLight.state === "playing" && menuLight.visible && !Theme.reduced
+                        loops: Animation.Infinite
+                        onRunningChanged: if (!running) menuLight.opacity = 1
+                        NumberAnimation { to: 0.35; duration: Tema.lightBarPulse / 2; easing.type: Easing.InOutQuad }
+                        NumberAnimation { to: 1; duration: Tema.lightBarPulse / 2; easing.type: Easing.InOutQuad }
+                    }
+                }
                 KonsolSimge {
                     Layout.preferredWidth: 48
-                    Layout.preferredHeight: 14
+                    Layout.preferredHeight: 16
                     tone: !oviora.hasSource && !menu.ps5Active ? Tema.faint : (menu.connected ? Tema.ok : Tema.warm)
                 }
                 ColumnLayout {
@@ -878,24 +875,18 @@ Item {
                         text: menu.streamTitle
                         font.family: Tema.display
                         font.weight: Font.DemiBold
-                        font.pixelSize: 19
+                        font.pixelSize: 20
                         color: Tema.text
                         elide: Text.ElideRight
+                        font.variableAxes: Tema.headingAxes
                     }
                     Row {
-                        spacing: 7
-                        Rectangle {
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 8
-                            height: 8
-                            radius: 4
-                            color: !oviora.hasSource && !menu.ps5Active ? Tema.muted : (menu.connected ? Tema.ok : Tema.warm)
-                        }
+                        spacing: 8
                         Text {
                             textFormat: Text.PlainText
                             text: !oviora.hasSource && !menu.ps5Active ? qsTr("Bağlantı yok") : (menu.connected ? qsTr("Bağlı") : qsTr("Bağlanıyor…"))
                             font.family: Tema.body
-                            font.pixelSize: 14
+                            font.pixelSize: Tema.smallSize
                             color: Tema.muted
                         }
                         // The pad's battery (DualSense and other pads that report it)
@@ -905,7 +896,7 @@ Item {
                             textFormat: Text.PlainText
                             text: "· " + (oviora.ps5 && oviora.ps5.charging ? qsTr("Kumanda %%1, şarj oluyor").arg(battery) : qsTr("Kumanda %%1").arg(battery))
                             font.family: Tema.body
-                            font.pixelSize: 14
+                            font.pixelSize: Tema.smallSize
                             color: battery >= 0 && battery <= 15 && !(oviora.ps5 && oviora.ps5.charging) ? Tema.danger : Tema.muted
                         }
                     }
@@ -914,9 +905,9 @@ Item {
             // The live numbers, in rows under the console
             Flow {
                 Layout.fillWidth: true
-                Layout.topMargin: 10
+                Layout.topMargin: 12
                 visible: menu.statsShown
-                spacing: 18
+                spacing: 16
                 StatChip {
                     visible: menu.liveResolution.length > 0
                     value: menu.liveResolution
@@ -950,8 +941,8 @@ Item {
             Canvas {
                 id: linkGraph
                 Layout.fillWidth: true
-                Layout.topMargin: 10
-                Layout.preferredHeight: 54
+                Layout.topMargin: 12
+                Layout.preferredHeight: 56
                 visible: menu.statsShown && menu.linkHistory.length > 1
                 readonly property var samples: menu.linkHistory
                 onSamplesChanged: requestPaint()
@@ -1073,7 +1064,7 @@ Item {
                 visible: ambientRow.visible
                 textFormat: Text.PlainText
                 wrapMode: Text.WordWrap
-                text: qsTr("16:9'dan geniş ekranlarda görüntünün yanındaki siyah boşlukları oyunun kenar renkleriyle aydınlatır.")
+                text: qsTr("16:9'dan geniş ekranlarda görüntünün yanındaki siyah boşlukları oyunun kenar renkleriyle aydınlatır")
                 font.family: Tema.body
                 font.pixelSize: 11
                 color: Tema.faint
@@ -1130,10 +1121,10 @@ Item {
         }
         ColumnLayout {
             anchors.fill: parent
-            anchors.margins: 22
+            anchors.margins: 24
             anchors.topMargin: 24
             spacing: 2
-            SectionHeader { Layout.fillWidth: true; Layout.bottomMargin: 18; title: qsTr("Ayarlar") }
+            SectionHeader { Layout.fillWidth: true; Layout.bottomMargin: 20; title: qsTr("Ayarlar") }
             DrawerItem {
                 id: pictureRow
                 text: qsTr("Görüntü")
@@ -1178,7 +1169,7 @@ Item {
                 value: on ? qsTr("Açık") : qsTr("Kapalı")
                 onClicked: oviora.setPreference("showStreamStats", !on)
             }
-            GroupLabel { Layout.topMargin: 22; Layout.bottomMargin: 8; text: qsTr("Menü konumu") }
+            GroupLabel { Layout.topMargin: 24; Layout.bottomMargin: 8; text: qsTr("Menü konumu") }
             RowLayout {
                 spacing: 8
                 MenuPill {
@@ -1199,7 +1190,7 @@ Item {
                 Layout.topMargin: 8
                 textFormat: Text.PlainText
                 wrapMode: Text.WordWrap
-                text: qsTr("Menü, oyun ekranının bu kenarından açılır.")
+                text: qsTr("Menü, oyun ekranının bu kenarından açılır")
                 font.family: Tema.body
                 font.pixelSize: 13
                 color: Tema.muted
@@ -1220,17 +1211,17 @@ Item {
         Keys.onDownPressed: menu.stepFocus(soundPanel, true)
         ColumnLayout {
             anchors.fill: parent
-            anchors.margins: 22
+            anchors.margins: 24
             anchors.topMargin: 24
-            spacing: 14
+            spacing: 16
             SectionHeader { Layout.fillWidth: true; title: qsTr("Ses ve mikrofon") }
-            GroupLabel { Layout.topMargin: 10; text: qsTr("Ses düzeyi") }
+            GroupLabel { Layout.topMargin: 12; text: qsTr("Ses düzeyi") }
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 12
                 Ikon {
-                    Layout.preferredWidth: 22
-                    Layout.preferredHeight: 22
+                    Layout.preferredWidth: 24
+                    Layout.preferredHeight: 24
                     name: volumeSlider.value > 0 && !oviora.muted ? "volume" : "volume-off"
                     color: Tema.muted
                 }
@@ -1256,7 +1247,7 @@ Item {
             DrawerItem {
                 id: micRow
                 readonly property bool micOn: oviora.micOn
-                Layout.topMargin: 6
+                Layout.topMargin: 8
                 text: qsTr("Mikrofon")
                 glyph: micOn ? "mic" : "mic-off"
                 value: micOn ? qsTr("Açık") : qsTr("Kapalı")
@@ -1280,10 +1271,10 @@ Item {
         Keys.onDownPressed: menu.stepFocus(subsPanel, true)
         ColumnLayout {
             anchors.fill: parent
-            anchors.margins: 22
+            anchors.margins: 24
             anchors.topMargin: 24
             spacing: 2
-            SectionHeader { Layout.fillWidth: true; Layout.bottomMargin: 18; title: qsTr("Altyazı") }
+            SectionHeader { Layout.fillWidth: true; Layout.bottomMargin: 20; title: qsTr("Altyazı") }
             DrawerItem {
                 id: subOnRow
                 text: qsTr("Altyazı")
@@ -1327,7 +1318,7 @@ Item {
                 value: subtitleScreen.running && subtitleScreen.clients === 0 ? qsTr("Açık") : ""
                 onClicked: menu.section = "subsphone"
             }
-            GroupLabel { Layout.topMargin: 18; text: qsTr("Yazı boyutu") }
+            GroupLabel { Layout.topMargin: 20; text: qsTr("Yazı boyutu") }
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 12
@@ -1353,11 +1344,12 @@ Item {
             Text {
                 textFormat: Text.PlainText
                 visible: (subtitles.history || []).length > 0
-                Layout.topMargin: 14
+                Layout.topMargin: 16
                 text: qsTr("Son satırlar · düzeltmek için tıkla")
                 font.family: Tema.body
                 font.pixelSize: 13
-                font.weight: Font.DemiBold
+                font.weight: Font.Medium
+                font.variableAxes: Tema.mediumAxes
                 color: Tema.muted
             }
             ListView {
@@ -1420,7 +1412,7 @@ Item {
         Keys.onDownPressed: menu.stepFocus(phonePanel, true)
         ColumnLayout {
             anchors.fill: parent
-            anchors.margins: 22
+            anchors.margins: 24
             anchors.topMargin: 24
             spacing: 12
             RowLayout {
@@ -1440,8 +1432,8 @@ Item {
                     font.family: Tema.display
                     font.weight: Font.DemiBold
                     font.pixelSize: 20
-                    font.letterSpacing: -0.3
                     color: Tema.text
+                    font.variableAxes: Tema.headingAxes
                 }
             }
             Text {
@@ -1474,15 +1466,16 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: subtitleScreen.code.substring(0, 3) + " " + subtitleScreen.code.substring(3)
                     font.family: Tema.display
-                    font.pixelSize: 38
+                    font.pixelSize: 32
                     font.weight: Font.DemiBold
                     font.letterSpacing: 4
                     color: Tema.text
+                    font.variableAxes: Tema.headingAxes
                 }
             }
             Rectangle {
                 Layout.alignment: Qt.AlignHCenter
-                Layout.topMargin: 6
+                Layout.topMargin: 8
                 visible: subtitleScreen.qr.length > 0
                 width: Math.min(170, phonePanel.width - 60)
                 height: width
@@ -1490,7 +1483,7 @@ Item {
                 color: "white"
                 Image {
                     anchors.fill: parent
-                    anchors.margins: 6
+                    anchors.margins: 8
                     source: subtitleScreen.qr
                     sourceSize: Qt.size(width, height)
                     smooth: false
@@ -1573,7 +1566,7 @@ Item {
 
         ColumnLayout {
             anchors.fill: parent
-            anchors.topMargin: 14
+            anchors.topMargin: 16
             anchors.bottomMargin: 2
             anchors.leftMargin: 2
             anchors.rightMargin: 2
@@ -1581,8 +1574,8 @@ Item {
 
             SectionHeader {
                 Layout.fillWidth: true
-                Layout.leftMargin: 14
-                Layout.rightMargin: 14
+                Layout.leftMargin: 16
+                Layout.rightMargin: 16
                 title: qsTr("Görüntü")
             }
 
@@ -1591,14 +1584,14 @@ Item {
                 Layout.fillWidth: true
                 Layout.leftMargin: 16
                 Layout.rightMargin: 16
-                Layout.topMargin: 14
+                Layout.topMargin: 16
                 Layout.bottomMargin: 8
                 spacing: 8
                 GroupLabel { text: qsTr("Görünüm") }
                 // The picture's fit: aspectMode 0 fit, 2 fill and crop, 3 stretch
                 Flow {
                     Layout.fillWidth: true
-                    spacing: 6
+                    spacing: 8
                     MenuPill {
                         id: normalPill
                         text: qsTr("Normal")
@@ -1619,7 +1612,7 @@ Item {
                 RowLayout {
                     Layout.fillWidth: true
                     visible: oviora.aspectMode === 2
-                    spacing: 10
+                    spacing: 12
                     GroupLabel { text: qsTr("Yakınlık") }
                     MenuSlider {
                         id: zoomSlider
@@ -1639,10 +1632,10 @@ Item {
                         color: Tema.text
                     }
                 }
-                GroupLabel { Layout.topMargin: 6; text: qsTr("Kalite") }
+                GroupLabel { Layout.topMargin: 8; text: qsTr("Kalite") }
                 Flow {
                     Layout.fillWidth: true
-                    spacing: 6
+                    spacing: 8
                     MenuPill {
                         text: qsTr("Standart")
                         selected: menu.presetStandard
@@ -1676,6 +1669,28 @@ Item {
                     }
                 }
                 Rectangle { Layout.fillWidth: true; Layout.topMargin: 8; Layout.preferredHeight: 1; color: Tema.line }
+                // The engine's own settings below: named, explained once, kept apart from the quick choices
+                Text {
+                    textFormat: Text.PlainText
+                    Layout.fillWidth: true
+                    Layout.topMargin: 8
+                    text: qsTr("Gelişmiş")
+                    font.family: Tema.display
+                    font.pixelSize: Tema.leadSize
+                    font.weight: Font.DemiBold
+                    font.variableAxes: Tema.headingAxes
+                    color: Tema.text
+                }
+                Text {
+                    textFormat: Text.PlainText
+                    Layout.fillWidth: true
+                    text: qsTr("Ekran kartıyla görüntüyü tek tek iyileştiren işlemler. Her biri ekran kartını daha çok çalıştırır; emin değilsen yukarıdaki kalite seçeneklerinden birini kullan.")
+                    wrapMode: Text.WordWrap
+                    lineHeight: 1.3
+                    font.family: Tema.body
+                    font.pixelSize: Tema.smallSize
+                    color: Tema.muted
+                }
             }
 
             // The professional page in its quick-adjust form: only its settings column
@@ -1715,7 +1730,7 @@ Item {
 
         ColumnLayout {
             anchors.fill: parent
-            anchors.topMargin: 14
+            anchors.topMargin: 16
             anchors.bottomMargin: 2
             anchors.leftMargin: 2
             anchors.rightMargin: 2
@@ -1723,8 +1738,8 @@ Item {
 
             SectionHeader {
                 Layout.fillWidth: true
-                Layout.leftMargin: 14
-                Layout.rightMargin: 14
+                Layout.leftMargin: 16
+                Layout.rightMargin: 16
                 title: qsTr("Klavye ve fare")
             }
             // Off: in the stream the keyboard and the mouse send nothing to the console
@@ -1743,13 +1758,13 @@ Item {
             Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Layout.topMargin: 6
+                Layout.topMargin: 8
                 clip: true
                 Loader {
                     id: keysLoader
                     anchors.fill: parent
-                    anchors.leftMargin: 14
-                    anchors.rightMargin: 6
+                    anchors.leftMargin: 16
+                    anchors.rightMargin: 8
                     active: menu.visible && menu.keysShown
                     sourceComponent: S.KeysPage {
                         onConfirmRequested: (title, text, action) => keysConfirm.ask(title, text, action)
@@ -1782,8 +1797,8 @@ Item {
                     id: confirmColumn
                     anchors.fill: parent
                     anchors.margins: 24
-                    spacing: 14
-                    Label { textFormat: Text.PlainText; text: keysConfirm.title; font.family: Tema.display; font.pixelSize: 22; color: Tema.text; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                    spacing: 16
+                    Label { textFormat: Text.PlainText; text: keysConfirm.title; font.family: Tema.display; font.weight: Font.DemiBold; font.variableAxes: Tema.headingAxes; font.pixelSize: 20; color: Tema.text; Layout.fillWidth: true; wrapMode: Text.WordWrap }
                     Label { textFormat: Text.PlainText; text: keysConfirm.text; font.family: Tema.body; font.pixelSize: Tema.bodySize; color: Tema.muted; Layout.fillWidth: true; wrapMode: Text.WordWrap }
                     RowLayout {
                         Layout.alignment: Qt.AlignRight
@@ -1871,16 +1886,16 @@ Item {
 
         ColumnLayout {
             anchors.fill: parent
-            anchors.topMargin: 14
-            anchors.bottomMargin: 18
+            anchors.topMargin: 16
+            anchors.bottomMargin: 20
             anchors.leftMargin: 2
             anchors.rightMargin: 2
             spacing: 0
 
             RowLayout {
                 Layout.fillWidth: true
-                Layout.leftMargin: 14
-                Layout.rightMargin: 14
+                Layout.leftMargin: 16
+                Layout.rightMargin: 16
                 spacing: 12
                 OutlinePill {
                     glyph: "chevron-left"
@@ -1895,8 +1910,8 @@ Item {
                     font.family: Tema.display
                     font.weight: Font.DemiBold
                     font.pixelSize: 20
-                    font.letterSpacing: -0.3
                     color: Tema.text
+                    font.variableAxes: Tema.headingAxes
                 }
                 AbstractButton {
                     id: chatClose
@@ -1930,8 +1945,8 @@ Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.topMargin: 12
-                Layout.leftMargin: 10
-                Layout.rightMargin: 10
+                Layout.leftMargin: 12
+                Layout.rightMargin: 12
                 clip: true
                 spacing: 2
                 focus: true
@@ -1952,7 +1967,8 @@ Item {
                     text: section === "group" ? qsTr("Gruplar") : qsTr("Arkadaşlar")
                     font.family: Tema.body
                     font.pixelSize: 13
-                    font.weight: Font.DemiBold
+                    font.weight: Font.Medium
+                    font.variableAxes: Tema.mediumAxes
                     color: Tema.muted
                 }
                 delegate: AbstractButton {
@@ -1984,8 +2000,8 @@ Item {
                         Item { implicitWidth: 2 }
                         // A circle for a friend, a rounded square for a group
                         Rectangle {
-                            implicitWidth: 34
-                            implicitHeight: 34
+                            implicitWidth: 36
+                            implicitHeight: 36
                             radius: friendRow.isGroup ? 10 : 17
                             color: Tema.surface2
                             border.color: Tema.line
@@ -1995,7 +2011,8 @@ Item {
                                 text: chatPanel.initials(friendRow.modelData.name)
                                 font.family: Tema.body
                                 font.pixelSize: 12
-                                font.weight: Font.DemiBold
+                                font.weight: Font.Medium
+                                font.variableAxes: Tema.mediumAxes
                                 color: Tema.text
                             }
                             // playing or online (a group: someone in it plays): a small green light on the circle
@@ -2025,7 +2042,8 @@ Item {
                                     elide: Text.ElideRight
                                     font.family: Tema.body
                                     font.pixelSize: 16
-                                    font.weight: Font.DemiBold
+                                    font.weight: Font.Medium
+                                    font.variableAxes: Tema.mediumAxes
                                     color: Tema.text
                                 }
                                 Text {
@@ -2058,9 +2076,9 @@ Item {
                         Rectangle {
                             visible: friendRow.unread > 0
                             scale: visible ? 1 : 0.4
-                            Behavior on scale { NumberAnimation { duration: 220; easing.type: Easing.OutBack } }
+                            Behavior on scale { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
                             implicitWidth: Math.max(26, unreadText.implicitWidth + 14)
-                            implicitHeight: 26
+                            implicitHeight: 28
                             radius: 13
                             color: Tema.accent
                             Text {
@@ -2070,7 +2088,8 @@ Item {
                                 text: String(friendRow.unread)
                                 font.family: Tema.body
                                 font.pixelSize: 13
-                                font.weight: Font.DemiBold
+                                font.weight: Font.Medium
+                                font.variableAxes: Tema.mediumAxes
                                 color: Tema.inkOnAccent
                             }
                         }
@@ -2093,6 +2112,7 @@ Item {
                         font.weight: Font.DemiBold
                         font.pixelSize: 20
                         color: Tema.text
+                        font.variableAxes: Tema.headingAxes
                     }
                     Text {
                         textFormat: Text.PlainText
@@ -2100,8 +2120,8 @@ Item {
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.WordWrap
                         text: chatPanel.signedIn
-                            ? qsTr("Arkadaşlarını ana ekrandan ekleyebilirsin; sonra oyundan çıkmadan buradan yazışırsınız.")
-                            : qsTr("Ana ekranda Oviora hesabına giriş yaptığında arkadaşlarınla oyundan çıkmadan buradan yazışabilirsin.")
+                            ? qsTr("Arkadaşlarını ana ekrandan ekleyebilirsin; sonra oyundan çıkmadan buradan yazışırsınız")
+                            : qsTr("Ana ekranda Oviora hesabına giriş yaptığında arkadaşlarınla oyundan çıkmadan buradan yazışabilirsin")
                         font.family: Tema.body
                         font.pixelSize: 14
                         lineHeight: 1.15
@@ -2116,9 +2136,9 @@ Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.topMargin: 12
-                Layout.leftMargin: 14
-                Layout.rightMargin: 14
-                spacing: 10
+                Layout.leftMargin: 16
+                Layout.rightMargin: 16
+                spacing: 12
 
                 RowLayout {
                     Layout.fillWidth: true
@@ -2139,8 +2159,9 @@ Item {
                             elide: Text.ElideRight
                             font.family: Tema.display
                             font.weight: Font.DemiBold
-                            font.pixelSize: 18
+                            font.pixelSize: 17
                             color: Tema.text
+                            font.variableAxes: Tema.headingAxes
                         }
                         Text {
                             readonly property bool lit: menu.chatGroup ? chatPanel.openGroup.playing > 0
@@ -2162,8 +2183,8 @@ Item {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     text: menu.chatGroup
-                        ? qsTr("Uçtan uca şifreli: mesajları yalnız grubun üyeleri okuyabilir, Oviora sunucusu bile göremez.")
-                        : qsTr("Uçtan uca şifreli: mesajları yalnız sen ve %1 okuyabilir, Oviora sunucusu bile göremez.").arg(menu.chatPeer)
+                        ? qsTr("Uçtan uca şifreli: mesajları yalnız grubun üyeleri okuyabilir, Oviora sunucusu bile göremez")
+                        : qsTr("Uçtan uca şifreli: mesajları yalnız sen ve %1 okuyabilir, Oviora sunucusu bile göremez").arg(menu.chatPeer)
                     font.family: Tema.body
                     font.pixelSize: 13
                     color: Tema.faint
@@ -2180,7 +2201,7 @@ Item {
                         textFormat: Text.PlainText
                         id: chatKeyWarn
                         anchors.fill: parent
-                        anchors.margins: 10
+                        anchors.margins: 12
                         wrapMode: Text.WordWrap
                         text: menu.chatGroup
                             ? qsTr("Grupta %1 için güvenlik anahtarı değişti. Yeni bir cihaz kurmuş olabilir; emin olmak için güvenlik kodunu onunla birebir sohbetinizde karşılaştır.").arg(messages.chatKeyChangedNames.join(", "))
