@@ -150,10 +150,10 @@ float CoverLetter(float4 c,float bright)
 
 // One anchor of the glass at x: the picture just above and just below the row r (two heights, three points across
 // each), letter pixels left out. Returns above in .above, below in .below; w = how much clean picture was found.
-struct GlassAnchor{float4 above;float4 below;float wa;float wb;};
+struct GlassAnchor{float4 above;float4 below;float wa;float wb;float4 plainA;float4 plainB;};
 GlassAnchor GlassAnchorAt(float x,float4 r,float h,float aspect,float bright)
 {
-    GlassAnchor g;g.above=0;g.below=0;g.wa=0;g.wb=0;
+    GlassAnchor g;g.above=0;g.below=0;g.wa=0;g.wb=0;g.plainA=0;g.plainB=0;
     [unroll]for(int i=0;i<3;++i){
         const float px=clamp(x+(i-1)*0.25*h/aspect,0.0,1.0);
         [unroll]for(int j=0;j<2;++j){
@@ -162,6 +162,7 @@ GlassAnchor GlassAnchorAt(float x,float4 r,float h,float aspect,float bright)
             const float4 b=sourceTex.SampleLevel(linearClamp,float2(px,clamp(r.w+dy,0.0,1.0)),0);
             const float wa=1.0-CoverLetter(a,bright),wb=1.0-CoverLetter(b,bright);
             g.above+=wa*a;g.wa+=wa;g.below+=wb*b;g.wb+=wb;
+            g.plainA+=a/6.0;g.plainB+=b/6.0;
         }
     }
     return g;
@@ -178,14 +179,15 @@ float4 GlassColor(float2 uv,float4 r,float h,float aspect,float bright,out float
     const float f=smoothstep(0.0,1.0,t-k);
     const GlassAnchor g0=GlassAnchorAt(x0+k*stepX,r,h,aspect,bright);
     const GlassAnchor g1=GlassAnchorAt(x0+(k+1.0)*stepX,r,h,aspect,bright);
-    const float4 above=lerp(g0.above,g1.above,f);const float wa=lerp(g0.wa,g1.wa,f);
-    const float4 below=lerp(g0.below,g1.below,f);const float wb=lerp(g0.wb,g1.wb,f);
+    // Each anchor on its own first (letter-free average, sliding to the plain average where little clean picture
+    // was found: a bright grey scene reads as "letters" everywhere), then the two anchors blended
+    const float4 a0=lerp(g0.plainA,g0.above/max(g0.wa,1e-3),saturate(g0.wa/2.0));
+    const float4 a1=lerp(g1.plainA,g1.above/max(g1.wa,1e-3),saturate(g1.wa/2.0));
+    const float4 b0=lerp(g0.plainB,g0.below/max(g0.wb,1e-3),saturate(g0.wb/2.0));
+    const float4 b1=lerp(g1.plainB,g1.below/max(g1.wb,1e-3),saturate(g1.wb/2.0));
     const float v=smoothstep(0.0,1.0,saturate((uv.y-r.y)/max(r.w-r.y,1e-4)));
-    // Where one side is all letters (or off the picture) the other side alone
-    const float4 ca=wa>0.05?above/wa:(wb>0.05?below/wb:0);
-    const float4 cb=wb>0.05?below/wb:ca;
-    found=saturate((wa+wb)/2.0);
-    return lerp(ca,cb,v);
+    found=1.0;
+    return lerp(lerp(a0,a1,f),lerp(b0,b1,f),v);
 }
 
 float4 SubtitleCover(float4 color,float2 uv,float aspect,float2 pos,float bright,out float amount)
