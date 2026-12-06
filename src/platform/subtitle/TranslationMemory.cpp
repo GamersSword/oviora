@@ -53,9 +53,11 @@ TranslationMemory::~TranslationMemory()
 
 void TranslationMemory::setGame(const QString &title_id)
 {
-	// The server's normalization: a title id in capitals as it is, anything else "genel" here
+	// The server's normalization: a title id in capitals; a game known only by its name (no title id from the
+	// console) as the name in lower case, which the server leads to that game's lines; "genel" when nothing is known
 	static const QRegularExpression title(QStringLiteral("^[A-Za-z]{4}\\d{5}$"));
-	const QString key = title.match(title_id).hasMatch() ? title_id.toUpper() : QStringLiteral("genel");
+	const QString name = title_id.simplified().toLower().left(64);
+	const QString key = title.match(title_id).hasMatch() ? title_id.toUpper() : !name.isEmpty() ? name : QStringLiteral("genel");
 	if(key == game_key)
 		return;
 	game_key = key;

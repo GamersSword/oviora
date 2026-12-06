@@ -805,15 +805,25 @@ Window {
                     id = c.titleId || (c.duid && havePlatform ? platform.runningTitleId(c.duid) : "")
                     name = c.app || ""
                 }
+            // The console pauses its discovery answers while streaming and some games never give a title id there:
+            // what an own PSN account plays now (the same as the Discord status)
+            if (!/^[A-Za-z]{4}[0-9]{5}/.test(String(id || "")) && havePlatform)
+                for (const l of (platform.psnLinks || []))
+                    if (l && l.playing && l.playing.game) {
+                        id = l.playing.title_id || id
+                        name = name || l.playing.game
+                        break
+                    }
         }
         id = String(id || "").split("_")[0].toUpperCase()
-        return /^[A-Z]{4}[0-9]{5}$/.test(id) ? { id: id, name: name || id } : { id: "", name: "" }
+        return /^[A-Z]{4}[0-9]{5}$/.test(id) ? { id: id, name: name || id } : { id: "", name: "", known: name }
     }
     onCurrentGameChanged: { root.updateSubtitleGame(); root.applyGameProfile() }
-    // The running game's title id: the shared memory keeps lines per game ("genel" when unknown)
+    // The running game for the shared memory: its title id, else its name (the server leads both to the game's
+    // lines); "genel" when neither is known
     function updateSubtitleGame() {
         if (!subtitles.streaming) return
-        subtitles.game = root.currentGame.id
+        subtitles.game = root.currentGame.id || root.currentGame.known || ""
     }
     // Per-game profiles (Ctrl+O > Bu oyun için kaydet): the subtitle area, the picture preset and the mouse
     // aim settings, loaded when that game starts or comes back during a stream
