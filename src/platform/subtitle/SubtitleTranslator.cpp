@@ -1960,13 +1960,8 @@ void SubtitleTranslator::onOcrResult(const QString &text, int frameW, int frameH
         showTranslation(nextSeq++, text, fromDictionary, box, lines, rows);
         return;
     }
-    const auto it = cache.constFind(normalizeForCompare(text));
-    if (it != cache.constEnd()) {
-        shownVia = QStringLiteral("cache");
-        showTranslation(nextSeq++, text, it.value(), box, lines, rows);
-        return;
-    }
-    // Someone already translated (or corrected) this line on the server
+    // The shared memory comes before this PC's own cache: there a player's correction outranks the prepared
+    // translation of the game, which outranks a machine translation (the server picks the one it shows)
     if (tm && tm->active()) {
         if (const TranslationMemory::Hit *hit = tm->cached(text)) {
             logInfo(QStringLiteral("from the shared memory (kept from an earlier answer)"));
@@ -1975,8 +1970,19 @@ void SubtitleTranslator::onOcrResult(const QString &text, int frameW, int frameH
             showTranslation(nextSeq++, text, hit->tr, box, lines, rows);
             return;
         }
-        tm->lookup(text);  // answered while the machine translation runs; found() replaces it
     }
+    const auto it = cache.constFind(normalizeForCompare(text));
+    if (it != cache.constEnd()) {
+        shownVia = QStringLiteral("cache");
+        showTranslation(nextSeq++, text, it.value(), box, lines, rows);
+        // A line translated here earlier (by machine) may have a better one on the server by now: found() replaces it
+        if (tm && tm->active())
+            tm->lookup(text);
+        return;
+    }
+    // Someone already translated (or corrected) this line on the server
+    if (tm && tm->active())
+        tm->lookup(text);  // answered while the machine translation runs; found() replaces it
     requestTranslation(text);
 }
 
