@@ -1892,8 +1892,9 @@ void SubtitleTranslator::onOcrResult(const QString &text, int frameW, int frameH
     if (text.isEmpty()) {
         lastEmptySampleMs = sampleMs;
         candidateHits = 0;
-        // Two empty samples in a row, so a single bad read doesn't blink the subtitle
-        if (++emptyStreak >= 2 && !ocrText.isEmpty()) {
+        // Two empty samples in a row, so a single bad read doesn't blink the subtitle. Also when the line had already
+        // gone and its translation came late (shown with nothing under it): it goes after its minimum time too
+        if (++emptyStreak >= 2 && (!ocrText.isEmpty() || !translatedText.isEmpty())) {
             ocrText.clear();
             requestClear();
         }
@@ -1928,7 +1929,7 @@ void SubtitleTranslator::onOcrResult(const QString &text, int frameW, int frameH
         // memory already have, nor for crumbs
         if (candidateHits == 1 && text.size() >= 3 && (!fresh || score >= 0.88))
             requestEarly(text, box, lines, rows, fresh ? score : 0.0);
-        if (++emptyStreak >= 2 && !ocrText.isEmpty()) {
+        if (++emptyStreak >= 2 && (!ocrText.isEmpty() || !translatedText.isEmpty())) {
             ocrText.clear();
             requestClear();
         }

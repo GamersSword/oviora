@@ -148,6 +148,46 @@ float CoverLetter(float4 c,float bright)
     return smoothstep(bright-0.08,bright+0.04,l)*(1.0-smoothstep(0.12,0.25,spread));
 }
 
+// One anchor of the glass at x: the picture just above and just below the row r (two heights, three points across
+// each), letter pixels left out. Returns above in .above, below in .below; w = how much clean picture was found.
+struct GlassAnchor{float4 above;float4 below;float wa;float wb;};
+GlassAnchor GlassAnchorAt(float x,float4 r,float h,float aspect,float bright)
+{
+    GlassAnchor g;g.above=0;g.below=0;g.wa=0;g.wb=0;
+    [unroll]for(int i=0;i<3;++i){
+        const float px=clamp(x+(i-1)*0.25*h/aspect,0.0,1.0);
+        [unroll]for(int j=0;j<2;++j){
+            const float dy=(0.35+0.4*j)*h;
+            const float4 a=sourceTex.SampleLevel(linearClamp,float2(px,clamp(r.y-dy,0.0,1.0)),0);
+            const float4 b=sourceTex.SampleLevel(linearClamp,float2(px,clamp(r.w+dy,0.0,1.0)),0);
+            const float wa=1.0-CoverLetter(a,bright),wb=1.0-CoverLetter(b,bright);
+            g.above+=wa*a;g.wa+=wa;g.below+=wb*b;g.wb+=wb;
+        }
+    }
+    return g;
+}
+
+// The glass colour at uv for row r: the two anchors around uv.x (one every 0.6 row heights, fixed to the row, so
+// neighbouring pixels share them) blended across, above and below blended down the row; smooth and steady
+float4 GlassColor(float2 uv,float4 r,float h,float aspect,float bright,out float found)
+{
+    const float stepX=0.6*h/aspect;
+    const float x0=r.x-0.6*h/aspect;
+    const float t=max(uv.x-x0,0.0)/stepX;
+    const float k=floor(t);
+    const float f=smoothstep(0.0,1.0,t-k);
+    const GlassAnchor g0=GlassAnchorAt(x0+k*stepX,r,h,aspect,bright);
+    const GlassAnchor g1=GlassAnchorAt(x0+(k+1.0)*stepX,r,h,aspect,bright);
+    const float4 above=lerp(g0.above,g1.above,f);const float wa=lerp(g0.wa,g1.wa,f);
+    const float4 below=lerp(g0.below,g1.below,f);const float wb=lerp(g0.wb,g1.wb,f);
+    const float v=smoothstep(0.0,1.0,saturate((uv.y-r.y)/max(r.w-r.y,1e-4)));
+    // Where one side is all letters (or off the picture) the other side alone
+    const float4 ca=wa>0.05?above/wa:(wb>0.05?below/wb:0);
+    const float4 cb=wb>0.05?below/wb:ca;
+    found=saturate((wa+wb)/2.0);
+    return lerp(ca,cb,v);
+}
+
 float4 SubtitleCover(float4 color,float2 uv,float aspect,float2 pos,float bright,out float amount)
 {
     amount=0;
@@ -186,28 +226,14 @@ float4 SubtitleCover(float4 color,float2 uv,float aspect,float2 pos,float bright
         near=max(near,CoverLetter(sourceTex.SampleLevel(linearClamp,uv+d*2.2,0),bright));
     }
     if(gate*near<=0.05&&soft<=0)return color;
-    // The frosted glass: the picture around, blurred over about a row's height
-    const float turn=6.2831853*frac(52.9829189*frac(dot(pos,float2(0.06711056,0.00583715))));
-    float4 frosted=0;float fw=0;
-    if(soft>0){
-        [unroll]for(int b=0;b<48;++b){
-            const float rr=sqrt((b+0.5)/48.0);
-            const float a=b*2.39996323+turn;
-            const float2 at=clamp(uv+float2(cos(a)*1.1*h/aspect,sin(a)*0.8*h)*rr,0.0,1.0);
-            const float4 c=sourceTex.SampleLevel(linearClamp,at,0);
-            float w=exp(-2.0*rr*rr)*(1.0-CoverLetter(c,bright));
-            w*=1.0-CoverLetter(sourceTex.SampleLevel(linearClamp,at+float2(reach/aspect,0),0),bright);
-            w*=1.0-CoverLetter(sourceTex.SampleLevel(linearClamp,at-float2(reach/aspect,0),0),bright);
-            w*=1.0-CoverLetter(sourceTex.SampleLevel(linearClamp,at+float2(0,reach),0),bright);
-            w*=1.0-CoverLetter(sourceTex.SampleLevel(linearClamp,at-float2(0,reach),0),bright);
-            frosted+=w*c;fw+=w;
-        }
-    }
+    // The frosted glass: built from fixed points along the row (smooth, steady), not per pixel
+    float fw=0;
+    const float4 frosted=soft>0?GlassColor(uv,r,h,aspect,bright,fw):color;
     if(gate*near<=0.05){
         // Away from the letters: only the glass
         if(fw<=0.05)return color;
-        amount=0.9*soft;
-        return lerp(color,float4(frosted.rgb/fw*0.78,color.a),amount);
+        amount=0.95*soft;
+        return lerp(color,float4(frosted.rgb*0.78,color.a),amount);
     }
     // The picture next to the letters: three rings of taps, each kept only where no letter is around it
     // (8 ways at 1.2 reaches); then taps darker than the kept average are left out (the outline's soft edge)
@@ -235,20 +261,10 @@ float4 SubtitleCover(float4 color,float2 uv,float aspect,float2 pos,float bright
     }
     float4 fill=weight>0?sum/weight:color;
     if(weight<3.0){
-        // Hardly any clean picture around (a large bright area): the row's surroundings above and below, blurred
-        const float top=r.y-0.6*h,bottom=r.w+0.6*h;
-        const float t=top>0.0&&bottom<1.0?smoothstep(0.0,1.0,saturate((uv.y-top)/(bottom-top))):(top>0.0?0.0:1.0);
-        float4 above=0,below=0;float total=0;
-        [unroll]for(int k2=0;k2<12;++k2){
-            const float rr=sqrt((k2+0.5)/12.0);
-            const float a=k2*2.39996323+turn;
-            const float2 d=float2(cos(a),sin(a))*rr*float2(1.2*h/aspect,0.4*h);
-            const float w=exp(-2.0*rr*rr);
-            above+=w*sourceTex.SampleLevel(linearClamp,clamp(float2(uv.x+d.x,top-abs(d.y)),0.0,1.0),0);
-            below+=w*sourceTex.SampleLevel(linearClamp,clamp(float2(uv.x+d.x,bottom+abs(d.y)),0.0,1.0),0);
-            total+=w;
-        }
-        fill=lerp(lerp(above,below,t)/total,fill,saturate(weight/3.0));
+        // Hardly any clean picture around (a large bright area): the row's surroundings above and below (the glass)
+        float gw=0;
+        const float4 around=soft>0?frosted:GlassColor(uv,r,h,aspect,bright,gw);
+        fill=lerp(around,fill,saturate(weight/3.0));
     }
     // The letter itself, or a darker pixel close to one (its outline)
     const float fillL=dot(fill.rgb,float3(0.2126,0.7152,0.0722));
@@ -256,9 +272,9 @@ float4 SubtitleCover(float4 color,float2 uv,float aspect,float2 pos,float bright
     const float letters=gate*max(smoothstep(0.05,0.4,letter),dark*smoothstep(0.05,0.4,near));
     const float4 cleaned=lerp(color,fill,letters);
     // Behind the Turkish: the clean picture around, softly blurred and a little darker (frosted glass)
-    const float frost=0.9*soft;
+    const float frost=0.95*soft;
     amount=max(letters,frost);
-    const float4 glass=fw>0.05?frosted/fw:fill;
+    const float4 glass=fw>0.05?frosted:fill;
     return lerp(cleaned,float4(glass.rgb*0.78,cleaned.a),frost);
 }
 
