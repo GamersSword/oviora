@@ -58,6 +58,26 @@ QString cleanOcrText(const QString &raw)
     static const QRegularExpression junk(QStringLiteral("[|_~`\\\\{}<>]"));
     s.remove(junk);
     s = s.simplified();
+    // A sign or HUD word read onto the end of the line ("It's passports, Jay! VYON", "...their place,' CLOSE"):
+    // all-capital words after the line's closing punctuation go, then a stray quote left after that punctuation.
+    // Not when the whole read is capitals (a shouted line), nor a capital word inside the sentence ("FBI agents")
+    {
+        static const QRegularExpression tail(QStringLiteral("^(.*?[.!?,\u2026]['\"\u2019]?)((?:\\s+[A-Z][A-Z0-9'\\-]+)+)$"));
+        static const QRegularExpression lower(QStringLiteral("[a-z]"));
+        const QRegularExpressionMatch m = tail.match(s);
+        // Shouted words that do end lines ("Go now. NOW", "Wait, OK") stay
+        static const QSet<QString> spoken = { QStringLiteral("OK"), QStringLiteral("NO"), QStringLiteral("NOW"),
+            QStringLiteral("GO"), QStringLiteral("HEY"), QStringLiteral("YES"), QStringLiteral("STOP"), QStringLiteral("RUN"),
+            QStringLiteral("WHAT"), QStringLiteral("HELP"), QStringLiteral("DOWN"), QStringLiteral("MOVE") };
+        bool said = false;
+        for (const QString &w : m.captured(2).split(QLatin1Char(' '), Qt::SkipEmptyParts))
+            said = said || spoken.contains(w);
+        if (m.hasMatch() && !said && m.captured(1).contains(lower) && !m.captured(2).contains(lower))
+            s = m.captured(1).trimmed();
+        static const QRegularExpression strayQuote(QStringLiteral("([.!?,])['\u2019]$"));
+        if (!s.contains(QLatin1Char('\'')) || s.count(QLatin1Char('\'')) == 1)
+            s.replace(strayQuote, QStringLiteral("\\1"));
+    }
     int letters = 0;
     for (const QChar c : s) {
         if (c.isLetter())

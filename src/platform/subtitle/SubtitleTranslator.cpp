@@ -1907,6 +1907,18 @@ void SubtitleTranslator::onOcrResult(const QString &text, int frameW, int frameH
         candidateHits = 0;
         return;
     }
+    // A part of the line on screen (one row of a two-row subtitle read alone, or the line without its last
+    // words): still that line, so the screen does not switch between the shorter and the longer read
+    if (!ocrText.isEmpty() && !translatedText.isEmpty()) {
+        const QString part = normalizeForCompare(text), whole = normalizeForCompare(ocrText);
+        if (part.size() >= 6 && part.size() < whole.size() && whole.contains(part)) {
+            if (textsSimilar(ocrText, displayedSource))
+                sourceSeenMs = QDateTime::currentMSecsSinceEpoch();
+            emptyStreak = 0;
+            candidateHits = 0;
+            return;
+        }
+    }
     // A new text is taken only once it was read twice in a row, alike and at about the same place:
     // a plate or sign passing through the region rarely holds still, a subtitle does
     if (candidateHits > 0 && textSimilarity(text, candidateText) >= 0.85 && samePlace(box, lines, candidateBox, candidateLines)) {
