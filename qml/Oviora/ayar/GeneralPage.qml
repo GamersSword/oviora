@@ -30,6 +30,21 @@ SettingsPage {
         }
     }
 
+    // Kış modu (preferences.winterMode "on" / "off"): until chosen it is on from 1 December to the end
+    // of February (Theme.winterSeason, Main.qml); the snow falls behind the menus, never over a stream
+    SettingsCard {
+        title: qsTr("Görünüm")
+
+        SettingRow {
+            title: qsTr("Kış modu")
+            help: qsTr("Menülerin arkasına hafif kar yağar. Oyun sırasında kapalıdır.")
+            Toggle {
+                checked: Theme.winter
+                onToggled: oviora.setPreference("winterMode", checked ? "on" : "off")
+            }
+        }
+    }
+
     // Old disconnectAction / suspendAction: "nothing" / "sleep" / "ask" (closing the window during a
     // PS5 stream, Main.qml) and "nothing" / "sleep" (the PC going to sleep, bridge/StreamSession.cpp)
     SettingsCard {

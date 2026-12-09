@@ -27,6 +27,9 @@ Rectangle {
     color: Tema.bg
     focus: true
 
+    // Kış modu: the first child, so under everything on the page; only while the page shows
+    KarYagisi { anchors.fill: parent; active: Theme.snowMenus && settings.visible && settings.Window.window !== null }
+
     signal closeRequested()
     signal psnLinkRequested()
     signal psnWideRequested(int link, string name)

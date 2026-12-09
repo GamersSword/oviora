@@ -53,6 +53,13 @@ QtObject {
     property bool reduced: false
     function d(ms) { return reduced ? 0 : ms }
 
+    // Kış modu (Genel → Görünüm): `winter` is the setting as it applies today, snowMenus whether
+    // the menus snow now (off during a stream and under reduced motion). Main.qml binds both.
+    property bool winter: false
+    property bool snowMenus: false
+    // The season the setting follows until it is chosen: 1 December to the end of February
+    function winterSeason() { const m = new Date().getMonth(); return m === 11 || m <= 1 }
+
     readonly property int durFast: 150
     readonly property int durNormal: 220
     readonly property int durSlow: 240

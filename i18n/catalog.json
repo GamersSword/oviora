@@ -32202,6 +32202,20 @@
    "tr": "Arayüz gözden geçirme yöntemi: <a href=\"https://github.com/heydamir/unslop\">unslop</a> — Damir Sokolovsky (@heydamir), CC BY 4.0",
    "en": "Interface review method: <a href=\"https://github.com/heydamir/unslop\">unslop</a> — Damir Sokolovsky (@heydamir), CC BY 4.0",
    "de": "Methode der Oberflächenprüfung: <a href=\"https://github.com/heydamir/unslop\">unslop</a> — Damir Sokolovsky (@heydamir), CC BY 4.0"
+  },
+  {
+   "zh": "Kış modu",
+   "src": "qml/Oviora/ayar/GeneralPage.qml",
+   "tr": "Kış modu",
+   "en": "Winter mode",
+   "de": "Wintermodus"
+  },
+  {
+   "zh": "Menülerin arkasına hafif kar yağar. Oyun sırasında kapalıdır.",
+   "src": "qml/Oviora/ayar/GeneralPage.qml",
+   "tr": "Menülerin arkasına hafif kar yağar. Oyun sırasında kapalıdır.",
+   "en": "Light snow falls behind the menus. It is off while you play.",
+   "de": "Hinter den Menüs fällt leichter Schnee. Während des Spielens ist er aus."
   }
  ]
 }

@@ -79,6 +79,16 @@ Window {
     readonly property bool screenSized: fullTarget || fullRestorePending || visibility === Window.FullScreen || visibility === Window.Maximized
     Binding { target: Theme; property: "reduced"; value: oviora.reducedMotion || root.test.reducedMotion === true }
     Binding { target: Theme; property: "accentName"; value: oviora.preferences.accent === "white" ? "white" : "purple" }
+    // Kış modu: preferences.winterMode "on" / "off" once chosen, unset follows the season. The
+    // menus' snow stops while a stream runs (the picture or its decoder), whatever page shows.
+    Binding {
+        target: Theme; property: "winter"
+        value: oviora.preferences.winterMode === "on" || (oviora.preferences.winterMode !== "off" && Theme.winterSeason())
+    }
+    Binding {
+        target: Theme; property: "snowMenus"
+        value: Theme.winter && !Theme.reduced && !root.cinema && !oviora.hasSource && oviora.ps5.active !== true
+    }
 
     // Cinema geometry: the main window ends at the picture. The independent pill
     // can extend below it without leaving an opaque strip in this window.

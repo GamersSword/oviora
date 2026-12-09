@@ -187,6 +187,14 @@ Rectangle {
         }
     }
 
+    // Kış modu: snow over the waiting scene until the stream's decoder runs; it never falls over
+    // the game's picture (held or live)
+    KarYagisi {
+        anchors.fill: parent
+        active: Theme.winter && !Theme.reduced && connecting.visible && !connecting.holding && !connecting.leaving
+            && !oviora.hasSource && gamePicture.opacity === 0
+    }
+
     OvioraAnimasyon {
         anchors.fill: parent
         opacity: connecting.leaving ? 0 : 1

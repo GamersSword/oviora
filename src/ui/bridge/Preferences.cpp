@@ -316,6 +316,11 @@ bool QmlPlayerBridge::setPreference(const QString& key, const QVariant& value) {
         const QString v = value.toString();
         if (v != QLatin1String("orange") && v != QLatin1String("white")) return false;
         stored = v;
+    } else if (key == QLatin1String("winterMode")) {
+        // Genel → Görünüm → Kış modu (Main.qml): unset follows the season (1 Dec – end of Feb)
+        const QString v = value.toString();
+        if (v != QLatin1String("on") && v != QLatin1String("off")) return false;
+        stored = v;
     } else if (key == QLatin1String("backdrop")) {
         bool ok = false; const int n = value.toInt(&ok);
         if (!ok || n < 0 || n > 2) return false;

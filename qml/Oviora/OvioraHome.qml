@@ -91,7 +91,11 @@ Pane {
         return qsTr("%1 dk").arg(m);
     }
 
-    background: Rectangle { color: Tema.bg }
+    background: Rectangle {
+        color: Tema.bg
+        // Kış modu: only while the home is on the screen
+        KarYagisi { anchors.fill: parent; active: Theme.snowMenus && home.visible && home.Window.window !== null }
+    }
 
     // Üstte açık pencere kalmasın: başka bir sayfa (Ayarlar vb.) ana ekranın üstüne gelince kapanır
     function closePopups() {
