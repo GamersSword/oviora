@@ -1,0 +1,1778 @@
+// The settings sections' pages, ported from qml/Oviora/ayar/*Page.qml with the same rows, options and defaults.
+// Rows the QML keeps hidden (visible: false) are left out. Every value goes through the Prefs global.
+import { Tema } from "theme.slint";
+import { OvioraMark } from "widgets.slint";
+import { Live } from "live.slint";
+import { Prefs, KeyRowData, KeyGroupData, PsnLinkData } from "settings-bridge.slint";
+import { Toggle, Segmented, ValueSlider, Dropdown, PillButton, InputField, SettingRow, StackedRow, SettingsCard,
+    AdvancedSection, Notice, KeyCap, ButtonGlyph, ResetIcon } from "settings-controls.slint";
+
+// The buttons a shortcut can use, in the order the settings store them (0 = not used)
+global Names {
+    out property <[string]> combo-buttons: ["Kullanılmıyor", "Çarpı", "Daire", "Kare", "Üçgen", "Yön sol", "Yön sağ", "Yön yukarı",
+        "Yön aşağı", "L1", "R1", "L3", "R3", "Options", "Create", "Dokunmatik yüzey", "PS düğmesi"];
+}
+
+// ------------------------------------------------------------------------------------------------ Genel
+
+export component GeneralPage inherits VerticalLayout {
+    spacing: 44px;
+    property <string> language: Prefs.get-str(Prefs.rev, "language", "auto");
+    property <string> disconnect: Prefs.get-str(Prefs.rev, "disconnectAction", "ask");
+    property <bool> pad-combo: Prefs.get-bool(Prefs.rev, "padMenuCombo", true);
+
+    SettingsCard {
+        title: "Dil";
+        description: "Oviora'nın dili. Otomatik: Windows Türkçe ise Türkçe, Almanca ise Almanca, değilse İngilizce.";
+        SettingRow {
+            title: "Arayüz dili";
+            Segmented {
+                model: ["Otomatik", "Türkçe", "English", "Deutsch"];
+                current-index: root.language == "tr" ? 1 : root.language == "en" ? 2 : root.language == "de" ? 3 : 0;
+                activated(i) => { Prefs.set-str("language", ["auto", "tr", "en", "de"][i]); }
+            }
+        }
+    }
+
+    // Kış modu (winterMode "on" / "off"): until chosen it is on from 1 December to the end of February
+    SettingsCard {
+        title: "Görünüm";
+        SettingRow {
+            title: "Kış modu";
+            help: "Menülerin arkasına hafif kar yağar. Oyun sırasında kapalıdır.";
+            Toggle {
+                checked: Prefs.winter;
+                toggled(on) => { Prefs.set-str("winterMode", on ? "on" : "off"); }
+            }
+        }
+    }
+
+    SettingsCard {
+        title: "Oyunu bırakınca";
+        description: "Yayından çıktığında ya da bilgisayarın uykuya geçtiğinde PS5'e ne olacağı";
+        SettingRow {
+            title: "Yayından çıkınca";
+            help: "Bana sor dersen her çıkışta konsolu uyutup uyutmayacağın sorulur";
+            Segmented {
+                model: ["Bir şey yapma", "Konsolu uyut", "Bana sor"];
+                current-index: root.disconnect == "nothing" ? 0 : root.disconnect == "sleep" ? 1 : 2;
+                activated(i) => { Prefs.set-str("disconnectAction", ["nothing", "sleep", "ask"][i]); }
+            }
+        }
+        SettingRow {
+            title: "Bilgisayar uykuya geçince";
+            help: "Bilgisayarın uyku moduna girerken konsolu da uyutabilir";
+            Segmented {
+                model: ["Bir şey yapma", "Konsolu uyut"];
+                current-index: Prefs.get-str(Prefs.rev, "suspendAction", "nothing") == "sleep" ? 1 : 0;
+                activated(i) => { Prefs.set-str("suspendAction", ["nothing", "sleep"][i]); }
+            }
+        }
+    }
+
+    // The stream menu's controller combination (padMenuCombo / padMenuButtons)
+    SettingsCard {
+        title: "Yayın menüsü";
+        description: "Oyun sırasında ses, görüntü ve altyazı gibi ayarlara ulaştığın menü";
+        SettingRow {
+            title: "Kumandayla açılsın";
+            help: "Aşağıdaki tuşlara birlikte basınca menü açılır";
+            Toggle {
+                checked: root.pad-combo;
+                toggled(on) => { Prefs.set-bool("padMenuCombo", on); }
+            }
+        }
+        if root.pad-combo: StackedRow {
+            title: "Tuş kombinasyonu";
+            help: "En fazla dört tuş. Varsayılan: L1 + R1 + L3 + R3.";
+            HorizontalLayout {
+                spacing: 12px;
+                for n in 4: Dropdown {
+                    min-width: 100px;
+                    horizontal-stretch: 1;
+                    model: Names.combo-buttons;
+                    current-index: Prefs.get-int(Prefs.rev, "padMenuButtons." + n, 0);
+                    activated(i) => { Prefs.set-int("padMenuButtons." + n, i); }
+                }
+            }
+        }
+    }
+
+    // Streamer mode and Discord's "playing" line
+    SettingsCard {
+        title: "Gizlilik";
+        description: "Ekranını başkalarına gösterirken işine yarar";
+        SettingRow {
+            title: "Yayıncı modu";
+            help: "Yayın açarken hesap adını, IP adreslerini ve arkadaş kodlarını gizler";
+            Toggle {
+                checked: Prefs.get-bool(Prefs.rev, "streamerMode", false);
+                toggled(on) => { Prefs.set-bool("streamerMode", on); }
+            }
+        }
+        SettingRow {
+            title: "Discord'da oynadığını göster";
+            help: "Yayın sürerken Discord profilinde oyunun adı ve kimin PS5'inde oynadığın görünür";
+            Toggle {
+                checked: Prefs.get-bool(Prefs.rev, "discordPresence", true);
+                toggled(on) => { Prefs.set-bool("discordPresence", on); }
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ Görüntü
+
+export component VideoPage inherits VerticalLayout {
+    spacing: 44px;
+    property <string> window: Prefs.get-str(Prefs.rev, "streamWindow", "normal");
+    property <bool> ambient: Prefs.get-bool(Prefs.rev, "ambientBarsOn", false);
+    property <bool> hide-cursor: Prefs.get-bool(Prefs.rev, "hideCursor", false);
+
+    SettingsCard {
+        title: "Pencere";
+        description: "Oyun ekranının bilgisayarında nasıl görüneceği";
+        SettingRow {
+            title: "Görüntü düzeni";
+            help: "Tam ekranda oyun bütün ekranı kaplar. Yakınlaştırma oranını yayın menüsünden ayarlarsın.";
+            Dropdown {
+                width: 300px;
+                model: ["Yayın boyutunda pencere", "Büyütülmüş pencere", "Tam ekran"];
+                current-index: root.window == "maximized" ? 1 : root.window == "fullscreen" ? 2 : 0;
+                activated(i) => { Prefs.set-str("streamWindow", ["normal", "maximized", "fullscreen"][i]); }
+            }
+        }
+        SettingRow {
+            title: "Kenar ambiyansı";
+            help: "16:9'dan geniş ekranlarda (21:9 / 32:9 ultra geniş monitör ya da görüntüden geniş bir pencere) oyunun yanında kalan siyah boşluklar, görüntünün kenar renkleriyle yumuşak bir ışık gibi aydınlanır; monitörün arkasındaki ambiyans ışığı gibi. Ekranı tam dolduran görüntüde siyah boşluk olmadığından görünmez. Ctrl+O menüsünden de açılıp kapanır. Varsayılan kapalı.";
+            Toggle {
+                checked: root.ambient;
+                toggled(on) => { Prefs.set-bool("ambientBarsOn", on); }
+            }
+        }
+        if root.ambient: SettingRow {
+            title: "Ambiyans gücü";
+            ValueSlider {
+                width: 320px;
+                value-width: 52px;
+                minimum: 10;
+                maximum: 100;
+                step: 5;
+                value: Prefs.get-int(Prefs.rev, "ambientBars", 50);
+                value-text: "%" + round(self.value);
+                moved(v) => { Prefs.set-int("ambientBars", round(v)); }
+            }
+        }
+        SettingRow {
+            title: "Çift tıklayınca tam ekran";
+            help: "Oyun ekranına çift tıklayarak tam ekrana geçip çıkarsın";
+            Toggle {
+                checked: Prefs.get-bool(Prefs.rev, "fullscreenDoubleClick", true);
+                toggled(on) => { Prefs.set-bool("fullscreenDoubleClick", on); }
+            }
+        }
+        SettingRow {
+            title: "Fare imlecini gizle";
+            help: "Oynarken fare imleci ekranda durmaz";
+            Toggle {
+                checked: root.hide-cursor;
+                toggled(on) => { Prefs.set-bool("hideCursor", on); }
+            }
+        }
+        if root.hide-cursor: SettingRow {
+            title: "Gizlenme süresi";
+            help: "Fare bu kadar süre kıpırdamazsa imleç oyun ekranından kalkar; fareyi oynatınca geri gelir";
+            ValueSlider {
+                width: 320px;
+                value-width: 52px;
+                minimum: 1;
+                maximum: 10;
+                step: 1;
+                value: Prefs.get-int(Prefs.rev, "hideCursorSeconds", 2);
+                value-text: round(self.value) + " sn";
+                moved(v) => { Prefs.set-int("hideCursorSeconds", round(v)); }
+            }
+        }
+    }
+
+    SettingsCard {
+        title: "Görüntü kalitesi";
+        description: "Görüntünün ne kadar işleneceği. Daha yüksek kalite ekran kartını daha çok çalıştırır.";
+        // displaySync: 0 tearing allowed, 1 V-Sync, 2 automatic. On = not tearing; turning it on picks V-Sync.
+        SettingRow {
+            title: "Dikey eşitleme (V-Sync)";
+            help: "Görüntüdeki yırtılmaları önler, çok az gecikme ekler";
+            Toggle {
+                checked: Prefs.get-int(Prefs.rev, "displaySync", 1) != 0;
+                toggled(on) => { Prefs.set-int("displaySync", on ? 1 : 0); }
+            }
+        }
+        AdvancedSection {
+            SettingRow {
+                title: "Donanımla çözme";
+                help: "Görüntüyü ekran kartının çözmesi. Otomatik çoğu bilgisayarda doğru seçer.";
+                Dropdown {
+                    width: 240px;
+                    model: ["Otomatik", "Kapalı (işlemciyle çöz)", "Ekran kartı"];
+                    current-index: Prefs.get-int(Prefs.rev, "ps5.decode", 0);
+                    activated(i) => { Prefs.set-int("ps5.decode", i); }
+                }
+            }
+            SettingRow {
+                title: "İnce renk örnekleme";
+                help: "Renk kenarlarını daha düzgün çizer; çok az ek iş yükü";
+                Toggle {
+                    checked: Prefs.get-int(Prefs.rev, "ps5.sampling", 1) == 1;
+                    toggled(on) => { Prefs.set-int("ps5.sampling", on ? 1 : 0); }
+                }
+            }
+        }
+    }
+
+    // Big NVIDIA runtimes come only to those who want them (downloading is not in the Rust app yet)
+    SettingsCard {
+        title: "Ek bileşenler";
+        description: "Büyük NVIDIA bileşenleri güncellemeyle gelmez; kullanmak istersen buradan indir. İndirdikten sonra Oviora'yı yeniden başlat.";
+        SettingRow {
+            title: "NVIDIA VFG kare üretimi";
+            help: Prefs.vfg-installed ? "Yüklü" : "Görüntü ayarları › Kare üretimi › NVIDIA VFG için. Yaklaşık 255 MB, RTX ekran kartı gerekir.";
+            if Live.signed-in: PillButton {
+                enabled: !Prefs.vfg-installed;
+                text: Prefs.vfg-installed ? "Yüklü" : "İndir";
+                clicked => { Prefs.action("component:vfg"); }
+            }
+        }
+        SettingRow {
+            title: "NVIDIA DLSS Neural Rendering";
+            help: Prefs.dlssnr-installed ? "Yüklü" : "Görüntü ayarları › Neural Rendering (NR) için. Yaklaşık 420 MB, RTX ekran kartı gerekir.";
+            if Live.signed-in: PillButton {
+                enabled: !Prefs.dlssnr-installed;
+                text: Prefs.dlssnr-installed ? "Yüklü" : "İndir";
+                clicked => { Prefs.action("component:dlssnr"); }
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ Yayın
+
+// One of the two sets: home network ("ps5.quality" ...) or internet ("ps5.remoteQuality" ...)
+component QualityCard inherits SettingsCard {
+    in property <bool> remote;
+    property <int> quality: Prefs.get-int(Prefs.rev, root.remote ? "ps5.remoteQuality" : "ps5.quality", root.remote ? 1 : 3);
+    property <int> resolution: root.quality >= 2 ? 1 : 0;
+    property <int> fps: mod(root.quality, 2);
+    property <bool> automatic: Prefs.get-bool(Prefs.rev, root.remote ? "ps5.remoteBitrateAuto" : "ps5.bitrateAuto", true);
+    // The old app's automatic rate: 10 Mbps at 720p, 15 at 1080p; over the internet 8 Mbps at any resolution
+    property <int> auto-bitrate: root.remote ? 8 : (root.resolution == 1 ? 15 : 10);
+    property <int> mbps: root.automatic ? root.auto-bitrate : Prefs.get-int(Prefs.rev, root.remote ? "ps5.remoteBitrateMbps" : "ps5.bitrateMbps", root.remote ? 10 : 15);
+    property <string> k-quality: root.remote ? "ps5.remoteQuality" : "ps5.quality";
+    property <string> k-auto: root.remote ? "ps5.remoteBitrateAuto" : "ps5.bitrateAuto";
+    property <string> k-mbps: root.remote ? "ps5.remoteBitrateMbps" : "ps5.bitrateMbps";
+    changed mbps => { field.text = root.mbps; }
+
+    SettingRow {
+        title: "Çözünürlük";
+        help: "Varsayılan " + (root.remote ? "720p" : "1080p") + ". Bağlantın zayıfsa düşür.";
+        Segmented {
+            segment-width: 70px;
+            model: ["720p", "1080p"];
+            current-index: root.resolution;
+            activated(i) => {
+                Prefs.set-int(root.k-quality, i * 2 + root.fps);
+                // As the old app: a new resolution goes back to its automatic bit rate
+                Prefs.set-bool(root.k-auto, true);
+            }
+        }
+    }
+    SettingRow {
+        title: "Kare hızı";
+        help: "60 fps daha akıcıdır, 30 fps daha az bağlantı ister";
+        Segmented {
+            segment-width: 80px;
+            model: ["30 fps", "60 fps"];
+            current-index: root.fps;
+            activated(i) => { Prefs.set-int(root.k-quality, root.resolution * 2 + i); }
+        }
+    }
+    SettingRow {
+        title: "Bit hızı";
+        help: !root.automatic ? "Saniyede gönderilen görüntü verisi. Bu çözünürlük için önerilen " + root.auto-bitrate + " Mbps."
+            : root.remote ? "Şu an otomatik: internet için " + root.auto-bitrate + " Mbps. Çözünürlüğü değiştirince yeniden otomatiğe döner."
+            : "Şu an otomatik: çözünürlüğe göre " + root.auto-bitrate + " Mbps. Çözünürlüğü değiştirince yeniden otomatiğe döner.";
+        HorizontalLayout {
+            spacing: 8px;
+            VerticalLayout {
+                alignment: center;
+                ValueSlider {
+                    width: 240px;
+                    value-width: 0px;
+                    minimum: 2;
+                    maximum: 100;
+                    step: 1;
+                    value: root.mbps;
+                    moved(v) => { Prefs.set-int(root.k-mbps, round(v)); }
+                }
+            }
+            // Any whole number from 2 to 100 typed in (Enter or leaving the box saves it)
+            field := InputField {
+                width: 64px;
+                pad: 8px;
+                centered: true;
+                invalid: self.text.is-float() && (self.text.to-float() < 2 || self.text.to-float() > 100);
+                init => { self.text = root.mbps; }
+                accepted => {
+                    if self.text.is-float() && self.text.to-float() >= 2 && self.text.to-float() <= 100 && round(self.text.to-float()) != root.mbps {
+                        Prefs.set-int(root.k-mbps, round(self.text.to-float()));
+                    } else {
+                        self.text = root.mbps;
+                    }
+                }
+            }
+            Text {
+                text: "Mbps";
+                vertical-alignment: center;
+                font-size: 15px;
+                color: Tema.muted;
+            }
+            if !root.automatic: VerticalLayout {
+                alignment: center;
+                PillButton {
+                    compact: true;
+                    kind: "quiet";
+                    text: "Otomatik";
+                    clicked => { Prefs.set-bool(root.k-auto, true); }
+                }
+            }
+        }
+    }
+    SettingRow {
+        title: "Sıkıştırma";
+        help: "H.265 aynı bit hızında daha net görüntü verir. HDR'yi yalnızca HDR ekranda seç.";
+        Segmented {
+            model: ["H.264", "H.265", "H.265 HDR"];
+            current-index: Prefs.get-int(Prefs.rev, root.remote ? "ps5.remoteCodec" : "ps5.codec", root.remote ? 1 : 0);
+            activated(i) => { Prefs.set-int(root.remote ? "ps5.remoteCodec" : "ps5.codec", i); }
+        }
+    }
+}
+
+export component StreamPage inherits VerticalLayout {
+    spacing: 44px;
+    SettingsCard {
+        title: "Uyarlanabilir kalite";
+        description: "Deneme aşamasında. Açıkken PS5'e bir alt çözünürlük de önerilir; bağlantı zayıflayınca görüntü donmak yerine kısa süre bulanıklaşabilir.";
+        SettingRow {
+            title: "PS5 gerekince çözünürlüğü düşürsün";
+            help: "Bir sonraki yayında geçerli olur. Bağlantıda sorun görürsen kapat ve Sorun bildir ile haber ver.";
+            Toggle {
+                checked: Prefs.get-bool(Prefs.rev, "ps5.adaptive", false);
+                toggled(on) => { Prefs.set-bool("ps5.adaptive", on); }
+            }
+        }
+    }
+    SettingsCard {
+        title: "Akıcılık tamponu";
+        description: "İnternet yayınında görüntüyü 1-2 kare bekletip eşit aralıkla gösterir; uzak ve dalgalı bağlantıda takılmayı azaltır. Ev ağında kullanılmaz.";
+        SettingRow {
+            title: "Tampon";
+            help: "Otomatik: hat sakinken 1 kare, dalgalanınca 2 kare bekler. Kapalı: her kare geldiği an gösterilir.";
+            Segmented {
+                segment-width: 100px;
+                model: ["Otomatik", "Kapalı"];
+                current-index: Prefs.get-bool(Prefs.rev, "ps5.smoothing", true) ? 0 : 1;
+                activated(i) => { Prefs.set-bool("ps5.smoothing", i == 0); }
+            }
+        }
+    }
+    QualityCard {
+        remote: false;
+        title: "Ev ağında";
+        description: "Konsol ile bilgisayar aynı modemdeyken. Kablolu bağlantıda en yüksek ayarlar rahat çalışır.";
+    }
+    QualityCard {
+        remote: true;
+        title: "İnternet üzerinden";
+        description: "Evden uzaktayken ya da bir arkadaşının PS5'inde. Görüntü takılırsa önce bit hızını düşür.";
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ Ses ve ağ
+
+export component AudioNetworkPage inherits VerticalLayout {
+    spacing: 44px;
+    SettingsCard {
+        title: "Ses";
+        description: "Oyun sesinin nereden çıkacağı ve konsola hangi mikrofonun gideceği";
+        SettingRow {
+            title: "Hoparlör ya da kulaklık";
+            help: "Otomatik, Windows'ta seçili olanı kullanır";
+            Dropdown {
+                width: 320px;
+                popup-min-width: 460px;
+                model: Prefs.audio-devices;
+                current-index: Prefs.get-int(Prefs.rev, "audioDevice#index", 0);
+                activated(i) => { Prefs.action("audio-device:" + i); }
+            }
+        }
+        SettingRow {
+            title: "Mikrofon";
+            help: "Oyun içi sesli sohbet için";
+            Dropdown {
+                width: 320px;
+                popup-min-width: 460px;
+                model: Prefs.microphones;
+                current-index: Prefs.get-int(Prefs.rev, "micDevice#index", 0);
+                activated(i) => { Prefs.action("mic-device:" + i); }
+            }
+        }
+        SettingRow {
+            title: "Ses düzeyi";
+            help: "Oyun sesinin bilgisayardaki yüksekliği";
+            ValueSlider {
+                width: 320px;
+                value-width: 52px;
+                minimum: 0;
+                maximum: 100;
+                step: 1;
+                value: round(Prefs.get-float(Prefs.rev, "volume", 1.0) * 100);
+                value-text: "%" + round(self.value);
+                moved(v) => { Prefs.set-float("volume", v / 100); }
+            }
+        }
+        SettingRow {
+            title: "Sesi stereoya indir";
+            help: "Çok kanallı ses iki kanala karıştırılır; kulaklıkta ya da iki hoparlörde işine yarar";
+            Toggle {
+                checked: Prefs.get-bool(Prefs.rev, "audioForceStereo", false);
+                toggled(on) => { Prefs.set-bool("audioForceStereo", on); }
+            }
+        }
+        SettingRow {
+            title: "Mikrofon açık başlasın";
+            help: "Kapalıyken mikrofonu yayın menüsünden açarsın";
+            Toggle {
+                checked: Prefs.get-bool(Prefs.rev, "micStartOn", false);
+                toggled(on) => { Prefs.set-bool("micStartOn", on); }
+            }
+        }
+    }
+    SettingsCard {
+        title: "Bağlantı testi";
+        description: "Wi-Fi'nin bandını ve gücünü, internetin gecikmesini ve dalgalanmasını ölçer; neyin akışı bozabileceğini söyler";
+        SettingRow {
+            title: Prefs.net-title;
+            help: Prefs.net-help;
+            PillButton {
+                compact: true;
+                enabled: !Prefs.net-running;
+                text: Prefs.net-done ? "Tekrar dene" : "Başlat";
+                clicked => { Prefs.action("nettest"); }
+            }
+        }
+    }
+    SettingsCard {
+        title: "Bağlantı";
+        description: "Bağlantının durumunu görmek ve zayıfladığında haber almak için";
+        SettingRow {
+            title: "Yayın bilgilerini göster";
+            help: "Oynarken köşede bit hızı, gecikme ve kayıp paketler yazar";
+            Toggle {
+                checked: Prefs.get-bool(Prefs.rev, "showStreamStats", false);
+                toggled(on) => { Prefs.set-bool("showStreamStats", on); }
+            }
+        }
+        SettingRow {
+            title: "Zayıf bağlantı uyarısı";
+            help: "Kaybolan paketler 2 saniye boyunca bu oranın üstünde kalınca ekranda uyarı çıkar. Varsayılan %5.";
+            ValueSlider {
+                width: 320px;
+                value-width: 52px;
+                minimum: 1;
+                maximum: 20;
+                step: 1;
+                value: Prefs.get-int(Prefs.rev, "weakLinkWarning", 5);
+                value-text: "%" + round(self.value);
+                moved(v) => { Prefs.set-int("weakLinkWarning", round(v)); }
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ Konsollar
+
+export component ConsolesPage inherits VerticalLayout {
+    spacing: 44px;
+    SettingsCard {
+        title: "Konsol ekle";
+        description: "Ev ağındaki bir PS5'i bu bilgisayara bir kez kaydedersin; sonra ana ekranda görünür";
+        SettingRow {
+            title: "Yeni konsol kaydet";
+            help: "Konsolun açık ve aynı ağda olmalı. PS5'te Ayarlar › Sistem › Uzaktan Oynatma › Cihazı Bağla'dan kodu alırsın.";
+            PillButton {
+                kind: "primary";
+                text: "Konsol kaydet";
+                clicked => { Prefs.action("ps5-register"); }
+            }
+        }
+    }
+    // Registering a PS5 is not in the Rust app yet: no registered console to list
+    SettingsCard {
+        title: "Kayıtlı konsollar";
+        description: "Otomatik bağlan açıksa Oviora açılınca o konsola kendiliğinden bağlanır";
+        VerticalLayout {
+            padding-top: 12px;
+            padding-bottom: 8px;
+            Text {
+                text: "Henüz kayıtlı konsol yok";
+                font-size: 15px;
+                color: Tema.muted;
+            }
+        }
+    }
+    SettingsCard {
+        title: "Bu ağ";
+        description: "Ana ekrandaki \"Bu ağda\" listesi";
+        SettingRow {
+            title: "Bu ağdaki PS5'leri ara";
+            help: "Açıkken PS5'ler birkaç saniyede bir aranır; oyun sırasında arama durur";
+            Toggle {
+                checked: Live.lan-search;
+                toggled(on) => { Live.set-lan-search(on); }
+            }
+        }
+    }
+    SettingsCard {
+        title: "Gizlenen konsollar";
+        description: "Ana ekrandan gizlediğin konsollar. Geri getirmek için Göster'e bas.";
+        if Prefs.hidden-consoles.length == 0: VerticalLayout {
+            padding-top: 12px;
+            padding-bottom: 8px;
+            Text {
+                text: "Gizlenen konsol yok";
+                font-size: 15px;
+                color: Tema.muted;
+            }
+        }
+        for h in Prefs.hidden-consoles: SettingRow {
+            title: h.name;
+            help: h.id;
+            PillButton {
+                compact: true;
+                text: "Göster";
+                clicked => { Prefs.action("confirm:unhide:" + h.id); }
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ Tuşlar
+
+// One button with its key; Değiştir waits for a key, Esc gives up
+component KeyRow inherits Rectangle {
+    in property <KeyRowData> d;
+    callback refocus();
+    border-radius: 12px;
+    background: root.d.capturing || root.d.pending || hover.has-hover ? Tema.surface2 : transparent;
+    border-width: root.d.capturing ? 1px : 0px;
+    border-color: Tema.accent;
+    hover := TouchArea { }
+    // the light on the row being changed
+    Rectangle {
+        x: -14px;
+        y: 16px;
+        width: 4px;
+        height: 24px;
+        border-radius: 2px;
+        background: Tema.accent;
+        opacity: root.d.capturing ? 1 : 0;
+        animate opacity { duration: 120ms; }
+    }
+    VerticalLayout {
+        padding: 8px;
+        spacing: 12px;
+        HorizontalLayout {
+            spacing: 16px;
+            VerticalLayout {
+                alignment: center;
+                ButtonGlyph { kind: root.d.glyph; }
+            }
+            VerticalLayout {
+                alignment: center;
+                spacing: 1px;
+                horizontal-stretch: 1;
+                Text {
+                    text: root.d.name;
+                    overflow: elide;
+                    font-size: 15px;
+                    font-weight: 500;
+                    color: Tema.text;
+                }
+                if root.d.note != "": Text {
+                    text: root.d.note;
+                    overflow: elide;
+                    font-size: 12px;
+                    color: root.d.clash ? Tema.warm : Tema.muted;
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                if !root.d.capturing: KeyCap {
+                    text: root.d.key-text;
+                    warn: root.d.clash || root.d.pending;
+                }
+                if root.d.capturing: Text {
+                    text: "Bir tuşa bas…";
+                    font-size: 15px;
+                    font-weight: 500;
+                    color: Tema.accent;
+                    opacity: Tema.reduced ? 1 : 0.725 + 0.275 * cos(animation-tick() / 1300ms * 360deg);
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                PillButton {
+                    width: 96px;
+                    compact: true;
+                    kind: root.d.capturing ? "quiet" : "secondary";
+                    text: root.d.capturing ? "Vazgeç" : "Değiştir";
+                    clicked => {
+                        if root.d.capturing {
+                            Prefs.key-cancel();
+                            root.refocus();
+                        } else {
+                            Prefs.key-capture(root.d.button);
+                        }
+                    }
+                }
+            }
+            // back to the starting key
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 36px;
+                    height: 36px;
+                    border-radius: Tema.radius-control;
+                    opacity: root.d.is-default ? 0 : 1;
+                    background: reset.has-hover ? Tema.surface2 : transparent;
+                    ResetIcon { tone: reset.has-hover ? Tema.text : Tema.muted; }
+                    reset := TouchArea {
+                        enabled: !root.d.is-default;
+                        mouse-cursor: pointer;
+                        clicked => { Prefs.key-reset(root.d.button); }
+                    }
+                    if reset.has-hover && !root.d.is-default: Rectangle {
+                        x: parent.width - self.width;
+                        y: parent.height + 4px;
+                        z: 10;
+                        width: tip.preferred-width + 16px;
+                        height: tip.preferred-height + 12px;
+                        border-radius: 6px;
+                        background: Tema.surface2;
+                        border-width: 1px;
+                        border-color: Tema.line-strong;
+                        tip := Text {
+                            text: root.d.reset-tip;
+                            font-size: 12px;
+                            color: Tema.text;
+                        }
+                    }
+                }
+            }
+        }
+        // The key is already someone else's: swap, keep both, or leave it
+        if root.d.pending: Rectangle {
+            border-radius: 10px;
+            background: #2A2018;
+            border-width: 1px;
+            border-color: #5A3F22;
+            VerticalLayout {
+                padding: 12px;
+                padding-left: 16px;
+                padding-right: 16px;
+                spacing: 12px;
+                Text {
+                    text: root.d.pending-text;
+                    wrap: word-wrap;
+                    font-size: 13px;
+                    color: Tema.warm;
+                }
+                HorizontalLayout {
+                    alignment: start;
+                    spacing: 8px;
+                    PillButton { compact: true; kind: "primary"; text: "Takas et"; clicked => { Prefs.key-swap(); } }
+                    PillButton { compact: true; text: "İkisinde de kalsın"; clicked => { Prefs.key-keep(); } }
+                    PillButton { compact: true; kind: "quiet"; text: "Vazgeç"; clicked => { Prefs.key-drop(); } }
+                }
+            }
+        }
+    }
+    // While waiting for a key every key press lands here
+    if root.d.capturing: FocusScope {
+        width: 0px;
+        height: 0px;
+        init => { self.focus(); }
+        key-pressed(e) => {
+            if e.repeat {
+                return accept;
+            }
+            if e.text == Key.Escape {
+                Prefs.key-cancel();
+                root.refocus();
+                return accept;
+            }
+            Prefs.key-pressed(root.d.button, e.text);
+            root.refocus();
+            accept
+        }
+        key-released(e) => { accept }
+        changed has-focus => {
+            if !self.has-focus {
+                Prefs.key-cancel();
+            }
+        }
+    }
+}
+
+component KeyGroup inherits SettingsCard {
+    in property <KeyGroupData> g;
+    callback refocus();
+    title: root.g.title;
+    description: root.g.description;
+    VerticalLayout {
+        padding-top: 8px;
+        spacing: 2px;
+        for r in root.g.rows: KeyRow {
+            d: r;
+            refocus => { root.refocus(); }
+        }
+    }
+}
+
+export component KeysPage inherits VerticalLayout {
+    callback refocus();
+    spacing: 44px;
+    property <bool> km: Prefs.get-bool(Prefs.rev, "keyboardMouse", true);
+    property <bool> aim: Prefs.get-bool(Prefs.rev, "mouseAim.enabled", false);
+    property <[string]> aim-actions: ["Hiçbiri", "R2", "L2", "R1", "L1", "R3", "L3", "Kare", "Çarpı", "Daire", "Üçgen", "Yukarı", "Aşağı",
+        "Sol", "Sağ", "Dokunmatik yüzey", "Options"];
+    property <[string]> toggle-names: ["F6", "F7", "F8", "F9", "F10", "Scroll Lock", "Pause"];
+    property <int> toggle-index: Prefs.get-int(Prefs.rev, "mouseAim.toggle_key#index", 2);
+
+    SettingsCard {
+        title: "Klavyeyle oynama";
+        description: "Kumandan yokken oyunu klavyeyle oynayabilirsin. Her PlayStation tuşunun karşısında, onun yerine basacağın klavye tuşu var.";
+        SettingRow {
+            title: "Klavye ve fare";
+            help: "Kapalıyken yayında klavye, fareyle dokunmatik yüzey ve fareyle nişan konsola hiçbir şey göndermez. Yayın menüsünden (Ctrl+O) de açıp kapatabilirsin.";
+            Toggle {
+                checked: root.km;
+                toggled(on) => { Prefs.set-bool("keyboardMouse", on); }
+            }
+        }
+        SettingRow {
+            enabled: root.km;
+            title: "Klavyeyi kumanda gibi kullan";
+            help: "Kapalıyken yayında klavye tuşları konsola gitmez";
+            Toggle {
+                enabled: root.km;
+                checked: Prefs.get-bool(Prefs.rev, "keyboardPlay", true);
+                toggled(on) => { Prefs.set-bool("keyboardPlay", on); }
+            }
+        }
+        SettingRow {
+            enabled: root.km;
+            title: "Fareyle dokunmatik yüzey";
+            help: "Fareye tıklayıp sürükleyince kumandanın dokunmatik yüzeyine dokunmuş gibi olur";
+            Toggle {
+                enabled: root.km;
+                checked: Prefs.get-bool(Prefs.rev, "mouseTouch", true);
+                toggled(on) => { Prefs.set-bool("mouseTouch", on); }
+            }
+        }
+        SettingRow {
+            title: "Tuşları değiştirmek";
+            help: Prefs.keys-changed > 0
+                ? Prefs.keys-changed + " tuşu değiştirdin. Bir tuşu değiştirmek için yanındaki Değiştir'e bas, sonra klavyede istediğin tuşa bas. Esc vazgeçer."
+                : "Bir tuşu değiştirmek için yanındaki Değiştir'e bas, sonra klavyede istediğin tuşa bas. Esc vazgeçer.";
+            PillButton {
+                text: "Tümünü varsayılana döndür";
+                enabled: Prefs.keys-changed > 0;
+                clicked => { Prefs.action("confirm:keys-reset"); }
+            }
+        }
+    }
+
+    // Mouse aim: the mouse turns the right stick (the stored map over the old defaults)
+    SettingsCard {
+        title: "Fareyle nişan alma";
+        description: "Nişancı oyunları için: yayında fareyi oynatınca sağ çubuk döner, kamera fareyi izler. İmleç pencerede tutulur ve görünmez.";
+        SettingRow {
+            enabled: root.km;
+            title: "Fareyle nişan al";
+            help: "Açıkken yayın başlayınca imleç yakalanır. " + root.toggle-names[root.toggle-index] + " imleci serbest bırakır ya da geri yakalar; menü açılınca da serbest kalır.";
+            Toggle {
+                enabled: root.km;
+                checked: root.aim;
+                toggled(on) => { Prefs.set-bool("mouseAim.enabled", on); }
+            }
+        }
+        SettingRow {
+            enabled: root.km && root.aim;
+            title: "Hassasiyet";
+            help: "Yüksek değerde fareyi az oynatınca kamera hızlı döner";
+            ValueSlider {
+                enabled: root.km && root.aim;
+                width: 320px;
+                value-width: 52px;
+                minimum: 1;
+                maximum: 100;
+                step: 1;
+                value: Prefs.get-int(Prefs.rev, "mouseAim.sensitivity", 50);
+                moved(v) => { Prefs.set-int("mouseAim.sensitivity", round(v)); }
+            }
+        }
+        SettingRow {
+            enabled: root.km && root.aim;
+            title: "Nişan alırken hassasiyet";
+            help: "L2 basılıyken (nişan alırken) hassasiyet bu orana iner; uzak hedeflere ince ayar için";
+            ValueSlider {
+                enabled: root.km && root.aim;
+                width: 320px;
+                value-width: 52px;
+                minimum: 20;
+                maximum: 100;
+                step: 5;
+                value: Prefs.get-int(Prefs.rev, "mouseAim.ads", 100);
+                value-text: "%" + round(self.value);
+                moved(v) => { Prefs.set-int("mouseAim.ads", round(v)); }
+            }
+        }
+        SettingRow {
+            enabled: root.km && root.aim;
+            title: "Ölü bölge telafisi";
+            help: "Oyunlar çubuğun ortasındaki küçük hareketleri yok sayar. Fare yavaşken kamera hiç dönmüyorsa artır, çok seğiriyorsa azalt.";
+            ValueSlider {
+                enabled: root.km && root.aim;
+                width: 320px;
+                value-width: 52px;
+                minimum: 0;
+                maximum: 35;
+                step: 1;
+                value: Prefs.get-int(Prefs.rev, "mouseAim.deadzone", 18);
+                value-text: "%" + round(self.value);
+                moved(v) => { Prefs.set-int("mouseAim.deadzone", round(v)); }
+            }
+        }
+        SettingRow {
+            enabled: root.km && root.aim;
+            title: "Hızlanma";
+            help: "Artırınca yavaş hareketler daha ince, hızlı savuruşlar daha güçlü olur. 0'da hız ile dönüş doğru orantılı.";
+            ValueSlider {
+                enabled: root.km && root.aim;
+                width: 320px;
+                value-width: 52px;
+                minimum: 0;
+                maximum: 100;
+                step: 5;
+                value: Prefs.get-int(Prefs.rev, "mouseAim.accel", 30);
+                moved(v) => { Prefs.set-int("mouseAim.accel", round(v)); }
+            }
+        }
+        SettingRow {
+            enabled: root.km && root.aim;
+            title: "Dikeyi ters çevir";
+            help: "Fareyi yukarı itince kamera aşağı baksın";
+            Toggle {
+                enabled: root.km && root.aim;
+                checked: Prefs.get-bool(Prefs.rev, "mouseAim.invert_y", false);
+                toggled(on) => { Prefs.set-bool("mouseAim.invert_y", on); }
+            }
+        }
+        StackedRow {
+            enabled: root.km && root.aim;
+            title: "Fare tuşları";
+            help: "Farenin tuşları, yan tuşları ve tekerleği hangi kumanda tuşu olsun. Hazır düzenlerden biriyle başlayabilirsin.";
+            VerticalLayout {
+                spacing: 12px;
+                HorizontalLayout {
+                    alignment: start;
+                    spacing: 8px;
+                    for name[i] in ["Nişancı", "Aksiyon / TPS", "Yarış"]: PillButton {
+                        compact: true;
+                        enabled: root.km && root.aim;
+                        text: name;
+                        clicked => { Prefs.action("aim-layout:" + i); }
+                    }
+                }
+                for row in [[["left", "Sol tık"], ["right", "Sağ tık"], ["middle", "Orta tık"], ["x1", "Yan tuş (geri)"]],
+                            [["x2", "Yan tuş (ileri)"], ["wheel_up", "Tekerlek yukarı"], ["wheel_down", "Tekerlek aşağı"]]]: HorizontalLayout {
+                    alignment: start;
+                    spacing: 12px;
+                    for cell in row: VerticalLayout {
+                        spacing: 4px;
+                        Text {
+                            text: cell[1];
+                            font-size: 13px;
+                            color: Tema.muted;
+                        }
+                        Dropdown {
+                            enabled: root.km && root.aim;
+                            width: 152px;
+                            model: root.aim-actions;
+                            current-index: Prefs.get-int(Prefs.rev, "mouseAim." + cell[0], 0);
+                            activated(i) => { Prefs.set-int("mouseAim." + cell[0], i); }
+                        }
+                    }
+                }
+            }
+        }
+        SettingRow {
+            enabled: root.km && root.aim;
+            title: "İmleci bırakma tuşu";
+            help: "Yayında bu tuş konsola gitmez";
+            Dropdown {
+                enabled: root.km && root.aim;
+                width: 180px;
+                model: root.toggle-names;
+                current-index: root.toggle-index;
+                activated(i) => { Prefs.action("aim-toggle:" + i); }
+            }
+        }
+    }
+
+    if Prefs.keys-duplicates > 0: Notice {
+        tone: "warn";
+        text: Prefs.keys-duplicates == 1
+            ? "Bir klavye tuşu iki PlayStation tuşuna atanmış. Yayında bu tuş yalnızca birinde çalışır; turuncu işaretli satırlardan birini değiştir."
+            : Prefs.keys-duplicates + " klavye tuşu birden fazla PlayStation tuşuna atanmış. Yayında her biri yalnızca bir yerde çalışır; turuncu işaretli satırlara bak.";
+    }
+
+    // Two columns once there is room for them
+    if root.width >= 980px: HorizontalLayout {
+        spacing: 20px;
+        VerticalLayout {
+            alignment: start;
+            spacing: 20px;
+            horizontal-stretch: 1;
+            for g in Prefs.key-groups-left: KeyGroup { g: g; refocus => { root.refocus(); } }
+        }
+        VerticalLayout {
+            alignment: start;
+            spacing: 20px;
+            horizontal-stretch: 1;
+            for g in Prefs.key-groups-right: KeyGroup { g: g; refocus => { root.refocus(); } }
+        }
+    }
+    if root.width < 980px: VerticalLayout {
+        spacing: 20px;
+        for g in Prefs.key-groups-left: KeyGroup { g: g; refocus => { root.refocus(); } }
+        for g in Prefs.key-groups-right: KeyGroup { g: g; refocus => { root.refocus(); } }
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ Kumandalar
+
+export component ControllersPage inherits VerticalLayout {
+    spacing: 44px;
+    property <int> pad-changed: Prefs.get-int(Prefs.rev, "padButtonMap#count", 0);
+    property <string> gyro-aim: Prefs.get-str(Prefs.rev, "gyroAim", "off");
+
+    // No controller reading in the Rust app yet: shown as "not connected"
+    SettingsCard {
+        title: "Kumanda";
+        description: "Bilgisayara bağlı kumanda bulunamadı. DualSense'i kabloyla ya da Bluetooth ile bağla.";
+        SettingRow {
+            title: "Jiroskop";
+            help: "Bu kumandada yok ya da kullanılamıyor";
+            PillButton {
+                text: "Ayarla";
+                enabled: false;
+            }
+        }
+        SettingRow {
+            title: "Yalnız izle";
+            help: "Bilgisayardaki kumanda PS5'e gönderilmez; oyunu PS5'in kendi kumandasıyla oynarsın";
+            Toggle {
+                checked: Prefs.get-bool(Prefs.rev, "ps5.viewOnly", false);
+                toggled(on) => { Prefs.set-bool("ps5.viewOnly", on); }
+            }
+        }
+    }
+    SettingsCard {
+        title: "Kumanda tuşları";
+        description: "DualSense ve DualShock kendiliğinden tanınır. Başka bir kumandanın tuşları yanlış çalışıyorsa burada yeniden eşle.";
+        SettingRow {
+            title: "Kumandanın tuşlarını eşle";
+            help: root.pad-changed > 0 ? root.pad-changed + " tuş başka bir tuşa eşlendi"
+                : "Bir kutuya tıkla, sonra kumandada o DualSense tuşunun yerine geçecek tuşa bas";
+            HorizontalLayout {
+                spacing: 12px;
+                PillButton {
+                    text: "Eşle";
+                    clicked => { Prefs.action("pad-map"); }
+                }
+                PillButton {
+                    enabled: root.pad-changed > 0;
+                    kind: "quiet";
+                    text: "Varsayılana döndür";
+                    clicked => { Prefs.action("pad-map-reset"); }
+                }
+            }
+        }
+        SettingRow {
+            title: "Pencere arkadayken de dinle";
+            help: "Oviora öne alınmamışken de kumanda tuşları konsola gider";
+            Toggle {
+                checked: Prefs.get-bool(Prefs.rev, "padBackground", true);
+                toggled(on) => { Prefs.set-bool("padBackground", on); }
+            }
+        }
+        SettingRow {
+            title: "Eski kumandalar";
+            help: "Tanınmayan eski veya markasız bir USB kumandan varsa aç. DualSense, DualShock 4, Xbox ve Switch kumandaları buna gerek duymaz. Açılışı biraz yavaşlatabilir; Oviora yeniden açılınca geçerli olur.";
+            Toggle {
+                checked: Prefs.get-bool(Prefs.rev, "legacyPads", false);
+                toggled(on) => { Prefs.set-bool("legacyPads", on); }
+            }
+        }
+    }
+    SettingsCard {
+        title: "Jiroskopla nişan";
+        description: "Kumandayı hafifçe çevirerek nişan al; oyunun kendi jiroskop desteği olmasa da çalışır. Sağ çubuk da çalışmaya devam eder.";
+        SettingRow {
+            title: "Ne zaman";
+            help: "L2 basılıyken: yalnız nişan alırken. Her zaman: kumanda her döndüğünde görüş de döner.";
+            Dropdown {
+                width: 220px;
+                model: ["Kapalı", "L2 basılıyken", "Her zaman"];
+                current-index: root.gyro-aim == "l2" ? 1 : root.gyro-aim == "always" ? 2 : 0;
+                activated(i) => { Prefs.set-str("gyroAim", ["off", "l2", "always"][i]); }
+            }
+        }
+        SettingRow {
+            title: "Hassasiyet";
+            enabled: root.gyro-aim != "off";
+            ValueSlider {
+                enabled: root.gyro-aim != "off";
+                width: 320px;
+                value-width: 110px;
+                minimum: 0.2;
+                maximum: 4;
+                step: 0.1;
+                value: Prefs.get-int(Prefs.rev, "gyroAimSens", 10) / 10;
+                value-text: self.value.to-fixed(1) + "x";
+                moved(v) => { Prefs.set-int("gyroAimSens", round(v * 10)); }
+            }
+        }
+    }
+    SettingsCard {
+        title: "Titreşim";
+        description: "Oyunların gönderdiği titreşimin kumandanda ne kadar güçlü hissedileceği";
+        SettingRow {
+            title: "Titreşim gücü";
+            help: "DualSense dışındaki kumandalar ve DualSense'in basit titreşimi için. Varsayılan Normal.";
+            Dropdown {
+                width: 220px;
+                model: ["Kapalı", "Çok zayıf", "Zayıf", "Normal", "Güçlü", "Çok güçlü"];
+                current-index: Prefs.get-int(Prefs.rev, "rumbleStrength", 3);
+                activated(i) => { Prefs.set-int("rumbleStrength", i); }
+            }
+        }
+        SettingRow {
+            title: "DualSense dokunsal geri bildirim";
+            help: "Gerçekçi titreşimin gücü. Ortada konsolundaki ayar aynen kullanılır.";
+            ValueSlider {
+                width: 320px;
+                value-width: 110px;
+                minimum: 0;
+                maximum: 2;
+                step: 0.1;
+                value: Prefs.get-int(Prefs.rev, "hapticStrength", 100) / 100;
+                value-text: self.value > 0.99 && self.value < 1.01 ? "Konsoldaki gibi" : "%" + round(self.value * 100);
+                moved(v) => { Prefs.set-int("hapticStrength", round(v * 100)); }
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ Altyazı
+
+component ShortcutHint inherits HorizontalLayout {
+    in property <string> keys;
+    in property <string> label;
+    spacing: 12px;
+    alignment: start;
+    KeyCap { small: true; text: root.keys; }
+    Text {
+        text: root.label;
+        vertical-alignment: center;
+        font-size: 13px;
+        color: Tema.text;
+    }
+}
+
+component Requirement inherits HorizontalLayout {
+    in property <string> name;
+    in property <string> value;
+    spacing: 12px;
+    Text {
+        width: 104px;
+        text: root.name;
+        font-size: 13px;
+        color: Tema.muted;
+    }
+    Text {
+        horizontal-stretch: 1;
+        text: root.value;
+        wrap: word-wrap;
+        font-size: 13px;
+        color: Tema.text;
+    }
+}
+
+export component SubtitlePage inherits VerticalLayout {
+    spacing: 44px;
+    property <bool> av: Prefs.sub-available;
+    property <int> engine: Prefs.get-int(Prefs.rev, "sub.engine", 0);
+    property <bool> uses-local: root.engine == 2 || root.engine == 4;
+    property <string> ai: Prefs.ai-state;
+    property <string> target-lang: Prefs.get-str(Prefs.rev, "sub.targetLang", "tr");
+    changed target-lang => { target-field.text = root.target-lang; }
+
+    if !root.av: Notice {
+        tone: "error";
+        text: "Altyazı okuma dosyaları bu kurulumda bulunamadı (runtime/altyazi/ocr). Oviora'yı yeniden kurmayı dene.";
+    }
+
+    SettingsCard {
+        title: "Türkçe altyazı";
+        description: "Oyundaki İngilizce altyazıyı okur, Türkçesini tam üstüne yazar. Oyunun kendi ayarlarından altyazıyı açmayı unutma.";
+        SettingRow {
+            enabled: root.av;
+            title: "Altyazıyı çevir";
+            help: "Oynarken Ctrl+T ile de açıp kapatabilirsin";
+            Toggle {
+                enabled: root.av;
+                checked: Prefs.get-bool(Prefs.rev, "sub.enabled", false);
+                toggled(on) => { Prefs.set-bool("sub.enabled", on); }
+            }
+        }
+        StackedRow {
+            enabled: root.av;
+            title: "Oynarken kısayollar";
+            help: "Altyazı yanlış yerde okunuyorsa bölgeyi fareyle yeniden çiz";
+            HorizontalLayout {
+                spacing: 24px;
+                VerticalLayout {
+                    spacing: 12px;
+                    horizontal-stretch: 1;
+                    ShortcutHint { keys: "Ctrl+T"; label: "Çeviriyi aç ya da kapat"; }
+                    ShortcutHint { keys: "Ctrl+R"; label: "Okunan bölgeyi göster ve düzenle"; }
+                    ShortcutHint { keys: "Ctrl+E"; label: "Ekrandaki çeviriyi düzelt"; }
+                }
+                VerticalLayout {
+                    spacing: 12px;
+                    horizontal-stretch: 1;
+                    alignment: start;
+                    ShortcutHint { keys: "Ctrl+B"; label: "Altyazı kutusunu fareyle çiz"; }
+                    ShortcutHint { keys: "Ctrl+D"; label: "Hata kaydını aç ya da kapat"; }
+                }
+            }
+        }
+    }
+
+    SettingsCard {
+        title: "Çeviri";
+        description: "Okunan yazının nasıl Türkçeye çevrileceği";
+        SettingRow {
+            enabled: root.av;
+            title: "Ortak çeviri hafızası";
+            help: "Çevrilen satırlar Oviora sunucusunda saklanır; aynı satır başkasına hazır gelir, kötü çeviriyi Ctrl+E ile düzeltebilirsin. Yalnız oyundaki yazı gider.";
+            Toggle {
+                enabled: root.av;
+                checked: Prefs.get-bool(Prefs.rev, "sub.sharedMemory", true);
+                toggled(on) => { Prefs.set-bool("sub.sharedMemory", on); }
+            }
+        }
+        SettingRow {
+            enabled: root.av;
+            title: "Çeviren";
+            help: root.engine == 4 ? "İkisi aynı anda çevirir, önce gelen gösterilir. En hızlısı budur."
+                : root.engine == 1 ? "DeepL için kendi API anahtarın gerekir"
+                : root.engine == 2 ? "Yalnızca bu bilgisayardaki yapay zeka çevirir; internet gerekmez"
+                : "Anahtar gerekmez; internet bağlantısı yeterli";
+            Dropdown {
+                enabled: root.av;
+                width: 320px;
+                popup-min-width: 360px;
+                model: ["Google (anahtarsız)", "DeepL (API anahtarı ile)", "Yerel yapay zeka", "Yerel yapay zeka ve Google birlikte"];
+                // engine 3 is the internal MyMemory fallback, so the race (engine 4) sits at index 3
+                current-index: root.engine == 4 ? 3 : root.engine;
+                activated(i) => { Prefs.set-int("sub.engine", i == 3 ? 4 : i); }
+            }
+        }
+        if root.engine == 1: SettingRow {
+            enabled: root.av;
+            title: "DeepL API anahtarı";
+            help: "Ücretsiz anahtarlar :fx ile biter";
+            InputField {
+                enabled: root.av;
+                width: 320px;
+                password: true;
+                placeholder: "Anahtarı yapıştır";
+                init => { self.text = Prefs.get-str(Prefs.rev, "sub.deeplKey", ""); }
+                accepted => { Prefs.set-str("sub.deeplKey", self.text); }
+            }
+        }
+    }
+
+    // The local translation AI: optional download (not in the Rust app yet), with what it needs from the PC
+    SettingsCard {
+        title: "Yerel çeviri yapay zekası";
+        description: "İsteğe bağlı. Çeviriyi bu bilgisayarda yapar ve Google ile yarıştırır; genelde daha hızlı ve tutarlı olur.";
+        HorizontalLayout {
+            padding-top: 16px;
+            padding-bottom: 8px;
+            spacing: 20px;
+            VerticalLayout {
+                alignment: start;
+                spacing: 12px;
+                horizontal-stretch: 1;
+                HorizontalLayout {
+                    spacing: 12px;
+                    alignment: start;
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 12px;
+                            height: 12px;
+                            border-radius: 5px;
+                            background: root.ai == "installed" || root.ai == "system" ? Tema.ok : root.ai == "error" ? Tema.danger : root.ai == "working" ? Tema.accent : Tema.faint;
+                        }
+                    }
+                    Text {
+                        text: root.ai == "installed" || root.ai == "system" ? "Kurulu" : root.ai == "working" ? "İndiriliyor" : root.ai == "error" ? "Kurulamadı" : "Kurulu değil";
+                        font-family: Tema.display;
+                        font-size: 17px;
+                        font-weight: 600;
+                        color: Tema.text;
+                    }
+                }
+                if Prefs.ai-status != "": Text {
+                    text: Prefs.ai-status;
+                    wrap: word-wrap;
+                    font-size: 14px;
+                    color: root.ai == "error" ? Tema.danger : Tema.text;
+                }
+                if root.ai == "missing" || root.ai == "error": Text {
+                    text: "İndirilecek: Ollama ve ekran kartı dosyaları (" + Prefs.gpu + ", yaklaşık 0,1–1 GB) ile çeviri modeli (3,3 GB). Yarıda kalırsa kaldığı yerden devam eder.";
+                    wrap: word-wrap;
+                    font-size: 13px;
+                    color: Tema.muted;
+                }
+                HorizontalLayout {
+                    alignment: start;
+                    spacing: 12px;
+                    if root.ai == "missing" || root.ai == "error": PillButton {
+                        enabled: root.av;
+                        kind: "primary";
+                        text: root.ai == "error" ? "Tekrar dene" : "İndir ve kur";
+                        clicked => { Prefs.action("ai-install"); }
+                    }
+                    if root.ai == "working": PillButton {
+                        text: "Durdur";
+                        clicked => { Prefs.action("ai-cancel"); }
+                    }
+                    if root.ai == "installed": PillButton {
+                        kind: "danger";
+                        text: "Kaldır ve yer aç";
+                        clicked => { Prefs.action("confirm:ai-uninstall"); }
+                    }
+                }
+            }
+            // estimated requirements, and what this PC has: a recessed note beside the rows
+            Rectangle {
+                horizontal-stretch: 1;
+                border-radius: 8px;
+                background: Tema.bg;
+                VerticalLayout {
+                    padding: 16px;
+                    padding-left: 20px;
+                    spacing: 8px;
+                    Text {
+                        text: "Tahmini gereksinim";
+                        font-family: Tema.display;
+                        font-size: 17px;
+                        font-weight: 600;
+                        color: Tema.text;
+                    }
+                    Requirement { name: "Ekran kartı"; value: "NVIDIA ya da AMD"; }
+                    Requirement { name: "Ekran belleği"; value: "En az 6 GB (4 GB'ta yavaşlar)"; }
+                    Requirement { name: "Bellek (RAM)"; value: "8 GB"; }
+                    Requirement { name: "İndirme"; value: "Yaklaşık 4–5 GB"; }
+                    Requirement { name: "Disk alanı"; value: "Yaklaşık 6 GB"; }
+                    Text {
+                        text: "Ekran kartı yoksa çeviri çok yavaş olur. Ölçülen: NVIDIA RTX 4060 ile satır başına yaklaşık 0,25 saniye; genel sürücüyle (Vulkan) yaklaşık 3 saniye.";
+                        wrap: word-wrap;
+                        font-size: 12px;
+                        color: Tema.muted;
+                    }
+                    Rectangle {
+                        height: 1px;
+                        background: Tema.line;
+                    }
+                    HorizontalLayout {
+                        spacing: 12px;
+                        VerticalLayout {
+                            padding-top: 4px;
+                            alignment: start;
+                            Rectangle {
+                                width: 8px;
+                                height: 8px;
+                                border-radius: 4px;
+                                background: Prefs.gpu-good ? Tema.ok : Tema.warm;
+                            }
+                        }
+                        Text {
+                            horizontal-stretch: 1;
+                            text: Prefs.gpu-good ? "Bu bilgisayarda bulunan: " + Prefs.gpu + ". Uygun görünüyor."
+                                : "Bu bilgisayarda NVIDIA ya da AMD ekran kartı bulunamadı; çeviri genel sürücüyle yavaş çalışır (satır başına birkaç saniye)";
+                            wrap: word-wrap;
+                            font-size: 13px;
+                            color: Prefs.gpu-good ? Tema.ok : Tema.warm;
+                        }
+                    }
+                }
+            }
+        }
+        if root.uses-local: AdvancedSection {
+            title: "Model ayarları";
+            SettingRow {
+                title: "Model adresi";
+                help: "Varsayılan, bu bilgisayardaki Ollama";
+                InputField {
+                    width: 340px;
+                    init => { self.text = Prefs.get-str(Prefs.rev, "sub.llmUrl", ""); }
+                    accepted => { Prefs.set-str("sub.llmUrl", self.text); }
+                }
+            }
+            SettingRow {
+                title: "Model adı";
+                help: "Varsayılan translategemma:4b";
+                InputField {
+                    width: 340px;
+                    init => { self.text = Prefs.get-str(Prefs.rev, "sub.llmModel", ""); }
+                    accepted => { Prefs.set-str("sub.llmModel", self.text); }
+                }
+            }
+        }
+    }
+
+    SettingsCard {
+        title: "Okuma";
+        description: "Altyazının ekrandan nasıl okunacağı. Yanlış ya da eksik okuyorsa buraya bak.";
+        SettingRow {
+            enabled: root.av;
+            title: "Yalnızca kenarlıklı yazı";
+            help: "Koyu kenarlıklı altyazıları okur, arka plandaki yazıları eler. Oyunun altyazısı kenarlıksızsa kapat.";
+            Toggle {
+                enabled: root.av;
+                checked: Prefs.get-bool(Prefs.rev, "sub.requireOutline", true);
+                toggled(on) => { Prefs.set-bool("sub.requireOutline", on); }
+            }
+        }
+        SettingRow {
+            enabled: root.av;
+            title: "Yalnızca ortalanmış satırlar";
+            help: "Oyundaki telefon ve menü yazılarını eler";
+            Toggle {
+                enabled: root.av;
+                checked: Prefs.get-bool(Prefs.rev, "sub.centeredOnly", true);
+                toggled(on) => { Prefs.set-bool("sub.centeredOnly", on); }
+            }
+        }
+        AdvancedSection {
+            SettingRow {
+                enabled: root.av;
+                title: "Yazı parlaklığı eşiği";
+                help: "Bundan parlak noktalar yazı sayılır. Yazı kaçıyorsa düşür, gürültü okunuyorsa artır. Varsayılan 180.";
+                ValueSlider {
+                    enabled: root.av;
+                    width: 300px;
+                    value-width: 44px;
+                    minimum: 50;
+                    maximum: 250;
+                    step: 5;
+                    value: Prefs.get-int(Prefs.rev, "sub.threshold", 180);
+                    moved(v) => { Prefs.set-int("sub.threshold", round(v)); }
+                }
+            }
+            SettingRow {
+                enabled: root.av;
+                title: "Okuma sıklığı";
+                help: "Ekranın ne kadar sık okunacağı. Daha kısa süre daha çabuk tepki verir ama işlemciyi yorar. Varsayılan 100 ms.";
+                ValueSlider {
+                    enabled: root.av;
+                    width: 300px;
+                    value-width: 70px;
+                    minimum: 50;
+                    maximum: 1000;
+                    step: 50;
+                    value: Prefs.get-int(Prefs.rev, "sub.intervalMs", 100);
+                    value-text: round(self.value) + " ms";
+                    moved(v) => { Prefs.set-int("sub.intervalMs", round(v)); }
+                }
+            }
+            SettingRow {
+                enabled: root.av;
+                title: "Hedef dil";
+                help: "Çevrilecek dilin kodu. Varsayılan tr.";
+                target-field := InputField {
+                    enabled: root.av;
+                    width: 120px;
+                    centered: true;
+                    init => { self.text = root.target-lang; }
+                    accepted => { Prefs.set-str("sub.targetLang", self.text); }
+                }
+            }
+            SettingRow {
+                enabled: root.av;
+                title: "Okunan bölge";
+                help: "Soldan, üstten, genişlik ve yükseklik; ekranın yüzdesi olarak. Değiştirmek için oynarken Ctrl+B.";
+                Text {
+                    text: "%" + round(Prefs.get-float(Prefs.rev, "sub.regionX", 0.1) * 100) + "  ·  %" + round(Prefs.get-float(Prefs.rev, "sub.regionY", 0.78) * 100)
+                        + "  ·  %" + round(Prefs.get-float(Prefs.rev, "sub.regionW", 0.8) * 100) + "  ·  %" + round(Prefs.get-float(Prefs.rev, "sub.regionH", 0.17) * 100);
+                    font-family: Tema.display;
+                    font-size: 15px;
+                    font-weight: 600;
+                    color: Tema.text;
+                }
+            }
+            SettingRow {
+                enabled: root.av;
+                title: "Hata kaydı";
+                help: "Okunan görüntüleri logs/altyazi klasörüne kaydeder; yalnızca sorun ararken aç";
+                Toggle {
+                    enabled: root.av;
+                    checked: Prefs.get-bool(Prefs.rev, "sub.debugDump", false);
+                    toggled(on) => { Prefs.set-bool("sub.debugDump", on); }
+                }
+            }
+        }
+    }
+
+    SettingsCard {
+        title: "Görünüm";
+        description: "Türkçe altyazının ekranda nasıl duracağı";
+        SettingRow {
+            enabled: root.av;
+            title: "Yazı boyutu";
+            help: "Oyunun kendi altyazısına göre. Varsayılan %100.";
+            ValueSlider {
+                enabled: root.av;
+                width: 300px;
+                value-width: 56px;
+                minimum: 0.5;
+                maximum: 2;
+                step: 0.1;
+                value: Prefs.get-float(Prefs.rev, "sub.fontRel", 1.0);
+                value-text: "%" + round(self.value * 100);
+                moved(v) => { Prefs.set-float("sub.fontRel", v); }
+            }
+        }
+        SettingRow {
+            enabled: root.av;
+            title: "Arka plan koyuluğu";
+            help: "Türkçe yazının arkasındaki kutu. Varsayılan %0: yazı, oyunun kendi altyazısı gibi doğrudan görüntünün üstünde.";
+            ValueSlider {
+                enabled: root.av;
+                width: 300px;
+                value-width: 56px;
+                minimum: 0;
+                maximum: 100;
+                step: 5;
+                value: Prefs.get-int(Prefs.rev, "sub.boxOpacity", 0);
+                value-text: "%" + round(self.value);
+                moved(v) => { Prefs.set-int("sub.boxOpacity", round(v)); }
+            }
+        }
+        SettingRow {
+            enabled: root.av;
+            title: "İngilizce altyazıyı kapat";
+            help: "Oyunun İngilizce altyazısı, çevresindeki görüntüyle yumuşakça doldurulur; altyazı hiç yokmuş gibi görünür ve Türkçe onun yerinde çıkar";
+            Toggle {
+                enabled: root.av;
+                checked: Prefs.get-bool(Prefs.rev, "sub.coverOriginal", true);
+                toggled(on) => { Prefs.set-bool("sub.coverOriginal", on); }
+            }
+        }
+        SettingRow {
+            enabled: root.av;
+            title: "İngilizcesini de göster";
+            help: "Türkçenin altında aslını küçük yazar";
+            Toggle {
+                enabled: root.av;
+                checked: Prefs.get-bool(Prefs.rev, "sub.showSource", false);
+                toggled(on) => { Prefs.set-bool("sub.showSource", on); }
+            }
+        }
+        SettingRow {
+            enabled: root.av;
+            title: "Okunan bölgeyi göster";
+            help: "Oyunda okunan alanın çerçevesini gösterir; düzenlemek için. Kısayolu Ctrl+R.";
+            Toggle {
+                enabled: root.av;
+                checked: Prefs.get-bool(Prefs.rev, "sub.showRegion", false);
+                toggled(on) => { Prefs.set-bool("sub.showRegion", on); }
+            }
+        }
+        SettingRow {
+            enabled: root.av;
+            title: "Altyazı ayarlarını sıfırla";
+            help: "Bu sayfadaki her şey ilk haline döner";
+            PillButton {
+                enabled: root.av;
+                kind: "quiet";
+                text: "Varsayılana döndür";
+                clicked => { Prefs.action("sub-reset"); }
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ Hesap
+
+export component AccountPage inherits VerticalLayout {
+    spacing: 44px;
+    SettingsCard {
+        title: Prefs.user;
+        description: "Oviora hesabınla giriş yaptın. Arkadaşların seni bu adla bulur.";
+        SettingRow {
+            title: "Hesaptan çık";
+            help: "Bu bilgisayardaki giriş kapanır; ayarların yerinde kalır";
+            PillButton {
+                text: "Çıkış yap";
+                enabled: Prefs.session-idle;
+                clicked => { Prefs.action("confirm:logout"); }
+            }
+        }
+    }
+
+    // Linked PSN accounts (up to psn-links-max); each has its own PS5s
+    SettingsCard {
+        title: "PSN hesapları";
+        description: Prefs.psn-links.length > 0
+            ? "Bağlı. PS5'lerin ana ekranda; arkadaşlarına açtıkların internet üzerinden onlara da görünür. Giriş bilgin sunucuda şifreli durur."
+            : "Bağlı değil. Kendi PS5'ini eklemek ve arkadaşlarınla paylaşmak için PSN hesabınla bir kez giriş yap.";
+        for link in Prefs.psn-links: SettingRow {
+            title: link.title;
+            help: link.help;
+            HorizontalLayout {
+                spacing: 12px;
+                if link.wide == "ok" || link.wide == "expired": Text {
+                    max-width: 280px;
+                    text: link.wide == "ok" ? "Oyun bilgisi açık" : "Oyun bilgisi için yeniden giriş gerekli";
+                    vertical-alignment: center;
+                    horizontal-alignment: right;
+                    wrap: word-wrap;
+                    font-size: 13px;
+                    color: link.wide == "ok" ? Tema.ok : Tema.warm;
+                }
+                if link.wide != "none": VerticalLayout {
+                    alignment: center;
+                    PillButton {
+                        compact: true;
+                        enabled: !Prefs.busy;
+                        kind: link.wide == "ok" ? "quiet" : "secondary";
+                        text: link.wide == "ok" ? "Kapat" : link.wide == "expired" ? "Yeniden giriş" : "Oyun bilgisini aç";
+                        clicked => { Prefs.action("psn-wide:" + link.id); }
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    PillButton {
+                        kind: "danger";
+                        compact: link.wide != "none";
+                        text: "Kaldır";
+                        clicked => { Prefs.action("confirm:psn-unlink:" + link.id); }
+                    }
+                }
+            }
+        }
+        if Prefs.psn-links.length == 0: SettingRow {
+            title: "PSN hesabını bağla";
+            help: "Bir kez giriş yapman yeter";
+            PillButton {
+                kind: "primary";
+                text: "Bağla";
+                clicked => { Live.action("psn-add"); }
+            }
+        }
+        if Prefs.psn-links.length > 0: SettingRow {
+            title: "Başka bir PSN hesabı";
+            help: Prefs.psn-links.length >= Prefs.psn-links-max ? "En fazla " + Prefs.psn-links-max + " PSN hesabı"
+                : "Başka bir PSN hesabıyla giriş yap; o hesabın PS5'leri de buraya gelir";
+            PillButton {
+                text: "PSN hesabı ekle";
+                enabled: Prefs.psn-links.length < Prefs.psn-links-max && !Prefs.busy;
+                clicked => { Live.action("psn-add"); }
+            }
+        }
+        if Prefs.psn-links.length > 0: SettingRow {
+            title: "PS5 listesi";
+            help: "Yeni bir PS5 aldıysan ya da adını değiştirdiysen listeyi yenile";
+            PillButton {
+                text: "Yenile";
+                enabled: !Prefs.busy;
+                clicked => { Live.refresh-consoles(); }
+            }
+        }
+    }
+
+    SettingsCard {
+        title: "Bildirimler";
+        description: "Oviora açıkken olanları haber verir: önündeyse pencerenin köşesinde, değilse Windows bildirimi olarak";
+        for n in [["friend_request", "Arkadaşlık istekleri", "Biri seni eklediğinde ya da isteğini kabul ettiğinde"],
+                  ["share_granted", "Yeni paylaşımlar", "Bir arkadaşın PS5'ini seninle paylaştığında"],
+                  ["session_started", "PS5'imde oturum", "Biri senin PS5'inde oynamaya başladığında"],
+                  ["console_free", "PS5 boşaldı", "Sırada beklediğin PS5 boşaldığında"],
+                  ["kicked", "Çıkarılma", "Bir oturumdan çıkarıldığında"]]: SettingRow {
+            title: n[1];
+            help: n[2];
+            Toggle {
+                checked: Prefs.get-bool(Prefs.rev, "notify." + n[0], true);
+                toggled(on) => { Prefs.set-bool("notify." + n[0], on); }
+            }
+        }
+    }
+
+    SettingsCard {
+        title: "Sorun bildir";
+        description: "Bir şey ters gittiyse bize yaz; son oturum kayıtları da eklenir (şifre ve giriş bilgileri silinerek)";
+        SettingRow {
+            title: "Sorun bildir";
+            help: "Notunu yaz, türünü seç ve gönder";
+            PillButton {
+                text: "Sorun bildir";
+                clicked => { Prefs.action("report"); }
+            }
+        }
+    }
+
+    // About the app (AboutCard.qml)
+    SettingsCard {
+        title: "Hakkında";
+        HorizontalLayout {
+            padding-top: 8px;
+            spacing: 20px;
+            VerticalLayout {
+                alignment: start;
+                OvioraMark { width: 48px; height: 48px; }
+            }
+            VerticalLayout {
+                spacing: 4px;
+                horizontal-stretch: 1;
+                Text {
+                    text: "Oviora";
+                    font-family: Tema.display;
+                    font-size: 24px;
+                    font-weight: 600;
+                    color: Tema.text;
+                }
+                Text {
+                    text: "Sürüm " + Prefs.version;
+                    wrap: word-wrap;
+                    font-size: Tema.small-size;
+                    color: Tema.muted;
+                }
+                if Prefs.update-text != "": Text {
+                    text: Prefs.update-text;
+                    wrap: word-wrap;
+                    font-size: Tema.small-size;
+                    color: Tema.muted;
+                }
+            }
+        }
+        HorizontalLayout {
+            padding-top: 20px;
+            spacing: 16px;
+            Text {
+                horizontal-stretch: 1;
+                text: "Bir sorun mu var? Discord sunucumuzda sor; Oviora kullananlar ve biz oradayız.";
+                wrap: word-wrap;
+                vertical-alignment: center;
+                font-size: Tema.small-size;
+                color: Tema.muted;
+            }
+            PillButton {
+                compact: true;
+                text: "Discord'da destek al";
+                clicked => { Prefs.action("open:https://discord.gg/XRPXMCqCqe"); }
+            }
+        }
+        HorizontalLayout {
+            padding-top: 24px;
+            padding-bottom: 8px;
+            spacing: 16px;
+            alignment: start;
+            Text {
+                text: "Geliştirici";
+                vertical-alignment: center;
+                font-size: Tema.small-size;
+                color: Tema.faint;
+            }
+            Image {
+                width: 64px;
+                height: 24px;
+                source: @image-url("../../../qml/Oviora/ayar/arfep-lettermark-light.svg");
+                image-fit: contain;
+                opacity: 0.7;
+            }
+        }
+        Text {
+            text: "Açık kaynaklı bir uzaktan oynatma projesi üzerine kurulmuştur. GNU Affero Genel Kamu Lisansı sürüm 3 ile dağıtılan özgür yazılımdır; hiçbir garanti verilmez.";
+            wrap: word-wrap;
+            font-size: Tema.small-size;
+            color: Tema.faint;
+        }
+        VerticalLayout {
+            padding-top: 8px;
+            padding-bottom: 8px;
+            Text {
+                text: "Arayüz gözden geçirme yöntemi: unslop — Damir Sokolovsky (@heydamir), CC BY 4.0";
+                wrap: word-wrap;
+                font-size: Tema.small-size;
+                color: Tema.faint;
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { Prefs.action("open:https://github.com/heydamir/unslop"); }
+                }
+            }
+        }
+        StackedRow {
+            title: "Yasal";
+            HorizontalLayout {
+                alignment: start;
+                spacing: 8px;
+                PillButton { compact: true; kind: "quiet"; text: "Gizlilik politikası"; clicked => { Live.open-legal("gizlilik.php"); } }
+                PillButton { compact: true; kind: "quiet"; text: "Kullanım koşulları"; clicked => { Live.open-legal("kosullar.php"); } }
+                PillButton { compact: true; kind: "quiet"; text: "Künye"; clicked => { Live.open-legal("kunye.php"); } }
+            }
+        }
+    }
+
+    SettingsCard {
+        title: "Hesabı sil";
+        Notice {
+            tone: "error";
+            text: "Oviora hesabın, arkadaşların, paylaşımların, PSN bağlantın, mesajların ve sorun bildirimlerin kalıcı olarak silinir. Bu işlem geri alınamaz. Bilgisayarındaki PS5 kayıtları (ev ağı) silinmez.";
+            PillButton {
+                kind: "danger";
+                text: "Hesabı sil";
+                enabled: Prefs.session-idle;
+                clicked => { Prefs.action("delete-account"); }
+            }
+        }
+    }
+}

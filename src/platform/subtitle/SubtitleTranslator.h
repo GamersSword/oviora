@@ -24,6 +24,9 @@
 
 #include <windows.h>
 
+#if OVIORA_ENABLE_RUST
+struct OvioraDictionary;  // oviora_rs.h
+#endif
 class QThread;
 class QTimer;
 class OvioraServer;
@@ -263,10 +266,16 @@ private:
     QTimer *overlayTimer = nullptr;
 
     // Ready-made translations (e.g. a game's community translation), checked before any translator
+#if OVIORA_ENABLE_RUST
+    // In crates/oviora-subtitle (with its near-match index); filled on the worker thread, then handed over
+    // here and only read on this (the GUI) thread, as the QHash was. Null until loaded.
+    std::shared_ptr<OvioraDictionary> dict;
+#else
     QHash<QString, QString> dict;            // normalized English -> Turkish
     QStringList dictKeys;
     QMultiHash<QString, int> dictByPrefix;   // first 8 normalized chars -> index into dictKeys
     QMultiHash<QString, int> dictBySuffix;   // last 8 normalized chars
+#endif
     bool dictRequested = false;              // read once, the first time the translation runs
 };
 

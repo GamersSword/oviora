@@ -1,0 +1,14 @@
+[package]
+name = "oviora-remoteplay"
+description = "Network-, thread-, and SDL-free logic of Oviora's PS5 Remote Play layer: validation, Annex-B inspection, timeline/PLL, video/audio ingress, session inbox, VRP profile format, controller state/mapping, and PS5 input packets"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+zeroize = "1"
+
+[dev-dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

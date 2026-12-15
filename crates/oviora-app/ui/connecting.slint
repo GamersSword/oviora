@@ -1,0 +1,106 @@
+// diyalog: the screen while a stream connects (ConnectingView.qml): the console's name, the stage as a line
+// and a progress bar, the stage's detail, a cancel that asks twice (İptal or Esc; live after 1.5 s, the second
+// press within 3 s). src/connecting.rs copies the engine report's status (src/stream.rs writes it) into this
+// global; the stage comes from the status text.
+import { Tema } from "theme.slint";
+import { TextButton, OvioraMark } from "widgets.slint";
+
+export global Baglanti {
+    // Shown over the picture's place until the first frame
+    in property <bool> shown;
+    in property <string> console;
+    // The engine's status line ("PS5'e bağlanılıyor…", "Oturum açılıyor…", ...) and whether it is a failure
+    in property <string> status;
+    in property <bool> failed;
+    // 0..1 for the stage, -1 when unknown (an indeterminate bar)
+    in property <float> progress: -1;
+    in property <string> detail;
+    // The first press of İptal / Esc arms, the second cancels (src/connecting.rs keeps the timing)
+    in property <bool> cancel-armed;
+    in property <bool> cancel-allowed;
+    callback press-cancel();
+    callback back();
+}
+
+export component ConnectingView inherits Rectangle {
+    background: Tema.bg;
+    TouchArea { }
+
+    VerticalLayout {
+        alignment: center;
+        spacing: 18px;
+        padding: 32px;
+
+        HorizontalLayout {
+            alignment: center;
+            OvioraMark { width: 64px; height: 64px; }
+        }
+        Text {
+            horizontal-alignment: center;
+            wrap: word-wrap;
+            font-family: Tema.display;
+            font-size: Tema.section-size;
+            font-weight: 600;
+            color: Baglanti.failed ? Tema.danger : Tema.text;
+            text: Baglanti.failed ? "Bağlanılamadı"
+                : Baglanti.status != "" ? Baglanti.status
+                : Baglanti.console != "" ? Baglanti.console + " ile bağlantı kuruluyor…" : "PS5'e bağlanılıyor…";
+        }
+        if Baglanti.failed: Text {
+            horizontal-alignment: center;
+            wrap: word-wrap;
+            font-size: Tema.body-size;
+            color: Tema.muted;
+            text: Baglanti.status;
+        }
+        // The stage bar: filled to the stage, or a running segment while unknown
+        if !Baglanti.failed: HorizontalLayout {
+            alignment: center;
+            bar := Rectangle {
+                width: 320px;
+                height: 4px;
+                border-radius: 2px;
+                background: Tema.line;
+                clip: true;
+                Rectangle {
+                    height: parent.height;
+                    border-radius: 2px;
+                    background: Tema.accent;
+                    width: Baglanti.progress >= 0 ? parent.width * Baglanti.progress : parent.width * 0.3;
+                    x: Baglanti.progress >= 0 || Tema.reduced ? 0px
+                        : (parent.width * 1.3) * mod(animation-tick() / 1ms, 1600) / 1600 - parent.width * 0.3;
+                    animate width { duration: 300ms; easing: ease-out; }
+                }
+            }
+        }
+        if Baglanti.detail != "" || Baglanti.cancel-armed: Text {
+            horizontal-alignment: center;
+            wrap: word-wrap;
+            font-size: Tema.small-size;
+            color: Tema.muted;
+            text: Baglanti.cancel-armed ? "Bağlantıyı iptal etmek için bir kez daha bas." : Baglanti.detail;
+        }
+        HorizontalLayout {
+            alignment: center;
+            padding-top: 8px;
+            if Baglanti.failed: TextButton { text: "Ana sayfaya dön"; clicked => { Baglanti.back(); } }
+            if !Baglanti.failed: TextButton {
+                kind: Baglanti.cancel-armed ? "primary" : "secondary";
+                text: "İptal";
+                disabled: !Baglanti.cancel-allowed;
+                clicked => { Baglanti.press-cancel(); }
+            }
+        }
+    }
+
+    Text {
+        x: (parent.width - self.width) / 2;
+        y: parent.height - self.height - 36px;
+        width: min(parent.width - 64px, 760px);
+        horizontal-alignment: center;
+        wrap: word-wrap;
+        font-size: 14px;
+        color: Tema.faint;
+        text: "Yayın menüsünü Ctrl+O ile açabilirsin.";
+    }
+}

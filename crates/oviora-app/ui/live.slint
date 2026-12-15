@@ -1,0 +1,109 @@
+// The platform service's view for the home screen, filled from Rust (src/live.rs). A global so the pages read it
+// directly; every user action comes back as a callback, actions on list rows as an id ("play:3", "kick:<sid>").
+import { ActionData, SubRowData } from "widgets.slint";
+
+// One physical PS5 over PSN: a plain row (card false), or a card with a sub-row per PSN account
+export struct PsnEntry {
+    card: bool,
+    name: string,
+    note: string,
+    state-text: string,
+    light: string,
+    tone: color,
+    taken: bool,
+    actions: [ActionData],
+    rows: [SubRowData],
+}
+
+export struct PsnRowData {
+    name: string,
+    note: string,
+    state-text: string,
+    light: string,
+    tone: color,
+    actions: [ActionData],
+}
+
+export struct FriendData {
+    name: string,
+    initials: string,
+    online: bool,
+    playing: bool,
+    presence: string,
+    share-summary: string,
+    share-shown: bool,
+    shares: string,
+    unread: int,
+}
+
+export struct GroupData {
+    id: int,
+    name: string,
+    initials: string,
+    summary: string,
+    playing: bool,
+    unread: int,
+}
+
+export struct NoteData {
+    title: string,
+    time: string,
+    text: string,
+}
+
+export struct HistoryData {
+    title: string,
+    length: string,
+    live: bool,
+    meta: string,
+}
+
+export global Live {
+    // Account
+    in property <bool> signed-in;
+    in property <bool> loaded;
+    in property <string> user;
+    in property <string> user-initial;
+    in property <int> unread;
+    in property <bool> busy;
+    // Consoles
+    in property <bool> psn-linked;
+    in property <bool> psn-can-add;
+    in property <[PsnEntry]> psn;
+    in property <[PsnRowData]> lan;
+    in property <int> lan-count;
+    in property <bool> lan-search: true;
+    // People
+    in property <[GroupData]> groups;
+    in property <bool> groups-can-add: true;
+    in property <[FriendData]> friends;
+    in property <[string]> incoming;
+    in property <[string]> outgoing;
+    // Popovers
+    in property <[NoteData]> notifications;
+    in property <[HistoryData]> history;
+    in property <bool> history-loading;
+    in property <bool> history-more;
+    // Sign-in
+    in property <bool> waiting;
+    in property <bool> configured: true;
+    // A dialog (failures, confirmations) and a toast
+    in property <bool> dialog-open;
+    in property <string> dialog-title;
+    in property <string> dialog-text;
+    in property <string> dialog-confirm;
+    in property <bool> toast-shown;
+    in property <string> toast-title;
+    in property <string> toast-text;
+
+    callback action(string);
+    callback submit(register: bool, user: string, password: string, password2: string, invite: string, terms: bool);
+    callback open-legal(string);
+    callback notifications-opened();
+    callback history-opened();
+    callback history-next();
+    callback set-lan-search(bool);
+    callback refresh-consoles();
+    callback add-friend(string);
+    callback dialog-done(confirmed: bool);
+}

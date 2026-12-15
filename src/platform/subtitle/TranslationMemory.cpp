@@ -2,6 +2,7 @@
 #include "TranslationMemory.h"
 #include "oviora/platform/OvioraServer.h"
 #include "oviora/Log.h"
+#include "RustText.h"
 
 #include <QCryptographicHash>
 #include <QDateTime>
@@ -55,9 +56,13 @@ void TranslationMemory::setGame(const QString &title_id)
 {
 	// The server's normalization: a title id in capitals; a game known only by its name (no title id from the
 	// console) as the name in lower case, which the server leads to that game's lines; "genel" when nothing is known
+#if OVIORA_ENABLE_RUST
+	const QString key = oviora::subtitle::rs(oviora_tm_game_key(title_id.toUtf8().constData()));
+#else
 	static const QRegularExpression title(QStringLiteral("^[A-Za-z]{4}\\d{5}$"));
 	const QString name = title_id.simplified().toLower().left(64);
 	const QString key = title.match(title_id).hasMatch() ? title_id.toUpper() : !name.isEmpty() ? name : QStringLiteral("genel");
+#endif
 	if(key == game_key)
 		return;
 	game_key = key;
@@ -126,6 +131,9 @@ QString TranslationMemory::lineSha(const QString &english)
 {
 	// 1) Unicode lower case, 2) every run of characters that are not letters or digits becomes one space,
 	// 3) trimmed, 4) SHA-256 of the UTF-8 bytes. Must match the server and the Android app.
+#if OVIORA_ENABLE_RUST
+	return oviora::subtitle::rs(oviora_tm_line_sha(english.toUtf8().constData()));
+#else
 	const QString lower = english.toLower();
 	QString norm;
 	norm.reserve(lower.size());
@@ -159,6 +167,7 @@ QString TranslationMemory::lineSha(const QString &english)
 	if(norm.size() < 2)
 		return QString();
 	return QString::fromLatin1(QCryptographicHash::hash(norm.toUtf8(), QCryptographicHash::Sha256).toHex());
+#endif
 }
 
 const TranslationMemory::Hit *TranslationMemory::cached(const QString &english) const

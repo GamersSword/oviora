@@ -1,0 +1,9 @@
+# The app links the static MSVC runtime (/MT, CMakeLists.txt: NGX's static library needs it): Rust must match.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
+
+[build]
+# link.exe reads response files in the ANSI code page and breaks on non-ASCII paths: keep Rust output on an ASCII path
+target-dir = "E:/claude/Project-Oviora/02-derleme/rust-target"
+# 4 compiler processes at most: several agents build at once on a 16 GB / 12-thread machine, more froze it
+jobs = 4

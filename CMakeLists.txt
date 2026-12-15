@@ -50,6 +50,7 @@ set(OVIORA_CLIP_TOOLS_ROOT "" CACHE PATH "vcpkg-installed x64-windows root with 
 option(OVIORA_ENABLE_EXPERIMENTAL_DLSSNR
   "Enable local-only experimental Feature 18 adapter" OFF)
 option(OVIORA_ENABLE_REMOTEPLAY "Build PS5 Remote Play with pinned Chiaki source" OFF)
+option(OVIORA_ENABLE_RUST "Link the Rust core (crates/oviora-ffi) through Corrosion" OFF)
 option(OVIORA_ENABLE_DLSS_SR "Enable public DLSS SR backend" OFF)
 option(OVIORA_ENABLE_DLSS_FG "Enable public DLSSG backend" OFF)
 option(OVIORA_ENABLE_NVOF "Enable NVIDIA Optical Flow guidance" OFF)
@@ -424,7 +425,7 @@ if(OVIORA_FFMPEG_ROOT AND EXISTS "${OVIORA_FFMPEG_ROOT}/include/libavformat/avfo
     set(OVIORA_ROOT "${CMAKE_CURRENT_SOURCE_DIR}")
     include(cmake/OvioraRemotePlay.cmake)
     target_compile_definitions(oviora_sources PUBLIC OVIORA_ENABLE_REMOTEPLAY=1)
-    target_sources(oviora_sources PRIVATE src/source/RemotePlaySource.cpp src/source/RemotePlaySessionSource.cpp)
+    target_sources(oviora_sources PRIVATE src/source/RemotePlaySource.cpp src/source/RemotePlaySessionSource.cpp src/remoteplay/ExternalFeed.cpp)
     target_link_libraries(oviora_sources PUBLIC oviora_remoteplay_chiaki)
   endif()
 
@@ -562,6 +563,10 @@ if(OVIORA_BUILD_QML_UI AND Qt6_FOUND)
   target_link_options(oviora_qml_ui PRIVATE /STACK:8388608)
   # Qt6::CorePrivate only for QUnifiedTimer's slow mode behind --slow-animations.
   target_link_libraries(oviora_qml_ui PRIVATE oviora_qml_bridge oviora_engine Qt6::CorePrivate Qt6::GuiPrivate dbghelp ole32)
+  if(OVIORA_ENABLE_RUST)
+    include(cmake/OvioraRust.cmake)
+    target_link_libraries(oviora_qml_ui PRIVATE oviora_ffi)
+  endif()
 
   # Oviora platform: Oviora server account, friends, PSN sign-in (WebView2) and the PSN relay
   # for a friend's PS5. The server and its protocol are shared with the old Oviora.
@@ -592,6 +597,10 @@ if(OVIORA_BUILD_QML_UI AND Qt6_FOUND)
     message(FATAL_ERROR "oviora_platform needs chiaki-lib (OVIORA_ENABLE_REMOTEPLAY) for the message encryption")
   endif()
   target_link_libraries(oviora_platform PRIVATE chiaki-lib)
+  if(OVIORA_ENABLE_RUST)
+    # Rust phase 1: end-to-end message encryption and the update signature check come from crates/oviora-crypto
+    target_link_libraries(oviora_platform PRIVATE oviora_ffi)
+  endif()
   if(TARGET oviora_remoteplay_core)
     target_link_libraries(oviora_platform PRIVATE oviora_remoteplay_core)
   endif()
@@ -615,6 +624,10 @@ if(OVIORA_BUILD_QML_UI AND Qt6_FOUND)
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/third_party/onnxruntime/include ${FFMPEG_INCLUDE_DIRS})
   target_link_libraries(oviora_subtitle PUBLIC oviora_platform oviora_engine Qt6::Core Qt6::Gui Qt6::Qml Qt6::Network
     PRIVATE ZLIB::ZLIB gdiplus dxgi)
+  if(OVIORA_ENABLE_RUST)
+    # Rust phase 2: the subtitle text rules, glossary, dictionary and memory keys come from crates/oviora-subtitle
+    target_link_libraries(oviora_subtitle PRIVATE oviora_ffi)
+  endif()
   qt_add_resources(oviora_subtitle "oviora_altyazi" PREFIX "/altyazi" BASE "${CMAKE_CURRENT_SOURCE_DIR}/assets/altyazi"
     FILES assets/altyazi/ingilizce.txt)
   target_link_libraries(oviora_qml_ui PRIVATE oviora_subtitle)
@@ -815,4 +828,30 @@ if(OVIORA_BUILD_GECIT)
   target_compile_features(oviora_gecit_tests PRIVATE cxx_std_20)
   target_link_libraries(oviora_gecit_tests PRIVATE oviora_gecit_core)
 
+  # The Rust gateway (oviora-gecit-rs.exe) with the PS5 source through the C ABI; the C++ one above is unchanged
+  option(OVIORA_GECIT_RUST "Also build the Rust gateway oviora-gecit-rs.exe with the PS5 source (Corrosion)" OFF)
+  if(OVIORA_GECIT_RUST)
+    include(cmake/OvioraGecitRust.cmake)
+  endif()
+
+endif()
+
+# The engine's C ABI (include/oviora/engine/oviora_engine_c.h) for a host outside C++: the Rust
+# application with the Slint interface and its own PS5 session. Links the engine targets only, no Qt.
+option(OVIORA_ENGINE_C_ABI "Build oviora_engine_c, the video engine's C ABI for the Rust host" OFF)
+if(OVIORA_ENGINE_C_ABI)
+  if(NOT TARGET oviora_engine)
+    message(FATAL_ERROR "OVIORA_ENGINE_C_ABI needs the engine targets (set OVIORA_FFMPEG_ROOT)")
+  endif()
+  add_library(oviora_engine_c STATIC src/engine/oviora_engine_c.cpp include/oviora/engine/oviora_engine_c.h)
+  target_compile_features(oviora_engine_c PRIVATE cxx_std_20)
+  target_compile_options(oviora_engine_c PRIVATE /utf-8 /EHsc)
+  target_compile_definitions(oviora_engine_c PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
+  target_include_directories(oviora_engine_c PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+  target_link_libraries(oviora_engine_c PUBLIC oviora_engine)
+endif()
+# The Rust application oviora-rs.exe (crates/oviora-app, Slint) linked with oviora_engine_c through Corrosion
+option(OVIORA_RUST_APP "Build oviora-rs.exe, the Rust/Slint app with the video engine (needs OVIORA_ENGINE_C_ABI)" OFF)
+if(OVIORA_RUST_APP)
+  include(cmake/OvioraRustApp.cmake)
 endif()

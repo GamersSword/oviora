@@ -1,0 +1,249 @@
+{
+    "connection_code": "YAKAMOZ-SUNUCU-eyJmcCI6IkFBQkJDQ0REMDAxMTIyMzM0NDU1NjY3Nzg4OTlBQUJCQ0NERDAwMTEyMjMzNDQ1NTY2Nzc4ODk5QUFCQkNDREQiLCJwdWIiOiJnSVBTOC94WXpoMkd5Szl5bG1ySFhmMm9BK3NIU0NKZUxHTTFTbzRMaEFNPSIsInNydiI6Imh0dHBzOi8vc3VudWN1Lm92aW9yYS50ci9hcGkucGhwIiwidiI6M30",
+    "crc32": [
+        {
+            "crc32": 0,
+            "input_b64": ""
+        },
+        {
+            "crc32": 3421780262,
+            "input_b64": "MTIzNDU2Nzg5"
+        },
+        {
+            "crc32": 1422635157,
+            "input_b64": "T3Zpb3JhIFBTNQ=="
+        },
+        {
+            "crc32": 1692737303,
+            "input_b64": "AP+Afw=="
+        }
+    ],
+    "fake_cert_der_b64": "T1ZJT1JBLVRFU1QtQ0VSVC1ERVItQllURVMtMDEyMzQ1Njc4OQ==",
+    "fake_cert_fp": "f4019d46f91e2c24280b96fd323e55c441263d7129c5e13ac0c3c93fa596b288",
+    "invites": [
+        {
+            "input": "ab12-cd34",
+            "output": "AB12CD34"
+        },
+        {
+            "input": "  AB 12 CD 34  ",
+            "output": "AB12CD34"
+        },
+        {
+            "input": "https://oviora.tr/davet/Ab12-Cd34",
+            "output": "AB12CD34"
+        },
+        {
+            "input": "https://oviora.tr/davet.php?k=xy98-zw76&foo=1",
+            "output": "XY98ZW76"
+        },
+        {
+            "input": "davet=KOD9999",
+            "output": "KOD9999"
+        },
+        {
+            "input": "abc",
+            "output": ""
+        },
+        {
+            "input": "https://oviora.tr/davet/ab",
+            "output": ""
+        },
+        {
+            "input": "invalid!code",
+            "output": ""
+        },
+        {
+            "input": "12345678901234567",
+            "output": ""
+        },
+        {
+            "input": "",
+            "output": ""
+        }
+    ],
+    "legal_urls": [
+        {
+            "output": "https://sunucu.oviora.tr/api/gizlilik",
+            "page": "gizlilik",
+            "server_url": "https://sunucu.oviora.tr/api/index.php"
+        },
+        {
+            "output": "https://oviora.tr/kullanim-kosullari",
+            "page": "kullanim-kosullari",
+            "server_url": ""
+        },
+        {
+            "output": "https://oviora.tr/gizlilik",
+            "page": "gizlilik",
+            "server_url": "http://insecure.local/"
+        }
+    ],
+    "presence": [
+        {
+            "hide_names": false,
+            "now_secs": 1795110000,
+            "output": "Oynuyor: GTA VI · Ahmet'in PS5'inde · 25 dk",
+            "presence": {
+                "game": "GTA VI",
+                "host": "Ahmet",
+                "own": false,
+                "since": 1795108500,
+                "state": "playing"
+            }
+        },
+        {
+            "hide_names": true,
+            "now_secs": 1795110000,
+            "output": "Oynuyor: GTA VI · Bir arkadaşının PS5'inde · 25 dk",
+            "presence": {
+                "game": "GTA VI",
+                "host": "Ahmet",
+                "own": false,
+                "since": 1795108500,
+                "state": "playing"
+            }
+        },
+        {
+            "hide_names": false,
+            "now_secs": 1795110000,
+            "output": "Kendi PS5'inde oynuyor: Astro Bot · 1 sa 20 dk",
+            "presence": {
+                "game": "Astro Bot",
+                "host": "",
+                "own": true,
+                "since": 1795105200,
+                "state": "playing"
+            }
+        },
+        {
+            "hide_names": false,
+            "now_secs": 1795110000,
+            "output": "Kendi PS5'inde oynuyor · 2 sa",
+            "presence": {
+                "game": "",
+                "host": "",
+                "own": true,
+                "since": 1795102800,
+                "state": "playing"
+            }
+        },
+        {
+            "hide_names": false,
+            "now_secs": 1795110000,
+            "output": "Oynuyor · Oya'nın PS5'inde · 1 dk",
+            "presence": {
+                "game": "",
+                "host": "Oya",
+                "own": false,
+                "since": 1795109990,
+                "state": "playing"
+            }
+        },
+        {
+            "hide_names": false,
+            "now_secs": 1795110000,
+            "output": "Çevrimiçi",
+            "presence": {
+                "game": "",
+                "host": "",
+                "own": false,
+                "since": 0,
+                "state": "online"
+            }
+        },
+        {
+            "hide_names": false,
+            "now_secs": 1795110000,
+            "output": "Çevrimdışı",
+            "presence": {
+                "game": "",
+                "host": "",
+                "own": false,
+                "since": 0,
+                "state": "offline"
+            }
+        },
+        {
+            "hide_names": false,
+            "now_secs": 1795110000,
+            "output": "Çevrimdışı · az önce",
+            "presence": {
+                "game": "",
+                "host": "",
+                "own": false,
+                "since": 1795109955,
+                "state": "offline"
+            }
+        },
+        {
+            "hide_names": false,
+            "now_secs": 1795110000,
+            "output": "Çevrimdışı · 12 dk önce",
+            "presence": {
+                "game": "",
+                "host": "",
+                "own": false,
+                "since": 1795109280,
+                "state": "offline"
+            }
+        },
+        {
+            "hide_names": false,
+            "now_secs": 1795110000,
+            "output": "Çevrimdışı · 2 sa önce",
+            "presence": {
+                "game": "",
+                "host": "",
+                "own": false,
+                "since": 1795102500,
+                "state": "offline"
+            }
+        },
+        {
+            "hide_names": false,
+            "now_secs": 1795110000,
+            "output": "Çevrimdışı · 3 gün önce",
+            "presence": {
+                "game": "",
+                "host": "",
+                "own": false,
+                "since": 1794850800,
+                "state": "offline"
+            }
+        }
+    ],
+    "redact": [
+        {
+            "input": "req token=abc123&npsso=\"xyz_987\" password: 'MyPass!' ok",
+            "output": "req token=<redacted>&npsso=\"<redacted>\" password: '<redacted>' ok",
+            "token": "my-secret-oviora-token-999"
+        },
+        {
+            "input": "Authorization: Bearer eyJ0eXAiOiJKV1Qi.eyJzdWIiOiIxMjM0NTY3ODkwIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV",
+            "output": "Authorization: <redacted> <redacted-token>",
+            "token": "my-secret-oviora-token-999"
+        },
+        {
+            "input": "logged in with my-secret-oviora-token-999 at C:\\Users\\tunad\\AppData\\Local\\Oviora",
+            "output": "logged in with <redacted-token> at C:\\Users\\<user>\\AppData\\Local\\Oviora",
+            "token": "my-secret-oviora-token-999"
+        },
+        {
+            "input": "path /users/alice/docs id=1234567890123 and short 12345",
+            "output": "path /users/<user>/docs id=<redacted-id> and short 12345",
+            "token": "my-secret-oviora-token-999"
+        },
+        {
+            "input": "b64 blob AbCdEf0123456789GhIjKlMnOpQrStUvWxYz== and pure alpha aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "output": "b64 blob <redacted-token> and pure alpha aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "token": "my-secret-oviora-token-999"
+        },
+        {
+            "input": "account_id=98765432101234 sifre=gizli123 access_token:\"tok123\", next=ok",
+            "output": "account_id=<redacted> sifre=<redacted> access_token:\"<redacted>\", next=ok",
+            "token": "my-secret-oviora-token-999"
+        }
+    ],
+    "source": "Qt 6.8.3 (QRegularExpression, QCryptographicHash, QUrl, QJsonDocument)"
+}

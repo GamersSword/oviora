@@ -1,0 +1,515 @@
+// The home screen's pieces (OvioraHome.qml's inline components): TextButton, SectionLabel, LightBar,
+// the PS5 picture, the Oviora mark, the console row.
+import { Tema } from "theme.slint";
+
+// kind: "primary" (the one violet fill of a screen), "secondary" (surface with a hairline),
+// "quiet" (text only), "selected" (a chosen chip)
+export component TextButton inherits Rectangle {
+    in property <string> text;
+    in property <string> kind: "secondary";
+    in property <bool> large;
+    in property <bool> compact;
+    in property <bool> disabled;
+    in property <color> tone: kind == "quiet" ? Tema.muted : Tema.text;
+    in property <length> fixed-height: 0px;
+    callback clicked;
+    property <length> pad: kind == "quiet" ? (compact ? 16px : 20px) : (large ? 48px : (compact ? 24px : 32px));
+    height: fixed-height > 0 ? fixed-height : (large ? 48px : (compact ? 32px : 40px));
+    min-width: label.preferred-width + pad;
+    preferred-width: label.preferred-width + pad;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    border-radius: Tema.radius-control;
+    opacity: disabled ? 0.45 : 1;
+    background: kind == "primary" ? (ta.pressed ? Tema.accent-down : (ta.has-hover ? Tema.accent-hover : Tema.accent))
+        : kind == "selected" ? Tema.accent-soft
+        : kind == "secondary" ? (ta.pressed ? Tema.line : (ta.has-hover ? Tema.surface2 : Tema.surface))
+        : (ta.pressed ? Tema.line : (ta.has-hover ? Tema.surface2 : transparent));
+    border-width: kind == "secondary" || kind == "selected" ? 1px : 0px;
+    border-color: kind == "selected" ? Tema.accent : (ta.has-hover ? Tema.line-strong : Tema.line);
+    animate background { duration: Tema.fast; }
+
+    label := Text {
+        width: parent.width;
+        height: parent.height;
+        text: root.text;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        font-family: Tema.body;
+        font-size: root.large ? Tema.lead-size : (root.compact ? Tema.small-size : Tema.body-size);
+        font-weight: 500;
+        color: root.kind == "primary" ? Tema.ink-on-accent : (root.kind == "quiet" && ta.has-hover ? Tema.text : root.tone);
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        enabled: !root.disabled;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Lucide's circle-help, the section label's explanation
+export component HelpIcon inherits Path {
+    in property <color> tone: Tema.faint;
+    width: 16px;
+    height: 16px;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    stroke: tone;
+    stroke-width: 1.6px;
+    stroke-line-cap: round;
+    commands: "M 22 12 A 10 10 0 1 1 2 12 A 10 10 0 1 1 22 12 Z M 9.09 9 A 3 3 0 0 1 14.92 10 C 14.92 12 11.92 13 11.92 13 M 12 17 L 12.01 17";
+}
+
+// A quiet section label; the icon after it explains the section on hover
+export component SectionLabel inherits HorizontalLayout {
+    in property <string> text;
+    in property <string> info;
+    spacing: 8px;
+    alignment: start;
+    Text {
+        text: root.text;
+        font-family: Tema.body;
+        font-size: Tema.label-size;
+        font-weight: 500;
+        color: Tema.muted;
+        vertical-alignment: center;
+    }
+    if root.info != "": VerticalLayout {
+        alignment: center;
+        help := Rectangle {
+            width: 16px;
+            height: 16px;
+            HelpIcon { tone: hover.has-hover ? Tema.muted : Tema.faint; }
+            hover := TouchArea { }
+            // The tooltip: a surface2 card under the icon
+            if hover.has-hover: Rectangle {
+                x: 24px;
+                y: -8px;
+                z: 10;
+                width: min(360px, tip.preferred-width + 24px);
+                height: tip.preferred-height + 24px;
+                background: Tema.surface2;
+                border-color: Tema.line-strong;
+                border-width: 1px;
+                border-radius: Tema.radius-control;
+                tip := Text {
+                    x: 12px;
+                    y: 12px;
+                    width: parent.width - 24px;
+                    text: root.info;
+                    wrap: word-wrap;
+                    font-size: Tema.small-size;
+                    color: Tema.text;
+                }
+            }
+        }
+    }
+}
+
+// The signature: a 4 px light on the left edge of a PS5 row. "playing" pulses slowly (2.4 s).
+export component LightBar inherits Rectangle {
+    in property <string> state: "off";
+    width: 4px;
+    border-radius: 2px;
+    background: Tema.light-color(state);
+    opacity: state == "playing" && !Tema.reduced ? 0.675 + 0.325 * cos(animation-tick() / 2400ms * 360deg) : 1;
+    animate background { duration: Tema.enter; }
+}
+
+// The PS5 picture lying flat: the body in the text colour, its light strip in the state colour
+// (KonsolSimge.qml, drawn on the picture's own 135.47 x 35.98 grid)
+export component KonsolSimge inherits Rectangle {
+    in property <color> tone: Tema.muted;
+    property <color> strip: tone == Tema.ok ? #00A7FF : (tone == Tema.warm ? #FFAE2F : Tema.muted.with-alpha(0.7));
+    width: 72px;
+    height: 19px;
+    Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 135.47;
+        viewbox-height: 35.98;
+        fill: root.strip;
+        commands: "M1.909,11.763V8.79L127.635,1.807V29.541L1.909,22.902v-3.158l6.691,-3.645z";
+    }
+    Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 135.47;
+        viewbox-height: 35.98;
+        fill: Tema.text;
+        // QML Canvas fills with the odd-even rule: the strip shows through the body's middle
+        fill-rule: evenodd;
+        commands: "M135.059,0.004C105.38,2.679 69.761,6.719 7.637,2.238 2.368,1.858 -2.01,10.53 0.965,10.491 65.38,9.662 117.287,1.775 124.96,2.935c1.336,0.202 1.574,0.634 2.277,3.271 0.014,0.056 0.023,0.078 0.037,0.13C127.222,6.335 127.18,6.334 127.127,6.333 111.134,6.269 42.596,12.28 1.908,11.764V19.744C42.727,19.226 111.141,25.276 127.21,25.172c-0.021,0.076 -0.034,0.111 -0.056,0.195 -0.703,2.637 -0.941,3.069 -2.278,3.271C117.203,29.799 65.81,22.017 1.395,21.187 0.89,21.181 0.027,21.658 0.07,22.395 0.3,26.365 0.437,35.819 1.119,35.819c9.352,0.013 30.52,0.601 40.773,-0.532 18.706,-2.068 32.929,-4.728 44.502,-5.39 21.532,-1.232 33.907,0.053 48.583,1.672 0.933,0.103 0.031,-1.246 -0.448,-1.241 -1.987,0.023 -4.222,-2.731 -6.798,-4.992 -0.019,-0.016 -0.028,-0.082 -0.032,-0.174 1.321,-0.022 2.268,-0.087 2.695,-0.217V16.046,15.462 6.562c-0.424,-0.129 -1.327,-0.197 -2.607,-0.219 0.006,-0.053 0.013,-0.096 0.027,-0.107 2.576,-2.261 4.811,-5.015 6.797,-4.992 0.479,0.005 1.384,-1.325 0.448,-1.241z";
+    }
+}
+
+// The Oviora mark: a purple ring open at the top right and a short amber arc in the gap
+// (OvioraMark.qml / tasarim/logo/oviora-mark.svg, on a 64 x 64 grid)
+export component OvioraMark inherits Rectangle {
+    width: 28px;
+    height: 28px;
+    in property <length> stroke: self.width <= 24px ? 9px * self.width / 64px : 7px * self.width / 64px;
+    Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 64;
+        viewbox-height: 64;
+        stroke: Tema.accent;
+        stroke-width: root.stroke;
+        stroke-line-cap: round;
+        commands: "M 32 11 A 21 21 0 1 0 53 32";
+    }
+    Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 64;
+        viewbox-height: 64;
+        stroke: Tema.warm;
+        stroke-width: root.stroke;
+        stroke-line-cap: round;
+        commands: "M 40.81 12.94 A 21 21 0 0 1 51.06 23.19";
+    }
+}
+
+// A round (person) or rounded-square (group) badge with initials
+export component Avatar inherits Rectangle {
+    in property <string> initials;
+    in property <bool> square;
+    in property <color> ring: Tema.line;
+    in property <bool> presence-shown;
+    in property <bool> online;
+    width: 32px;
+    height: 32px;
+    border-radius: square ? Tema.radius-control : 15px;
+    background: Tema.surface;
+    border-width: 1px;
+    border-color: ring;
+    Text {
+        text: root.initials;
+        font-size: 11px;
+        font-weight: 500;
+        color: Tema.text;
+    }
+    if root.presence-shown: Rectangle {
+        x: parent.width - 9px;
+        y: parent.height - 9px;
+        width: 10px;
+        height: 10px;
+        border-radius: 5px;
+        background: root.online ? Tema.ok : Tema.faint;
+        border-width: 2px;
+        border-color: Tema.bg;
+    }
+}
+
+// id: what the action does, sent back to Rust (live.rs) on a click
+export struct ActionData {
+    text: string,
+    kind: string,
+    tone: color,
+    id: string,
+    disabled: bool,
+}
+
+// One console: a card with the light bar, the PS5 picture, name and state, actions at the end
+export component ConsoleRow inherits Rectangle {
+    in property <string> light: "off";
+    in property <color> tone: Tema.muted;
+    in property <string> name;
+    in property <string> note;
+    in property <string> state-text;
+    in property <[ActionData]> actions;
+    callback action(string);
+    height: 96px;
+
+    Rectangle {
+        y: 8px;
+        height: parent.height - 16px;
+        border-radius: Tema.radius-card;
+        background: Tema.surface;
+        border-width: 1px;
+        border-color: Tema.line;
+        LightBar {
+            x: 0px;
+            y: 16px;
+            height: parent.height - 32px;
+            state: root.light;
+        }
+    }
+    HorizontalLayout {
+        padding-left: 24px;
+        padding-right: 20px;
+        VerticalLayout {
+            alignment: center;
+            KonsolSimge { tone: root.tone; }
+        }
+        VerticalLayout {
+            padding-left: 20px;
+            padding-right: 16px;
+            alignment: center;
+            spacing: 4px;
+            horizontal-stretch: 1;
+            HorizontalLayout {
+                spacing: 12px;
+                Text {
+                    text: root.name;
+                    overflow: elide;
+                    horizontal-stretch: 0;
+                    font-family: Tema.display;
+                    font-size: Tema.lead-size;
+                    font-weight: 600;
+                    color: Tema.text;
+                    vertical-alignment: bottom;
+                }
+                Text {
+                    text: root.note;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                    font-size: Tema.meta-size;
+                    color: Tema.faint;
+                    vertical-alignment: bottom;
+                }
+            }
+            Text {
+                text: root.state-text;
+                overflow: elide;
+                font-size: Tema.small-size;
+                color: Tema.muted;
+            }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: end;
+            for a in root.actions: VerticalLayout {
+                alignment: center;
+                TextButton {
+                    text: a.text;
+                    kind: a.kind;
+                    tone: a.tone;
+                    disabled: a.disabled;
+                    clicked => { root.action(a.id); }
+                }
+            }
+        }
+    }
+}
+
+export struct SubRowData {
+    name: string,
+    psn: string,
+    here: bool,
+    actions: [ActionData],
+}
+
+// One physical PS5 on several PSN accounts: the PS5 once, and under it a compact line per account
+export component Ps5Card inherits Rectangle {
+    in property <string> title;
+    in property <string> state-text;
+    in property <bool> taken;
+    in property <[SubRowData]> rows;
+    in property <[ActionData]> actions;
+    callback action(string);
+    height: 84px + rows.length * 44px + 24px;
+
+    Rectangle {
+        y: 8px;
+        height: parent.height - 16px;
+        border-radius: Tema.radius-card;
+        background: Tema.surface;
+        border-width: 1px;
+        border-color: Tema.line;
+        LightBar {
+            x: 0px;
+            y: 16px;
+            height: parent.height - 32px;
+            state: root.taken ? "playing" : "on";
+        }
+    }
+    VerticalLayout {
+        HorizontalLayout {
+            height: 84px;
+            padding-left: 24px;
+            padding-right: 20px;
+            padding-top: 8px;
+            VerticalLayout {
+                alignment: center;
+                KonsolSimge { tone: root.taken ? Tema.warm : Tema.ok; }
+            }
+            VerticalLayout {
+                padding-left: 20px;
+                padding-right: 16px;
+                alignment: center;
+                spacing: 4px;
+                horizontal-stretch: 1;
+                HorizontalLayout {
+                    spacing: 12px;
+                    Text {
+                        text: root.title;
+                        horizontal-stretch: 0;
+                        font-family: Tema.display;
+                        font-size: Tema.lead-size;
+                        font-weight: 600;
+                        color: Tema.text;
+                        vertical-alignment: bottom;
+                    }
+                    Text {
+                        text: root.rows.length + " PSN hesabı";
+                        horizontal-stretch: 1;
+                        font-size: Tema.meta-size;
+                        color: Tema.faint;
+                        vertical-alignment: bottom;
+                    }
+                }
+                Text {
+                    text: root.state-text;
+                    overflow: elide;
+                    font-size: Tema.small-size;
+                    color: Tema.muted;
+                }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: end;
+                for a in root.actions: VerticalLayout {
+                    alignment: center;
+                    TextButton {
+                        text: a.text;
+                        kind: a.kind;
+                        tone: a.tone;
+                        disabled: a.disabled;
+                        clicked => { root.action(a.id); }
+                    }
+                }
+            }
+        }
+        for r in root.rows: Rectangle {
+            height: 44px;
+            Rectangle {
+                x: 116px;
+                y: 0px;
+                width: parent.width - 136px;
+                height: 1px;
+                background: Tema.line.with-alpha(0.7);
+            }
+            HorizontalLayout {
+                padding-left: 116px;
+                padding-right: 20px;
+                spacing: 12px;
+                Text {
+                    text: r.name;
+                    horizontal-stretch: 0;
+                    vertical-alignment: center;
+                    font-size: Tema.body-size;
+                    font-weight: 500;
+                    color: Tema.text;
+                }
+                Text {
+                    text: r.psn;
+                    horizontal-stretch: 0;
+                    vertical-alignment: center;
+                    font-size: Tema.meta-size;
+                    color: Tema.faint;
+                }
+                Text {
+                    visible: r.here;
+                    text: r.here ? "bağlısın" : "";
+                    horizontal-stretch: 0;
+                    vertical-alignment: center;
+                    font-size: Tema.meta-size;
+                    color: Tema.ok;
+                }
+                Rectangle { horizontal-stretch: 1; }
+                for a in r.actions: VerticalLayout {
+                    alignment: center;
+                    TextButton {
+                        text: a.text;
+                        kind: a.kind;
+                        tone: a.tone;
+                        disabled: a.disabled;
+                        compact: true;
+                        clicked => { root.action(a.id); }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// A thin scroll bar in its own 16 px lane on the right (VScrollBar.qml)
+export component ScrollLane inherits Rectangle {
+    in property <length> viewport-height;
+    in property <length> viewport-y;
+    width: 16px;
+    property <length> thumb-h: max(32px, root.height * root.height / max(1px, root.viewport-height));
+    if root.viewport-height > root.height: Rectangle {
+        x: parent.width - 6px;
+        width: 4px;
+        border-radius: 2px;
+        height: root.thumb-h;
+        y: (root.height - root.thumb-h) * (-root.viewport-y) / max(1px, root.viewport-height - root.height);
+        background: Tema.line-strong;
+    }
+}
+
+// A muted note where a list is empty (OvioraHome.qml's EmptyNote)
+export component EmptyNote inherits VerticalLayout {
+    in property <string> text;
+    padding-top: 8px;
+    padding-bottom: 8px;
+    Text {
+        text: root.text;
+        wrap: word-wrap;
+        font-family: Tema.body;
+        font-size: Tema.body-size;
+        color: Tema.muted;
+    }
+}
+
+// A text field of the sign-in page (OvioraHome.qml's Field): surface2, a 2 px accent ring with focus
+export component Field inherits Rectangle {
+    in property <string> placeholder;
+    in property <bool> password;
+    in-out property <string> text <=> input.text;
+    out property <bool> has-focus: input.has-focus;
+    callback accepted;
+    height: 48px;
+    border-radius: 8px;
+    background: Tema.surface2;
+    border-width: input.has-focus ? 2px : 1px;
+    border-color: input.has-focus ? Tema.accent : Tema.line;
+    forward-focus: input;
+    input := TextInput {
+        x: 16px;
+        width: parent.width - 32px;
+        height: parent.height;
+        vertical-alignment: center;
+        font-family: Tema.body;
+        font-size: Tema.lead-size;
+        color: Tema.text;
+        selection-background-color: Tema.accent;
+        selection-foreground-color: Tema.ink-on-accent;
+        single-line: true;
+        input-type: root.password ? InputType.password : InputType.text;
+        accepted => { root.accepted(); }
+    }
+    if input.text == "": Text {
+        x: 16px;
+        height: parent.height;
+        vertical-alignment: center;
+        text: root.placeholder;
+        font-family: Tema.body;
+        font-size: Tema.lead-size;
+        color: Tema.faint;
+    }
+}
+
+// A popover card under a top-bar button (the QML Popup of Bildirimler / Geçmiş)
+export component PopCard inherits Rectangle {
+    border-radius: Tema.radius-panel;
+    background: Tema.surface;
+    border-width: 1px;
+    border-color: Tema.line-strong;
+    drop-shadow-blur: 24px;
+    drop-shadow-color: #00000080;
+    drop-shadow-offset-y: 8px;
+}

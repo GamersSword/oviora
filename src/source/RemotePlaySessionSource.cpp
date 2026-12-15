@@ -78,6 +78,8 @@ void RemotePlaySessionSource::run(std::stop_token stop, RemotePlayConnectDesc de
             lossHistory.push_back(n.packetLoss);if(lossHistory.size()>11)lossHistory.pop_front();
             double loss=0;for(const double v:lossHistory)loss+=v/double(lossHistory.size());
             std::lock_guard lock(mutex_);link_={n.connected,loss,n.measuredMbps,n.consoleRttMs,micApplied};
+            // External: the host's session measures the link and reports it.
+            if(desc.external){const auto l=desc.external->link();link_={l.ready,l.packetLoss,l.measuredMbps,l.rttMs,l.microphoneOn};}
         }
     };
     try {
@@ -252,7 +254,20 @@ void RemotePlaySessionSource::run(std::stop_token stop, RemotePlayConnectDesc de
                             recovery.handshakeProgress(milliseconds());
                             lastStage=stage;
                         }
-                        const auto action=recovery.poll(milliseconds(),snapshot.state==remoteplay::SessionState::LoginPinRequired,result==SourceReadStatus::Error,native.automaticRetryAllowed,native.startupRetryAllowed);
+                        auto action=recovery.poll(milliseconds(),snapshot.state==remoteplay::SessionState::LoginPinRequired,result==SourceReadStatus::Error,native.automaticRetryAllowed,native.startupRetryAllowed);
+                        // External: reconnecting belongs to the host's session. A failure it reported ends the
+                        // stream; silence only re-arms the wait (the host decides when to give up and reopen).
+                        if(desc.external&&(action==remoteplay::StreamRecovery::Action::Reconnect||action==remoteplay::StreamRecovery::Action::Fail)){
+                            int code=0;
+                            if(desc.external->hasFailed(&code)||result==SourceReadStatus::Error){
+                                log::warn("remoteplay-external",std::format("host stream ended code={} decoded={}",code,snapshot.decodedFrames));
+                                std::lock_guard lock(mutex_);failed_=true;recovery_.active=false;
+                                recovery_.message=std::format(L"PS5 已结束或拒绝串流，请检查主机状态后重新连接。（终止码 {} / 错误 {}）",code,snapshot.errorCode);break;
+                            }
+                            recovery.beginAttempt(milliseconds());
+                            {std::lock_guard lock(mutex_);recovery_.active=true;recovery_.message=L"画面中断，正在请求关键帧恢复…";}
+                            action=remoteplay::StreamRecovery::Action::Wait;
+                        }
                         if(action==remoteplay::StreamRecovery::Action::Keyframe){
                             source.recoverVideo();log::warn("remoteplay-recovery",std::format("request keyframe; received={} decoded={} videoCallbacks={} rejected={} packetReceived={} packetLost={}",snapshot.video.accessUnits,snapshot.decodedFrames,native.videoCallbacks,native.callbackRejected,native.packetReceived,native.packetLost));
                             std::lock_guard lock(mutex_);recovery_.active=true;recovery_.message=L"画面中断，正在请求关键帧恢复…";

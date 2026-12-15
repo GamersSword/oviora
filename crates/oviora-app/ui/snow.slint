@@ -1,0 +1,96 @@
+// Kış modu: snow crystals falling behind the menus (qml/Oviora/KarYagisi.qml, the website's look). It sits on the
+// page background under every control and is made only while `active` (main window: off during a stream, under
+// reduced motion and when the setting is off). The crystals are the website's sprites (qml/Oviora/kar/, 128 px):
+// 16 sharp ones, 9 softened ones for the far layer and 10 blurred ones for the few big flakes in front. Each flake
+// falls, sways and tumbles (narrower on one axis, catching the light when it faces the viewer); a light wind moves
+// the field. Everything is a pure function of the animation clock and the flake's index (no per-flake state):
+// a flake that leaves the bottom comes back at the top in a new column.
+export component Snow inherits Rectangle {
+    in property <bool> active;
+    clip: true;
+    property <[image]> sharp: [
+        @image-url("../../../qml/Oviora/kar/keskin01.png"),
+        @image-url("../../../qml/Oviora/kar/keskin02.png"),
+        @image-url("../../../qml/Oviora/kar/keskin03.png"),
+        @image-url("../../../qml/Oviora/kar/keskin04.png"),
+        @image-url("../../../qml/Oviora/kar/keskin05.png"),
+        @image-url("../../../qml/Oviora/kar/keskin06.png"),
+        @image-url("../../../qml/Oviora/kar/keskin07.png"),
+        @image-url("../../../qml/Oviora/kar/keskin08.png"),
+        @image-url("../../../qml/Oviora/kar/keskin09.png"),
+        @image-url("../../../qml/Oviora/kar/keskin10.png"),
+        @image-url("../../../qml/Oviora/kar/keskin11.png"),
+        @image-url("../../../qml/Oviora/kar/keskin12.png"),
+        @image-url("../../../qml/Oviora/kar/keskin13.png"),
+        @image-url("../../../qml/Oviora/kar/keskin14.png"),
+        @image-url("../../../qml/Oviora/kar/keskin15.png"),
+        @image-url("../../../qml/Oviora/kar/keskin16.png")
+    ];
+    property <[image]> far: [
+        @image-url("../../../qml/Oviora/kar/uzak01.png"),
+        @image-url("../../../qml/Oviora/kar/uzak02.png"),
+        @image-url("../../../qml/Oviora/kar/uzak03.png"),
+        @image-url("../../../qml/Oviora/kar/uzak04.png"),
+        @image-url("../../../qml/Oviora/kar/uzak05.png"),
+        @image-url("../../../qml/Oviora/kar/uzak06.png"),
+        @image-url("../../../qml/Oviora/kar/uzak07.png"),
+        @image-url("../../../qml/Oviora/kar/uzak08.png"),
+        @image-url("../../../qml/Oviora/kar/uzak09.png")
+    ];
+    property <[image]> near: [
+        @image-url("../../../qml/Oviora/kar/on01.png"),
+        @image-url("../../../qml/Oviora/kar/on02.png"),
+        @image-url("../../../qml/Oviora/kar/on03.png"),
+        @image-url("../../../qml/Oviora/kar/on04.png"),
+        @image-url("../../../qml/Oviora/kar/on05.png"),
+        @image-url("../../../qml/Oviora/kar/on06.png"),
+        @image-url("../../../qml/Oviora/kar/on07.png"),
+        @image-url("../../../qml/Oviora/kar/on08.png"),
+        @image-url("../../../qml/Oviora/kar/on09.png"),
+        @image-url("../../../qml/Oviora/kar/on10.png")
+    ];
+    // Flakes for the area (the website's numbers)
+    property <int> count: max(24, min(110, round(root.width / 1px * (root.height / 1px) / 12500)));
+    property <int> n-far: round(root.count * 0.46);
+    property <int> n-mid: round(root.count * 0.34);
+    property <int> n-big: 4;
+    property <float> t: root.active ? animation-tick() / 1s : 0;
+    // The wind: the field drifts slowly between left and right (84 s period)
+    property <length> wind: -40px + 28px * sin(root.t / 84 * 360deg);
+
+    // A fixed random number in [0, 1) for a flake index and a channel
+    pure function rnd(i: float, k: float) -> float {
+        return mod(abs(sin((i * 12.9898 + k * 78.233) * 1rad) * 43758.5453), 1);
+    }
+
+    if root.active: Rectangle {
+        for i in root.count + root.n-big: Image {
+            property <int> depth: i < root.n-far ? 0 : i < root.n-far + root.n-mid ? 1 : i < root.count ? 2 : 3;
+            property <float> r1: root.rnd(i, 1);
+            property <length> size: (self.depth == 0 ? 6 + 3 * self.r1 : self.depth == 1 ? 9 + 5 * self.r1 : self.depth == 2 ? 15 + 9 * self.r1 : 44 + 26 * self.r1) * 1px;
+            property <float> speed: self.depth == 0 ? 13 + 9 * root.rnd(i, 2) : self.depth == 1 ? 22 + 14 * root.rnd(i, 2) : self.depth == 2 ? 34 + 18 * root.rnd(i, 2) : 60 + 25 * root.rnd(i, 2);
+            property <float> alpha: self.depth == 0 ? 0.28 + 0.17 * root.rnd(i, 3) : self.depth == 1 ? 0.5 + 0.25 * root.rnd(i, 3) : self.depth == 2 ? 0.7 + 0.25 * root.rnd(i, 3) : 0.12 + 0.08 * root.rnd(i, 3);
+            property <length> sway: (self.depth == 0 ? 9 : self.depth == 1 ? 15 : self.depth == 2 ? 22 : 32) * (0.6 + 0.6 * root.rnd(i, 4)) * 1px;
+            property <float> sway-rate: self.depth == 3 ? 0.12 + 0.13 * root.rnd(i, 5) : 0.25 + 0.45 * root.rnd(i, 5);
+            property <float> tumble-rate: 0.25 + 0.55 * root.rnd(i, 6);
+            // From above the top to below the bottom, then again from the top
+            property <float> span: (root.height + self.size * 2 + 30px) / 1px;
+            property <float> fallen: root.rnd(i, 7) * self.span + self.speed * root.t;
+            property <float> cycle: floor(self.fallen / self.span);
+            // |cos(tilt)| from face-on (1) to edge-on (0.35)
+            property <float> tumble: 0.675 + 0.325 * cos((root.t * self.tumble-rate + root.rnd(i, 8) * 6.283) * 1rad);
+            property <length> cx: root.rnd(i, 9 + self.cycle) * (root.width + 80px) + root.wind + self.sway * sin((root.t * self.sway-rate + root.rnd(i, 10) * 6.283) * 1rad);
+            source: self.depth == 0 ? root.far[floor(root.rnd(i, 11 + self.cycle) * 9)]
+                : self.depth == 3 ? root.near[floor(root.rnd(i, 11 + self.cycle) * 10)]
+                : root.sharp[floor(root.rnd(i, 11 + self.cycle) * 16)];
+            x: self.cx + self.size * (1 - self.tumble) / 2;
+            y: mod(self.fallen, self.span) * 1px - self.size;
+            z: self.depth;
+            width: self.size * self.tumble;
+            height: self.size;
+            image-fit: fill;
+            // The ice glints when it faces the viewer
+            opacity: min(1, self.alpha * (0.85 + 0.35 * (self.tumble - 0.35) / 0.65));
+        }
+    }
+}

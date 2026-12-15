@@ -5,6 +5,9 @@
 #include "oviora/RuntimePaths.h"
 
 #include <chiaki/e2e.h>
+#if OVIORA_ENABLE_RUST
+#include "oviora_rs_chiaki_e2e.h"
+#endif
 
 #include <QCoreApplication>
 #include <QCryptographicHash>

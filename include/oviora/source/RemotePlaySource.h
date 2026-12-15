@@ -5,6 +5,7 @@
 // protocol; this class owns FFmpeg decoder state and decoded-frame lifetime.
 #include "oviora/source/IFrameSource.h"
 #include "oviora/remoteplay/ChiakiBackend.h"
+#include "oviora/remoteplay/ExternalFeed.h"
 #include "oviora/remoteplay/SessionInbox.h"
 #include "oviora/remoteplay/Timeline.h"
 #include "oviora/sink/AudioPcmSource.h"
@@ -41,6 +42,9 @@ struct RemotePlayConnectDesc {
     // Set by the engine; shared ownership keeps the exact presentation adapter
     // alive until the decoder owner has stopped, including failed connects.
     std::shared_ptr<ID3D12Device> decodeDevice;
+    // Set: the protocol session runs in the host (oviora_engine_c.h) and pushes its media here;
+    // ChiakiBackend is not started, host and credentials are unused, reconnecting is the host's.
+    std::shared_ptr<remoteplay::ExternalFeed> external;
 };
 
 class RemotePlaySource final : public IFrameSource {
@@ -65,6 +69,7 @@ public:
     remoteplay::BackendResult requestIdr() { return backend_.requestIdr(); }
     remoteplay::BackendResult disconnectTransportForTest(){return backend_.stop();}
     bool connected() const noexcept { return connected_; }
+    bool external() const noexcept { return bool(external_); }
     remoteplay::SessionInbox::Snapshot sessionSnapshot() const;
     remoteplay::SessionInbox::Snapshot quickSnapshot() const { return inbox_->quickSnapshot(); }
     std::shared_ptr<const remoteplay::SessionInbox> telemetryInbox()const{return inbox_;}
@@ -128,6 +133,7 @@ private:
     bool pendingOpenFlag_ = true;
     RemotePlayConnectDesc::DecodeMode decodeMode_=RemotePlayConnectDesc::DecodeMode::Automatic;
     std::shared_ptr<ID3D12Device> decodeDevice_;
+    std::shared_ptr<remoteplay::ExternalFeed> external_;
     bool hardwareFallback_=false;
     // Decode errors in a row: a lossy line gives the odd broken frame; only a run of them is a real decoder failure
     int decodeErrorsInRow_=0;

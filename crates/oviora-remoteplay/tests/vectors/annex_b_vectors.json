@@ -1,0 +1,28 @@
+{
+  "cases": [
+    {"codec":0,"hex":"","valid":false,"has_picture":false,"has_config":false,"idr":false},
+    {"codec":0,"hex":"000001","valid":false,"has_picture":false,"has_config":false,"idr":false},
+    {"codec":0,"hex":"00000001","valid":false,"has_picture":false,"has_config":false,"idr":false},
+    {"codec":0,"hex":"0100000165","valid":false,"has_picture":false,"has_config":false,"idr":false},
+    {"codec":0,"hex":"000000000001674200000168ce","valid":true,"has_picture":false,"has_config":true,"idr":false},
+    {"codec":0,"hex":"000000016588","valid":true,"has_picture":true,"has_config":false,"idr":true},
+    {"codec":0,"hex":"000001419a","valid":true,"has_picture":true,"has_config":false,"idr":false},
+    {"codec":0,"hex":"000001674200000168ce000000016588","valid":true,"has_picture":true,"has_config":true,"idr":true},
+    {"codec":0,"hex":"0000010605000001419a","valid":true,"has_picture":true,"has_config":false,"idr":false},
+    {"codec":0,"hex":"0000018500","valid":false,"has_picture":false,"has_config":false,"idr":false},
+    {"codec":0,"hex":"0000010000","valid":false,"has_picture":false,"has_config":false,"idr":false},
+    {"codec":0,"hex":"0000011800","valid":false,"has_picture":false,"has_config":false,"idr":false},
+    {"codec":0,"hex":"0000011700","valid":true,"has_picture":false,"has_config":false,"idr":false},
+    {"codec":0,"hex":"0000016500000100","valid":false,"has_picture":false,"has_config":false,"idr":false},
+    {"codec":1,"hex":"000000014001000000014201000000014401","valid":true,"has_picture":false,"has_config":true,"idr":false},
+    {"codec":1,"hex":"0000012601","valid":true,"has_picture":true,"has_config":false,"idr":true},
+    {"codec":1,"hex":"0000012801","valid":true,"has_picture":true,"has_config":false,"idr":true},
+    {"codec":1,"hex":"0000012a01","valid":true,"has_picture":true,"has_config":false,"idr":false},
+    {"codec":1,"hex":"0000010201","valid":true,"has_picture":true,"has_config":false,"idr":false},
+    {"codec":1,"hex":"0000012600","valid":false,"has_picture":false,"has_config":false,"idr":false},
+    {"codec":1,"hex":"00000126","valid":false,"has_picture":false,"has_config":false,"idr":false},
+    {"codec":1,"hex":"000001a601","valid":false,"has_picture":false,"has_config":false,"idr":false},
+    {"codec":2,"hex":"0000000140010000012801","valid":true,"has_picture":true,"has_config":true,"idr":true},
+    {"codec":2,"hex":"000000014e01","valid":true,"has_picture":false,"has_config":false,"idr":false}
+  ]
+}

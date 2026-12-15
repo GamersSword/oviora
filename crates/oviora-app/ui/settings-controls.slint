@@ -1,0 +1,710 @@
+// The settings screens' controls, ported from qml/Oviora/ayar/: Toggle, Segmented, ValueSlider, Dropdown,
+// PillButton, InputField, SettingRow / StackedRow, SettingsCard, AdvancedSection, Notice, KeyCap, ButtonGlyph.
+import { Tema } from "theme.slint";
+
+// On/off switch (Toggle.qml): toggled(new) only when the user flips it
+export component Toggle inherits Rectangle {
+    in property <bool> checked;
+    in property <bool> enabled: true;
+    callback toggled(bool);
+    width: 52px;
+    height: 32px;
+    border-radius: 16px;
+    background: root.checked ? Tema.accent : (ta.has-hover ? Tema.line : Tema.surface2);
+    border-width: root.checked ? 0px : 1px;
+    border-color: Tema.line-strong;
+    opacity: root.enabled ? 1 : 0.4;
+    animate background { duration: 120ms; }
+    Rectangle {
+        width: 22px;
+        height: 22px;
+        border-radius: 11px;
+        y: 5px;
+        x: root.checked ? root.width - self.width - 4px : 4px;
+        background: root.checked ? Tema.ink-on-accent : Tema.muted;
+        animate x { duration: 140ms; easing: ease-out; }
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.toggled(!root.checked); }
+    }
+}
+
+// 2-4 choices side by side (Segmented.qml)
+export component Segmented inherits Rectangle {
+    in property <[string]> model;
+    in property <int> current-index;
+    in property <length> segment-width: 0px;
+    in property <bool> enabled: true;
+    callback activated(int);
+    height: 44px;
+    horizontal-stretch: 0;
+    border-radius: Tema.radius-control + 2px;
+    background: Tema.bg;
+    border-width: 1px;
+    border-color: Tema.line;
+    opacity: root.enabled ? 1 : 0.45;
+    HorizontalLayout {
+        padding: 4px;
+        spacing: 2px;
+        for label[i] in root.model: Rectangle {
+            property <bool> selected: i == root.current-index;
+            min-width: root.segment-width > 0 ? root.segment-width : t.preferred-width + 30px;
+            max-width: self.min-width;
+            border-radius: Tema.radius-control - 2px;
+            background: self.selected ? Tema.accent-soft : (sa.has-hover ? Tema.surface2 : transparent);
+            animate background { duration: 110ms; }
+            t := Text {
+                text: label;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                font-size: 14px;
+                font-weight: parent.selected ? 600 : 400;
+                color: parent.selected || sa.has-hover ? Tema.text : Tema.muted;
+            }
+            sa := TouchArea {
+                enabled: root.enabled;
+                mouse-cursor: pointer;
+                clicked => {
+                    if i != root.current-index {
+                        root.activated(i);
+                    }
+                }
+            }
+        }
+    }
+}
+
+// A slider with its value written next to it (ValueSlider.qml); moved(v) while dragging, v on the step grid
+export component ValueSlider inherits Rectangle {
+    in property <float> minimum: 0;
+    in property <float> maximum: 100;
+    in property <float> step: 1;
+    in property <float> value;
+    in property <string> value-text: round(root.value);
+    in property <length> value-width: 112px;
+    in property <bool> enabled: true;
+    callback moved(float);
+    preferred-width: 340px;
+    height: 36px;
+    opacity: root.enabled ? 1 : 0.45;
+    property <length> track-x: 12px;
+    property <length> track-w: max(1px, root.width - self.track-x - root.value-width - 14px);
+    property <float> pos: max(0, min(1, (root.value - root.minimum) / max(0.0001, root.maximum - root.minimum)));
+
+    function pick(mx: length) {
+        let f = max(0, min(1, (mx - root.track-x - 10px) / max(1px, root.track-w - 20px)));
+        let raw = root.minimum + f * (root.maximum - root.minimum);
+        let v = min(root.maximum, root.minimum + round((raw - root.minimum) / root.step) * root.step);
+        if abs(v - root.value) > root.step / 1000 {
+            root.moved(v);
+        }
+    }
+
+    Rectangle {
+        x: root.track-x;
+        y: (root.height - 6px) / 2;
+        width: root.track-w;
+        height: 6px;
+        border-radius: 3px;
+        background: Tema.line;
+        Rectangle {
+            x: 0px;
+            width: root.pos * parent.width;
+            border-radius: 3px;
+            background: Tema.accent;
+        }
+    }
+    Rectangle {
+        x: root.track-x + root.pos * (root.track-w - self.width);
+        y: (root.height - self.height) / 2;
+        width: 20px;
+        height: 20px;
+        border-radius: 10px;
+        background: ta.pressed ? #FFFFFF : Tema.text;
+    }
+    ta := TouchArea {
+        x: root.track-x - 6px;
+        width: root.track-w + 12px;
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down && e.button == PointerEventButton.left {
+                root.pick(self.mouse-x + self.x);
+            }
+        }
+        moved => {
+            if self.pressed {
+                root.pick(self.mouse-x + self.x);
+            }
+        }
+    }
+    if root.value-width > 0: Text {
+        x: root.width - root.value-width;
+        width: root.value-width;
+        height: root.height;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+        overflow: elide;
+        text: root.value-text;
+        font-size: 14px;
+        font-weight: 500;
+        color: Tema.text;
+    }
+}
+
+// Lucide's chevron-down, the dropdown's arrow
+component Chevron inherits Path {
+    width: 12px;
+    height: 7px;
+    viewbox-width: 12;
+    viewbox-height: 7;
+    stroke: #8E8899;
+    stroke-width: 2px;
+    stroke-line-cap: round;
+    commands: "M 1 1 L 6 6 L 11 1";
+}
+
+// A list of choices (Dropdown.qml): the list opens under it
+export component Dropdown inherits Rectangle {
+    in property <[string]> model;
+    in property <int> current-index;
+    in property <bool> enabled: true;
+    in property <length> popup-min-width: 0px;
+    callback activated(int);
+    preferred-width: 300px;
+    height: 44px;
+    border-radius: 8px;
+    background: Tema.surface2;
+    border-width: 1px;
+    border-color: ta.has-hover ? Tema.line-strong : Tema.line;
+    opacity: root.enabled ? 1 : 0.45;
+    Text {
+        x: 16px;
+        width: parent.width - 56px;
+        height: parent.height;
+        vertical-alignment: center;
+        overflow: elide;
+        text: root.current-index >= 0 && root.current-index < root.model.length ? root.model[root.current-index] : "";
+        font-size: 15px;
+        color: Tema.text;
+    }
+    Chevron {
+        x: parent.width - self.width - 16px;
+        y: (parent.height - self.height) / 2;
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { popup.show(); }
+    }
+    popup := PopupWindow {
+        x: 0px;
+        y: root.height + 6px;
+        width: max(root.width, root.popup-min-width);
+        height: min(360px, root.model.length * 44px + 16px);
+        Rectangle {
+            border-radius: 12px;
+            background: Tema.surface2;
+            border-width: 1px;
+            border-color: Tema.line-strong;
+            drop-shadow-blur: 16px;
+            drop-shadow-color: #00000070;
+            drop-shadow-offset-y: 6px;
+        }
+        list := Flickable {
+            x: 8px;
+            y: 8px;
+            width: parent.width - 16px;
+            height: parent.height - 16px;
+            content-height: root.model.length * 44px;
+            // The chosen one in view when the list opens
+            content-y: -max(0px, min(root.current-index * 44px - self.height / 2 + 22px, self.content-height - self.height));
+            for label[i] in root.model: Rectangle {
+                y: i * 44px;
+                height: 44px;
+                width: list.width;
+                border-radius: 9px;
+                background: ia.has-hover ? Tema.line : transparent;
+                Text {
+                    x: 20px;
+                    width: parent.width - 36px;
+                    height: parent.height;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    text: label;
+                    font-size: 15px;
+                    font-weight: i == root.current-index ? 600 : 400;
+                    color: i == root.current-index ? Tema.accent-text : Tema.text;
+                }
+                ia := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        if i != root.current-index {
+                            root.activated(i);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// The settings button (PillButton.qml): primary, secondary, danger, quiet, selected
+export component PillButton inherits Rectangle {
+    in property <string> text;
+    in property <string> kind: "secondary";
+    in property <bool> compact;
+    in property <bool> enabled: true;
+    callback clicked;
+    height: root.compact ? 36px : 40px;
+    min-width: max(self.height, label.preferred-width + (root.compact ? 24px : 32px));
+    preferred-width: self.min-width;
+    horizontal-stretch: 0;
+    border-radius: Tema.radius-control;
+    opacity: root.enabled ? 1 : 0.4;
+    background: root.kind == "primary" ? (ta.pressed ? Tema.accent-down : (ta.has-hover ? Tema.accent-hover : Tema.accent))
+        : root.kind == "selected" ? Tema.accent-soft
+        : root.kind == "quiet" ? (ta.pressed ? Tema.line : (ta.has-hover ? Tema.surface2 : transparent))
+        : (ta.pressed ? Tema.line : (ta.has-hover ? Tema.surface2 : Tema.surface));
+    border-width: root.kind == "primary" || root.kind == "quiet" ? 0px : 1px;
+    border-color: root.kind == "danger" ? Tema.danger.with-alpha(ta.has-hover ? 0.6 : 0.35)
+        : root.kind == "selected" ? Tema.accent
+        : (ta.has-hover ? Tema.line-strong : Tema.line);
+    animate background { duration: Tema.fast; }
+    label := Text {
+        text: root.text;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        font-size: root.compact ? Tema.small-size : Tema.body-size;
+        font-weight: 500;
+        color: root.kind == "primary" ? Tema.ink-on-accent
+            : root.kind == "danger" ? Tema.danger
+            : root.kind == "quiet" ? (ta.has-hover ? Tema.text : Tema.accent-text)
+            : Tema.text;
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Text entry (InputField.qml); invalid paints the border red
+export component InputField inherits Rectangle {
+    in property <string> placeholder;
+    in property <bool> password;
+    in property <bool> invalid;
+    in property <bool> enabled: true;
+    in property <bool> centered;
+    in property <length> pad: 16px;
+    in-out property <string> text <=> input.text;
+    out property <bool> has-focus: input.has-focus;
+    callback accepted;
+    callback edited;
+    preferred-width: 300px;
+    height: 44px;
+    border-radius: 8px;
+    background: Tema.surface2;
+    border-width: input.has-focus || root.invalid ? 2px : 1px;
+    border-color: root.invalid ? Tema.danger : (input.has-focus ? Tema.accent : Tema.line);
+    opacity: root.enabled ? 1 : 0.45;
+    forward-focus: input;
+    input := TextInput {
+        x: root.pad;
+        width: parent.width - 2 * root.pad;
+        height: parent.height;
+        enabled: root.enabled;
+        vertical-alignment: center;
+        horizontal-alignment: root.centered ? center : left;
+        font-size: 15px;
+        color: Tema.text;
+        selection-background-color: Tema.accent;
+        selection-foreground-color: #FFFFFF;
+        single-line: true;
+        input-type: root.password && !self.has-focus ? InputType.password : InputType.text;
+        accepted => { root.accepted(); }
+        edited => { root.edited(); }
+        changed has-focus => {
+            if !self.has-focus {
+                root.accepted();
+            }
+        }
+    }
+    if input.text == "": Text {
+        x: root.pad;
+        width: parent.width - 2 * root.pad;
+        height: parent.height;
+        vertical-alignment: center;
+        overflow: elide;
+        text: root.placeholder;
+        font-size: 15px;
+        color: Tema.faint;
+    }
+}
+
+// One setting: what it is on the left, the control on the right (SettingRow.qml)
+export component SettingRow inherits VerticalLayout {
+    in property <string> title;
+    in property <string> help;
+    in property <bool> separator: true;
+    in property <bool> enabled: true;
+    Rectangle {
+        height: 1px;
+        background: root.separator ? Tema.line : transparent;
+    }
+    HorizontalLayout {
+        padding-top: 16px;
+        padding-bottom: 16px;
+        spacing: 24px;
+        VerticalLayout {
+            alignment: center;
+            spacing: 4px;
+            horizontal-stretch: 1;
+            if root.title != "": Text {
+                text: root.title;
+                wrap: word-wrap;
+                font-size: Tema.body-size;
+                font-weight: 500;
+                color: root.enabled ? Tema.text : Tema.faint;
+            }
+            if root.help != "": Text {
+                text: root.help;
+                wrap: word-wrap;
+                font-size: Tema.small-size;
+                color: root.enabled ? Tema.muted : Tema.faint;
+            }
+        }
+        HorizontalLayout {
+            alignment: end;
+            spacing: 12px;
+            horizontal-stretch: 0;
+            VerticalLayout {
+                alignment: center;
+                @children
+            }
+        }
+    }
+}
+
+// A setting whose control sits under its text (SettingRow stacked: true)
+export component StackedRow inherits VerticalLayout {
+    in property <string> title;
+    in property <string> help;
+    in property <bool> separator: true;
+    in property <bool> enabled: true;
+    Rectangle {
+        height: 1px;
+        background: root.separator ? Tema.line : transparent;
+    }
+    VerticalLayout {
+        padding-top: 16px;
+        padding-bottom: 16px;
+        spacing: 4px;
+        if root.title != "": Text {
+            text: root.title;
+            wrap: word-wrap;
+            font-size: Tema.body-size;
+            font-weight: 500;
+            color: root.enabled ? Tema.text : Tema.faint;
+        }
+        if root.help != "": Text {
+            text: root.help;
+            wrap: word-wrap;
+            font-size: Tema.small-size;
+            color: root.enabled ? Tema.muted : Tema.faint;
+        }
+        VerticalLayout {
+            padding-top: 8px;
+            @children
+        }
+    }
+}
+
+// A group of settings: heading, one sentence, then the rows (SettingsCard.qml; no box around it)
+export component SettingsCard inherits VerticalLayout {
+    in property <string> title;
+    in property <string> description;
+    spacing: 0px;
+    padding-bottom: 8px;
+    if root.title != "" || root.description != "": VerticalLayout {
+        spacing: 4px;
+        padding-bottom: 12px;
+        if root.title != "": Text {
+            text: root.title;
+            wrap: word-wrap;
+            font-family: Tema.display;
+            font-size: 20px;
+            font-weight: 600;
+            color: Tema.text;
+        }
+        if root.description != "": Text {
+            text: root.description;
+            wrap: word-wrap;
+            font-size: Tema.small-size;
+            color: Tema.muted;
+        }
+    }
+    @children
+}
+
+// Lucide's chevron-right in the accent, turned when open
+component ChevronRight inherits Path {
+    width: 12px;
+    height: 12px;
+    viewbox-width: 12;
+    viewbox-height: 12;
+    stroke: #A996FF;
+    stroke-width: 2px;
+    stroke-line-cap: round;
+    commands: "M 4 1.5 L 9 6 L 4 10.5";
+}
+
+component ChevronDown inherits Path {
+    width: 12px;
+    height: 12px;
+    viewbox-width: 12;
+    viewbox-height: 12;
+    stroke: #A996FF;
+    stroke-width: 2px;
+    stroke-line-cap: round;
+    commands: "M 1.5 4 L 6 9 L 10.5 4";
+}
+
+// "Gelişmiş ayarlar" at the end of a card: closed by default (AdvancedSection.qml)
+export component AdvancedSection inherits VerticalLayout {
+    in property <string> title: "Gelişmiş ayarlar";
+    in-out property <bool> expanded;
+    Rectangle {
+        height: 1px;
+        background: Tema.line;
+    }
+    Rectangle { height: 8px; }
+    Rectangle {
+        height: 48px;
+        Rectangle {
+            x: -12px;
+            width: parent.width + 24px;
+            border-radius: 12px;
+            background: head.has-hover ? Tema.surface2 : transparent;
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            VerticalLayout {
+                alignment: center;
+                if !root.expanded: ChevronRight { }
+                if root.expanded: ChevronDown { }
+            }
+            Text {
+                text: root.title;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+                font-size: 15px;
+                font-weight: 500;
+                color: Tema.accent-text;
+            }
+            Text {
+                text: root.expanded ? "Gizle" : "Göster";
+                vertical-alignment: center;
+                font-size: 13px;
+                color: Tema.muted;
+            }
+        }
+        head := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.expanded = !root.expanded; }
+        }
+    }
+    // Closed: the rows take no room (a hidden item would still take its place in the layout)
+    Rectangle {
+        clip: true;
+        height: root.expanded ? inner.preferred-height : 0px;
+        inner := VerticalLayout {
+            y: 0px;
+            height: self.preferred-height;
+            @children
+        }
+    }
+}
+
+// A short note inside a card or page (Notice.qml): info, warn, ok, error
+export component Notice inherits Rectangle {
+    in property <string> text;
+    in property <string> tone: "info";
+    property <color> tone-color: root.tone == "warn" ? Tema.warm : root.tone == "ok" ? Tema.ok : root.tone == "error" ? Tema.danger : Tema.accent;
+    border-radius: 8px;
+    background: root.tone-color.with-alpha(0.09);
+    VerticalLayout {
+        padding: 12px;
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 12px;
+        Text {
+            text: root.text;
+            wrap: word-wrap;
+            font-size: 14px;
+            color: Tema.text;
+        }
+        HorizontalLayout {
+            alignment: start;
+            spacing: 8px;
+            @children
+        }
+    }
+}
+
+// A keyboard key drawn as a key cap (KeyCap.qml)
+export component KeyCap inherits Rectangle {
+    in property <string> text;
+    in property <bool> warn;
+    in property <bool> small;
+    width: max(root.small ? 30px : 46px, label.preferred-width + (root.small ? 14px : 22px));
+    height: root.small ? 26px : 36px;
+    border-radius: root.small ? 6px : 8px;
+    background: root.warn ? Tema.warm.with-alpha(0.35) : Tema.bg;
+    Rectangle {
+        y: 0px;
+        height: parent.height - (root.small ? 2px : 3px);
+        border-radius: root.small ? 6px : 8px;
+        background: root.warn ? Tema.warm.with-alpha(0.12) : Tema.line;
+        border-width: 1px;
+        border-color: root.warn ? Tema.warm : Tema.line-strong;
+        label := Text {
+            text: root.text;
+            font-family: Tema.display;
+            font-size: root.small ? 12px : 15px;
+            font-weight: 600;
+            color: root.warn ? Tema.warm : Tema.text;
+        }
+    }
+}
+
+// A PlayStation controller button, drawn (ButtonGlyph.qml)
+export component ButtonGlyph inherits Rectangle {
+    in property <string> kind: "cross";
+    property <string> group: root.kind == "cross" || root.kind == "circle" || root.kind == "square" || root.kind == "triangle" ? "face"
+        : root.kind == "dpad-up" || root.kind == "dpad-down" || root.kind == "dpad-left" || root.kind == "dpad-right" ? "dpad"
+        : root.kind == "l1" || root.kind == "l2" || root.kind == "r1" || root.kind == "r2" ? "shoulder"
+        : root.kind == "ls-up" || root.kind == "ls-down" || root.kind == "ls-left" || root.kind == "ls-right" || root.kind == "l3"
+          || root.kind == "rs-up" || root.kind == "rs-down" || root.kind == "rs-left" || root.kind == "rs-right" || root.kind == "r3" ? "stick"
+        : "system";
+    property <bool> lettered: root.group == "shoulder" || root.kind == "l3" || root.kind == "r3" || root.kind == "ps";
+    property <string> dir: root.kind == "dpad-up" || root.kind == "ls-up" || root.kind == "rs-up" ? "up"
+        : root.kind == "dpad-down" || root.kind == "ls-down" || root.kind == "rs-down" ? "down"
+        : root.kind == "dpad-left" || root.kind == "ls-left" || root.kind == "rs-left" ? "left"
+        : root.kind == "dpad-right" || root.kind == "ls-right" || root.kind == "rs-right" ? "right" : "";
+    width: 40px;
+    height: 40px;
+    Rectangle {
+        width: root.group == "shoulder" || root.kind == "touchpad" ? 40px : 36px;
+        height: root.group == "shoulder" || root.kind == "touchpad" ? 26px : 36px;
+        border-radius: root.group == "face" || root.group == "stick" ? self.width / 2
+            : root.group == "shoulder" ? (root.kind == "l2" || root.kind == "r2" ? 8px : 13px) : 9px;
+        background: Tema.surface;
+        border-width: 1px;
+        border-color: Tema.line-strong;
+    }
+    if root.lettered: Text {
+        text: root.kind == "ps" ? "PS" : root.kind == "l1" ? "L1" : root.kind == "l2" ? "L2" : root.kind == "r1" ? "R1" : root.kind == "r2" ? "R2" : root.kind == "l3" ? "L3" : "R3";
+        font-family: Tema.display;
+        font-size: 13px;
+        font-weight: 700;
+        color: Tema.text;
+    }
+    // Face and system buttons: one stroke on a 36 px grid, centred
+    if !root.lettered && root.group != "dpad" && root.group != "stick": Path {
+        x: 2px;
+        y: 2px;
+        width: 36px;
+        height: 36px;
+        viewbox-width: 36;
+        viewbox-height: 36;
+        stroke: root.kind == "cross" ? #8FB3FF : root.kind == "circle" ? #FF7F8C : root.kind == "square" ? #EC97D6 : root.kind == "triangle" ? #4CD7B4 : #F1EEF6;
+        stroke-width: root.kind == "touchpad" ? 1.6px : 2.2px;
+        stroke-line-cap: round;
+        commands: root.kind == "cross" ? "M 11 11 L 25 25 M 25 11 L 11 25"
+            : root.kind == "circle" ? "M 25.5 18 A 7.5 7.5 0 1 1 10.5 18 A 7.5 7.5 0 1 1 25.5 18 Z"
+            : root.kind == "square" ? "M 11 11 L 25 11 L 25 25 L 11 25 Z"
+            : root.kind == "triangle" ? "M 18 10 L 26 24 L 10 24 Z"
+            : root.kind == "options" ? "M 11 13 L 25 13 M 11 18 L 25 18 M 11 23 L 25 23"
+            : root.kind == "create" ? "M 18 25 L 18 11 M 13 16 L 18 11 L 23 16"
+            : "M 8 14 L 28 14 M 22.5 21 A 2.5 2.5 0 1 1 17.5 21 A 2.5 2.5 0 1 1 22.5 21 Z";
+    }
+    // The d-pad's cross with the pressed arm lit
+    if root.group == "dpad": Rectangle {
+        x: 2px;
+        y: 2px;
+        width: 36px;
+        height: 36px;
+        Rectangle { x: 14px; y: 7px; width: 8px; height: 22px; background: #36323F; }
+        Rectangle { x: 7px; y: 14px; width: 22px; height: 8px; background: #36323F; }
+        Rectangle {
+            x: root.dir == "left" ? 7px : root.dir == "right" ? 21px : 14px;
+            y: root.dir == "up" ? 7px : root.dir == "down" ? 21px : 14px;
+            width: 8px;
+            height: 8px;
+            background: Tema.accent;
+        }
+    }
+    // A stick: its letter and a small arrow towards the push
+    if root.group == "stick" && !root.lettered: Rectangle {
+        x: 2px;
+        y: 2px;
+        width: 36px;
+        height: 36px;
+        Text {
+            text: root.kind == "ls-up" || root.kind == "ls-down" || root.kind == "ls-left" || root.kind == "ls-right" ? "L" : "R";
+            font-size: 12px;
+            font-weight: 700;
+            color: #8E8899;
+        }
+        Path {
+            width: 36px;
+            height: 36px;
+            viewbox-width: 36;
+            viewbox-height: 36;
+            fill: Tema.accent;
+            commands: root.dir == "up" ? "M 18 3.4 L 21.6 9.16 L 14.4 9.16 Z"
+                : root.dir == "down" ? "M 18 32.6 L 21.6 26.84 L 14.4 26.84 Z"
+                : root.dir == "left" ? "M 3.4 18 L 9.16 14.4 L 9.16 21.6 Z"
+                : "M 32.6 18 L 26.84 14.4 L 26.84 21.6 Z";
+        }
+    }
+}
+
+// Lucide's rotate-ccw (VIcon "reset")
+export component ResetIcon inherits Path {
+    in property <color> tone: Tema.muted;
+    width: 18px;
+    height: 18px;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    stroke: root.tone;
+    stroke-width: 1.8px;
+    stroke-line-cap: round;
+    commands: "M 3 12 A 9 9 0 1 0 12 3 A 9.75 9.75 0 0 0 5.26 5.74 L 3 8 M 3 3 L 3 8 L 8 8";
+}
+
+// The panel's close cross (OvioraSettings.qml closeButton)
+export component CloseButton inherits Rectangle {
+    callback clicked;
+    width: 44px;
+    height: 44px;
+    border-radius: Tema.radius-control;
+    background: ta.has-hover ? Tema.surface2 : transparent;
+    Path {
+        width: 44px;
+        height: 44px;
+        viewbox-width: 44;
+        viewbox-height: 44;
+        stroke: ta.has-hover ? Tema.text : Tema.muted;
+        stroke-width: 1.8px;
+        stroke-line-cap: round;
+        commands: "M 16 16 L 28 28 M 28 16 L 16 28";
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}

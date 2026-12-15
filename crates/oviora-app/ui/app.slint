@@ -1,0 +1,421 @@
+// Spike: Oviora's main window in Slint. Two pages: the home (consoles, friends) and a stream page whose
+// picture is a native child HWND drawn by Rust/C++ outside Slint (main.rs). Anything Slint draws over the
+// picture is a "cover": its rectangle is exported so main.rs can cut it out of the child's window region,
+// the same airspace answer apps/oviora-qml/main.cpp gives (syncVideoCovers).
+import { Tema } from "theme.slint";
+import { TextButton, LightBar } from "widgets.slint";
+import { HomePage, DialogLayer, ToastChip } from "home.slint";
+import { Live } from "live.slint";
+import { SettingsPage, Prefs } from "settings.slint";
+import { Snow } from "snow.slint";
+// ctrl-o: the stream menu (Ctrl+O) and the statistics over the picture
+import { StreamMenu, StreamStatsOverlay, StreamMenuState } from "stream-menu.slint";
+
+export { Tema, Live, Prefs }
+// ctrl-o: bound by src/stream_menu.rs
+export { StreamMenuState }
+// diyalog: the chat page, the connecting screen and the remaining dialogs (src/chat.rs, src/pair.rs, src/dialogs.rs)
+import { ChatPage, Sohbet, ChatRow } from "chat.slint";
+import { ConnectingView, Baglanti } from "connecting.slint";
+import { DialogStack, Diyalog, Ps5SourceItem } from "dialogs.slint";
+export { Sohbet, ChatRow, Baglanti, Diyalog, Ps5SourceItem }
+// pro: the Pro panel's state (src/pro.rs) and its own test window (--pro-shots)
+import { ProState, ProTestWindow } from "pro.slint";
+export { ProState, ProTestWindow }
+// paket: the update chip and "Bu sürümde" (src/update.rs)
+import { Guncelleme, UpdateChip, WhatsNewLayer } from "update.slint";
+export { Guncelleme }
+
+component MenuItem inherits Rectangle {
+    in property <string> text;
+    in property <string> hint;
+    in property <color> tone: Tema.text;
+    callback clicked;
+    height: 36px;
+    border-radius: 6px;
+    background: ta.has-hover ? Tema.surface2 : transparent;
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        Text { text: root.text; vertical-alignment: center; font-size: Tema.small-size + 1px; color: root.tone; horizontal-stretch: 1; }
+        Text { text: root.hint; vertical-alignment: center; font-size: Tema.meta-size; color: Tema.faint; }
+    }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+export component AppWindow inherits Window {
+    title: "Oviora (Slint spike)";
+    preferred-width: 1280px;
+    preferred-height: 720px;
+    min-width: 720px;
+    min-height: 260px;
+    background: Tema.bg;
+    default-font-family: Tema.body;
+    default-font-size: Tema.body-size;
+
+    in-out property <string> page: "home";
+    in property <string> fps-text: "";
+    in property <string> stream-title: "Salon PS5";
+    // Set by main.rs after it changed the window (F11): the bar steps aside and the picture fills the window
+    in-out property <bool> fullscreen;
+    in property <string> overlay-hint: "";
+    in-out property <bool> menu-open;
+    in-out property <bool> overlay-open;
+
+    // The native picture's rectangle (logical px, window-relative) and the covers over it
+    // A dialog during a stream (the PS5's keyboard, its login PIN, a confirmation): the native video window
+    // would cover it, so it steps aside while the dialog is open (the stream goes on)
+    out property <bool> video-visible: page == "stream" && !Diyalog.keyboard-open && !Diyalog.confirm-open;
+    out property <length> video-x: video.absolute-position.x;
+    out property <length> video-y: video.absolute-position.y;
+    out property <length> video-w: video.width;
+    out property <length> video-h: video.height;
+    out property <length> menu-x: menu.absolute-position.x;
+    out property <length> menu-y: menu.absolute-position.y;
+    out property <length> menu-w: menu.width;
+    out property <length> menu-h: menu.height;
+    out property <length> chip-x: chip.absolute-position.x;
+    out property <length> chip-y: chip.absolute-position.y;
+    out property <length> chip-w: chip.width;
+    out property <length> chip-h: chip.height;
+    // ctrl-o: the drawer and the statistics panel are covers over the native picture (main.rs cuts them out)
+    out property <bool> smenu-shown: smenu.visible;
+    out property <length> smenu-x: smenu.absolute-position.x;
+    out property <length> smenu-y: smenu.absolute-position.y;
+    out property <length> smenu-w: smenu.width;
+    out property <length> smenu-h: smenu.height;
+    out property <bool> sstats-shown: sstats.visible;
+    out property <length> sstats-x: sstats.absolute-position.x;
+    out property <length> sstats-y: sstats.absolute-position.y;
+    out property <length> sstats-w: sstats.width;
+    out property <length> sstats-h: sstats.height;
+
+    callback geometry-changed();
+    callback toggle-overlay();
+    callback toggle-fullscreen();
+    callback quit-app();
+    // altyazi: keyboard shortcuts and Esc cancel during region selection
+    callback subtitle-key(string, bool) -> bool;
+    callback cancel-subtitle-select() -> bool;
+    callback test-popover(int);
+    test-popover(which) => { home.show-popover(which); }
+    // The settings page, at a section ("" keeps the last one); main.rs --settings-shots
+    public function open-settings(section: string) {
+        root.page = "settings";
+        settings.open();
+        if section != "" {
+            settings.show-section(section);
+        }
+    }
+
+    changed video-visible => { root.geometry-changed(); }
+    changed video-x => { root.geometry-changed(); }
+    changed video-y => { root.geometry-changed(); }
+    changed video-w => { root.geometry-changed(); }
+    changed video-h => { root.geometry-changed(); }
+    changed menu-open => { root.geometry-changed(); }
+    changed menu-x => { root.geometry-changed(); }
+    changed menu-h => { root.geometry-changed(); }
+    changed chip-w => { root.geometry-changed(); }
+    changed chip-y => { root.geometry-changed(); }
+    // ctrl-o: the covers follow the drawer and the statistics panel
+    changed smenu-shown => { root.geometry-changed(); }
+    changed smenu-x => { root.geometry-changed(); }
+    changed smenu-w => { root.geometry-changed(); }
+    changed smenu-h => { root.geometry-changed(); }
+    changed sstats-shown => { root.geometry-changed(); }
+    changed sstats-w => { root.geometry-changed(); }
+    changed sstats-h => { root.geometry-changed(); }
+    // ctrl-o: the drawer takes the keys while it is open, the window gets them back after
+    changed overlay-open => {
+        StreamMenuState.open = root.overlay-open;
+        if root.overlay-open {
+            smenu.take-focus();
+        } else {
+            StreamMenuState.section = "game";
+            keys.focus();
+        }
+    }
+
+    forward-focus: keys;
+    keys := FocusScope {
+        key-pressed(event) => {
+            if (event.modifiers.control && (event.text == "o" || event.text == "O" || event.text == "\u{f}")) {
+                if root.page == "stream" { root.toggle-overlay(); }
+                return accept;
+            }
+            // altyazi: Ctrl+T/B/R/D/E and region adjustment keys while streaming
+            if (event.modifiers.control && root.page == "stream") {
+                if (event.text == "t" || event.text == "T" || event.text == "\u{14}") { if root.subtitle-key("t", event.modifiers.shift) { return accept; } }
+                if (event.text == "b" || event.text == "B" || event.text == "\u{2}") { if root.subtitle-key("b", event.modifiers.shift) { return accept; } }
+                if (event.text == "r" || event.text == "R" || event.text == "\u{12}") { if root.subtitle-key("r", event.modifiers.shift) { return accept; } }
+                if (event.text == "d" || event.text == "D" || event.text == "\u{4}") { if root.subtitle-key("d", event.modifiers.shift) { return accept; } }
+                if (event.text == "e" || event.text == "E" || event.text == "\u{5}") { if root.subtitle-key("e", event.modifiers.shift) { return accept; } }
+                if (event.text == Key.LeftArrow) { if root.subtitle-key("left", event.modifiers.shift) { return accept; } }
+                if (event.text == Key.RightArrow) { if root.subtitle-key("right", event.modifiers.shift) { return accept; } }
+                if (event.text == Key.UpArrow) { if root.subtitle-key("up", event.modifiers.shift) { return accept; } }
+                if (event.text == Key.DownArrow) { if root.subtitle-key("down", event.modifiers.shift) { return accept; } }
+                if (event.text == Key.PageUp) { if root.subtitle-key("pgup", event.modifiers.shift) { return accept; } }
+                if (event.text == Key.PageDown) { if root.subtitle-key("pgdn", event.modifiers.shift) { return accept; } }
+                if (event.text == "+" || event.text == "=") { if root.subtitle-key("+", event.modifiers.shift) { return accept; } }
+                if (event.text == "-") { if root.subtitle-key("-", event.modifiers.shift) { return accept; } }
+            }
+            if event.text == Key.F11 {
+                if root.page == "stream" { root.toggle-fullscreen(); }
+                return accept;
+            }
+            if event.text == Key.Escape {
+                // altyazi: Esc cancels Ctrl+B region selection before anything else
+                if root.page == "stream" && root.cancel-subtitle-select() { return accept; }
+                // ctrl-o: Esc closes the stream menu first
+                if root.overlay-open { root.toggle-overlay(); return accept; }
+                // diyalog: Esc closes the topmost dialog first (a pairing in progress stays), then on the connecting
+                // screen arms / fires its cancel as İptal does (src/connecting.rs)
+                if root.page != "stream" && Diyalog.confirm-open { Diyalog.confirm-done(false); return accept; }
+                if root.page != "stream" && Diyalog.keyboard-open { Diyalog.keyboard-done(false, ""); return accept; }
+                if root.page != "stream" && Diyalog.pair-open { if !Diyalog.pair-busy { Diyalog.pair-close(); } return accept; }
+                if root.page != "stream" && Diyalog.source-open { Diyalog.source-done(false); return accept; }
+                if root.page == "stream" && Baglanti.shown && !Baglanti.failed { Baglanti.press-cancel(); return accept; }
+                if root.page == "settings" { root.page = "home"; return accept; }
+                // diyalog: Esc leaves the chat back to the page it was opened from (src/chat.rs)
+                if root.page == "chat" { Sohbet.close(); return accept; }
+                if root.fullscreen { root.toggle-fullscreen(); return accept; }
+                if root.menu-open { root.menu-open = false; return accept; }
+                if root.page == "stream" { root.page = "home"; return accept; }
+            }
+            reject
+        }
+
+        // Kış modu: the snow behind the home and the settings, never over a stream
+        if Prefs.winter && !Tema.reduced && root.page != "stream": Snow {
+            active: true;
+        }
+
+        home := HomePage {
+            visible: root.page == "home";
+            background: transparent;
+            settings => { root.open-settings(""); }
+            quit => { root.quit-app(); }
+            video-test => { root.page = "stream"; }
+        }
+
+        settings := SettingsPage {
+            visible: root.page == "settings";
+            close => {
+                root.page = "home";
+                keys.focus();
+            }
+        }
+
+        // The stream page: a thin Slint bar on top, the native picture below it
+        Rectangle {
+            visible: root.page == "stream";
+            background: #000000;
+
+            bar := HorizontalLayout {
+                visible: !root.fullscreen;
+                y: 0px;
+                height: 48px;
+                padding-left: 16px;
+                padding-right: 16px;
+                spacing: 8px;
+                VerticalLayout {
+                    alignment: center;
+                    TextButton { kind: "quiet"; text: "← Ana sayfa"; fixed-height: 32px; clicked => { root.menu-open = false; root.page = "home"; } }
+                }
+                Text {
+                    text: root.stream-title;
+                    vertical-alignment: center;
+                    font-size: Tema.small-size;
+                    color: Tema.muted;
+                }
+                Rectangle { horizontal-stretch: 1; }
+                Text { text: root.fps-text; vertical-alignment: center; font-size: Tema.small-size; color: Tema.ok; }
+                VerticalLayout {
+                    alignment: center;
+                    TextButton { kind: root.menu-open ? "selected" : "secondary"; text: "Menü"; fixed-height: 32px; clicked => { root.menu-open = !root.menu-open; } }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    TextButton { kind: root.overlay-open ? "selected" : "secondary"; text: "Ctrl+O menü"; fixed-height: 32px; clicked => { root.toggle-overlay(); } }
+                }
+            }
+
+            // Geometry proxy for the native window: Slint draws nothing here that shows
+            video := Rectangle {
+                x: 0px;
+                y: root.fullscreen ? 0px : 48px;
+                width: parent.width;
+                height: parent.height - self.y;
+                background: #000000;
+                Text {
+                    text: "native video window not created";
+                    color: Tema.faint;
+                }
+                // diyalog: until the first frame the native picture is hidden, so this shows in its place
+                if Baglanti.shown: ConnectingView {
+                    width: parent.width;
+                    height: parent.height;
+                }
+            }
+
+            // A live Slint chip over the picture: proves the UI animates on top of the video
+            chip := Rectangle {
+                x: 16px;
+                y: parent.height - self.height - 16px;
+                width: 200px;
+                height: 36px;
+                border-radius: 18px;
+                background: Tema.surface.with-alpha(0.94);
+                border-width: 1px;
+                border-color: Tema.line-strong;
+                chip-row := HorizontalLayout {
+                    x: 12px;
+                    spacing: 8px;
+                    VerticalLayout {
+                        alignment: center;
+                        LightBar { state: "playing"; width: 8px; height: 8px; border-radius: 4px; }
+                    }
+                    Text {
+                        // Slint-side clock, redrawn every frame over the native picture
+                        text: "Slint üstte · " + round(mod(animation-tick() / 1ms, 100000) / 100) / 10 + " s";
+                        vertical-alignment: center;
+                        font-size: Tema.small-size;
+                        color: Tema.text;
+                    }
+                }
+            }
+
+            // An in-window popover over the picture (QML's Popup): a cover cut out of the native window
+            menu := Rectangle {
+                visible: root.menu-open;
+                x: parent.width - self.width - 16px;
+                y: 52px;
+                width: 300px;
+                height: menu-col.preferred-height + 16px;
+                border-radius: Tema.radius-control;
+                background: Tema.surface;
+                border-width: 1px;
+                border-color: Tema.line-strong;
+                menu-col := VerticalLayout {
+                    padding: 8px;
+                    spacing: 2px;
+                    MenuItem { text: root.fullscreen ? "Pencereye dön" : "Tam ekran"; hint: "F11"; clicked => { root.menu-open = false; root.toggle-fullscreen(); } }
+                    MenuItem { text: "Kaliteyi düşür ve yeniden bağlan"; clicked => { root.menu-open = false; } }
+                    MenuItem { text: "Ekran görüntüsü"; hint: "F12"; clicked => { root.menu-open = false; } }
+                    MenuItem { text: "Oyun menüsü"; hint: "Ctrl+O"; clicked => { root.menu-open = false; root.toggle-overlay(); } }
+                    Rectangle { height: 1px; background: Tema.line; }
+                    MenuItem { text: "Bağlantıyı kes"; tone: Tema.danger; clicked => { root.menu-open = false; root.page = "home"; } }
+                }
+            }
+
+            // ctrl-o: İstatistikler over the picture (Prefs showStreamStats), top left, hidden under the menu
+            sstats := StreamStatsOverlay {
+                visible: Prefs.get-bool(Prefs.rev, "showStreamStats", false) && StreamMenuState.overlay-lines.length > 0 && !root.overlay-open;
+                x: 16px;
+                y: video.y + 16px;
+            }
+
+            // ctrl-o: the stream menu, the full height of the window against its right (or left) edge
+            smenu := StreamMenu {
+                visible: root.overlay-open;
+                owner-width: parent.width;
+                fullscreen: root.fullscreen;
+                x: Prefs.get-str(Prefs.rev, "streamMenuSide", "right") == "left" ? 0px : parent.width - self.width;
+                y: 0px;
+                height: parent.height;
+                request-fullscreen => { root.toggle-fullscreen(); }
+            }
+        }
+
+        if Live.toast-shown && root.page == "home": ToastChip {
+            x: parent.width - self.width - 40px;
+            y: parent.height - self.height - 24px;
+        }
+        // diyalog: the conversation page
+        if root.page == "chat": ChatPage { }
+        if Live.dialog-open && (root.page == "home" || root.page == "settings"): DialogLayer { }
+        // diyalog: pairing, confirmations, the PS5 keyboard and source (not over the picture: no cover cut-out)
+        if root.page != "stream" || Diyalog.keyboard-open || Diyalog.confirm-open: DialogStack { }
+        // paket: the update downloading / waiting, bottom left (never over a stream); "Bu sürümde" once after an update
+        if Guncelleme.state != "" && (root.page == "home" || root.page == "settings"): UpdateChip {
+            x: 24px;
+            y: parent.height - self.height - 24px;
+        }
+        if Guncelleme.whats-new-open && root.page != "stream": WhatsNewLayer { }
+    }
+}
+
+component DrawerRow inherits Rectangle {
+    in property <string> text;
+    in property <string> note;
+    in property <bool> selected;
+    height: 48px;
+    border-radius: Tema.radius-control;
+    background: selected ? Tema.accent-soft : (ta.has-hover ? Tema.surface2 : transparent);
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        Text { text: root.text; vertical-alignment: center; font-size: Tema.body-size; font-weight: 500; color: Tema.text; horizontal-stretch: 1; }
+        Text { text: root.note; vertical-alignment: center; font-size: Tema.meta-size; color: Tema.faint; }
+        Text { text: "  ›"; vertical-alignment: center; font-size: Tema.body-size; color: Tema.faint; }
+    }
+    ta := TouchArea { mouse-cursor: pointer; }
+}
+
+// The Ctrl+O stream menu as a second top-level window owned by the main window (the alternative to a cover):
+// it floats above the native picture without touching its region, and may be translucent (layered).
+export component StreamMenuWindow inherits Window {
+    title: "Oviora menu";
+    no-frame: true;
+    background: Tema.surface;
+    default-font-family: Tema.body;
+    preferred-width: 360px;
+    preferred-height: 600px;
+    in property <string> fps-text;
+    callback close-menu();
+
+    forward-focus: fs;
+    fs := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape || (event.modifiers.control && (event.text == "o" || event.text == "\u{f}"))) {
+                root.close-menu();
+                return accept;
+            }
+            reject
+        }
+        Rectangle {
+            border-width: 1px;
+            border-color: Tema.line-strong;
+            VerticalLayout {
+                padding: 20px;
+                spacing: 4px;
+                HorizontalLayout {
+                    Text {
+                        text: "Oyun menüsü";
+                        font-family: Tema.display;
+                        font-size: Tema.head-size;
+                        font-weight: 600;
+                        color: Tema.text;
+                        horizontal-stretch: 1;
+                    }
+                    TextButton { kind: "quiet"; text: "Kapat"; fixed-height: 32px; clicked => { root.close-menu(); } }
+                }
+                Text { text: "Salon PS5 · " + root.fps-text; font-size: Tema.small-size; color: Tema.muted; }
+                Rectangle { height: 12px; }
+                DrawerRow { text: "Mesajlar"; note: "3 yeni"; selected: true; }
+                DrawerRow { text: "Görüntü"; note: "Dengeli"; }
+                DrawerRow { text: "Ses ve mikrofon"; }
+                DrawerRow { text: "Altyazı"; note: "Kapalı"; }
+                DrawerRow { text: "Klavye ve fare"; }
+                Rectangle { vertical-stretch: 1; }
+                HorizontalLayout {
+                    spacing: 8px;
+                    TextButton { text: "Tam ekran"; }
+                    Rectangle { horizontal-stretch: 1; }
+                    TextButton { kind: "primary"; text: "Bağlantıyı kes"; }
+                }
+            }
+        }
+    }
+}
