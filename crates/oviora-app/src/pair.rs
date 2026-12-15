@@ -204,6 +204,63 @@ fn read_only() -> bool {
     std::env::args().any(|a| a == "--read-only")
 }
 
+/// A registered PS5 for the home page's "Bu ağda" list
+pub struct SavedLan {
+    pub name: String,
+    pub host: String,
+    pub console_id: String,
+    pub wake: Option<u64>,
+}
+
+impl SavedLan {
+    /// The same console as a discovered one: its address, or its id
+    pub fn matches(&self, h: &oviora_proto::discovery::DiscoveryHost) -> bool {
+        h.host_addr.as_deref().is_some_and(|a| a.eq_ignore_ascii_case(&self.host))
+            || h.host_id.as_deref().is_some_and(|i| !i.is_empty() && i.eq_ignore_ascii_case(&self.console_id))
+    }
+}
+
+/// The pairings of this app's folder, then the installed app's (one per address). Read again at most every 3 s:
+/// the home page refreshes often and every file is a DPAPI decrypt.
+pub fn saved_consoles() -> std::rc::Rc<Vec<SavedLan>> {
+    thread_local! {
+        static CACHE: std::cell::RefCell<Option<(std::time::Instant, std::rc::Rc<Vec<SavedLan>>)>> = const { std::cell::RefCell::new(None) };
+    }
+    CACHE.with(|cache| {
+        if let Some((at, list)) = cache.borrow().as_ref() {
+            if at.elapsed() < std::time::Duration::from_secs(3) {
+                return list.clone();
+            }
+        }
+        let mut out: Vec<SavedLan> = Vec::new();
+        for dir in [own_dir(), oviora_rp::profile::default_dir()].into_iter().flatten() {
+            for c in oviora_rp::profile::load_all(&dir) {
+                if out.iter().any(|o| o.host.eq_ignore_ascii_case(&c.host)) {
+                    continue;
+                }
+                let name = saved_name(&dir.join(format!("{}.dat", c.id))).unwrap_or_else(|| "PS5".to_string());
+                out.push(SavedLan {
+                    name,
+                    host: c.host.clone(),
+                    console_id: c.console_id.clone(),
+                    wake: oviora_proto::discovery::wakeup_credential_from_regist_key(&c.lan_target().regist_key).ok(),
+                });
+            }
+        }
+        let list = std::rc::Rc::new(out);
+        *cache.borrow_mut() = Some((std::time::Instant::now(), list.clone()));
+        list
+    })
+}
+
+/// The PS5 WAKEUP packet (discovery port 9302) with a pairing's credential
+pub fn wake(host: &str, credential: u64) -> bool {
+    let Ok(bytes) = oviora_proto::discovery::DiscoveryPacket::wakeup_ps5(credential).encode_wire() else { return false };
+    std::net::UdpSocket::bind("0.0.0.0:0")
+        .and_then(|sock| sock.send_to(&bytes, (host, oviora_proto::discovery::DISCOVERY_PORT_PS5)))
+        .is_ok()
+}
+
 /// A pairing for `host` exists, in the Rust app's folder or (read only) the installed app's
 pub fn is_registered(host: &str) -> bool {
     let host = host.trim();

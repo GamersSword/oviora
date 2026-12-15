@@ -50,6 +50,8 @@ enum RowAction {
     CallFriends { duid: String, name: String, count: usize },
     CancelWait,
     LanHide,
+    /// "Uyandır": the WAKEUP packet to a registered PS5 that is not seen on this network
+    LanWake { host: String, credential: u64 },
 }
 
 struct DialogItem {
@@ -541,6 +543,15 @@ impl Binder {
                     )
                 });
             }
+            RowAction::LanWake { host, credential } => {
+                let sent = crate::pair::wake(host, *credential);
+                drop(actions);
+                if sent {
+                    self.toast("Uyandırılıyor", "PS5'in açılması birkaç saniye sürebilir.");
+                } else {
+                    self.toast("Uyandırılamadı", "Uyandırma isteği gönderilemedi. Adresi kontrol et.");
+                }
+            }
             RowAction::Rename | RowAction::LanHide => {
                 drop(actions);
                 self.dialog("Henüz yok".into(), "Bu bölüm Oviora'nın Rust sürümüne henüz taşınmadı.".into(), None);
@@ -639,7 +650,18 @@ impl Binder {
         live.set_psn_linked(account.is_some_and(|a| a.psn_linked || !a.psn_links.is_empty()));
         live.set_psn_can_add(account.is_some_and(|a| !a.psn_links.is_empty() && (a.psn_links.len() as i32) < a.psn_links_max));
 
-        let lan: Vec<PsnRowData> = lan_hosts.iter().map(|h| view.lan_row(h, &primary, &mut actions)).collect();
+        // The PS5s found here, then the registered ones not seen on this network (OvioraHome.qml's lanConsoles)
+        let saved = crate::pair::saved_consoles();
+        let mut lan: Vec<PsnRowData> = lan_hosts
+            .iter()
+            .map(|h| {
+                let reg = saved.iter().find(|c| c.matches(h));
+                view.lan_row(h, reg, &primary, &mut actions)
+            })
+            .collect();
+        for c in saved.iter().filter(|c| !lan_hosts.iter().any(|h| c.matches(h))) {
+            lan.push(view.saved_lan_row(c, &mut actions));
+        }
         live.set_lan_count(lan.len() as i32);
         live.set_lan(model(lan));
         live.set_lan_search(self.lan.enabled.load(Ordering::Relaxed));
@@ -928,7 +950,7 @@ impl View<'_> {
         }
     }
 
-    fn lan_row(&self, h: &DiscoveryHost, primary: &str, actions: &mut Vec<RowAction>) -> PsnRowData {
+    fn lan_row(&self, h: &DiscoveryHost, reg: Option<&crate::pair::SavedLan>, primary: &str, actions: &mut Vec<RowAction>) -> PsnRowData {
         let t = self.tema;
         let ready = h.state == HostState::Ready;
         let resting = h.state == HostState::Standby;
@@ -942,19 +964,52 @@ impl View<'_> {
         if !address.is_empty() {
             parts.push(address.clone());
         }
-        parts.push("bu bilgisayara kayıtlı değil".into());
+        let registered = reg.is_some();
+        if !registered {
+            parts.push("bu bilgisayara kayıtlı değil".into());
+        }
         let id = h.host_id.clone().unwrap_or_default();
-        let hide = self.act(actions, "Gizle", "quiet", t.get_muted(), false, RowAction::LanHide);
+        let mut buttons = Vec::new();
+        if !registered {
+            buttons.push(self.act(actions, "Gizle", "quiet", t.get_muted(), false, RowAction::LanHide));
+        }
         let kind = if primary == format!("lan:{id}") { "primary" } else { "secondary" };
-        let target = PlayTarget::Lan { name: name.clone(), address, host_id: id, ready, running_app: app, registered: false };
-        let play = self.act(actions, "Kaydet ve oyna", kind, t.get_text(), self.snap.session.state != SessionState::Idle, RowAction::Play(target));
+        let target = PlayTarget::Lan { name: name.clone(), address, host_id: id, ready, running_app: app, registered };
+        let label = if registered { "Oyna" } else { "Kaydet ve oyna" };
+        buttons.push(self.act(actions, label, kind, t.get_text(), self.snap.session.state != SessionState::Idle, RowAction::Play(target)));
         PsnRowData {
             name: ss(name),
             note: SharedString::default(),
             state_text: ss(parts.join(", ")),
             light: ss(if ready { "on" } else if resting { "rest" } else { "off" }),
             tone: if ready { t.get_ok() } else if resting { t.get_warm() } else { t.get_faint() },
-            actions: model(vec![hide, play]),
+            actions: model(buttons),
+        }
+    }
+
+    /// A registered PS5 that is not seen on this network: "Ağda görünmüyor", Uyandır and Oyna
+    fn saved_lan_row(&self, c: &crate::pair::SavedLan, actions: &mut Vec<RowAction>) -> PsnRowData {
+        let t = self.tema;
+        let mut buttons = Vec::new();
+        if let Some(credential) = c.wake {
+            buttons.push(self.act(actions, "Uyandır", "secondary", t.get_text(), false, RowAction::LanWake { host: c.host.clone(), credential }));
+        }
+        let target = PlayTarget::Lan {
+            name: c.name.clone(),
+            address: c.host.clone(),
+            host_id: c.console_id.clone(),
+            ready: false,
+            running_app: String::new(),
+            registered: true,
+        };
+        buttons.push(self.act(actions, "Oyna", "secondary", t.get_text(), self.snap.session.state != SessionState::Idle, RowAction::Play(target)));
+        PsnRowData {
+            name: ss(c.name.clone()),
+            note: SharedString::default(),
+            state_text: ss(format!("Ağda görünmüyor, {}", c.host)),
+            light: ss("off"),
+            tone: t.get_faint(),
+            actions: model(buttons),
         }
     }
 }

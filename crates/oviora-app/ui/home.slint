@@ -27,11 +27,6 @@ export component TopBar inherits HorizontalLayout {
         color: Tema.text;
     }
     Rectangle { horizontal-stretch: 1; }
-    // Spike only: opens the stream page with the native video child window
-    VerticalLayout {
-        alignment: center;
-        TextButton { kind: "quiet"; tone: Tema.accent-text; text: "Video testi"; clicked => { root.video-test(); } }
-    }
     if Live.signed-in: VerticalLayout {
         alignment: center;
         TextButton {
