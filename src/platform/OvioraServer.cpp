@@ -58,9 +58,6 @@
 #include <QElapsedTimer>
 #include <algorithm>
 #include <cmath>
-#if OVIORA_ENABLE_RUST
-#include "oviora_rs.h"
-#endif
 
 Q_LOGGING_CATEGORY(yakamozServer, "oviora.server")
 
@@ -2134,12 +2131,6 @@ bool OvioraServer::verifySignatureWith(const QString &publicKey, const QByteArra
 	QByteArray pub = QByteArray::fromBase64(publicKey.toLatin1());
 	if(pub.size() != 32 || signature.size() != 64)
 		return false;
-#if OVIORA_ENABLE_RUST
-	// Rust phase 1: the same Ed25519 check in crates/oviora-crypto (cross-checked against OpenSSL)
-	return oviora_ed25519_verify(reinterpret_cast<const uint8_t *>(pub.constData()), 32,
-		reinterpret_cast<const uint8_t *>(manifest.constData()), size_t(manifest.size()),
-		reinterpret_cast<const uint8_t *>(signature.constData()), 64) == 1;
-#else
 	EVP_PKEY *key = EVP_PKEY_new_raw_public_key(EVP_PKEY_ED25519, nullptr, reinterpret_cast<const unsigned char *>(pub.constData()), 32);
 	if(!key)
 		return false;
@@ -2150,7 +2141,6 @@ bool OvioraServer::verifySignatureWith(const QString &publicKey, const QByteArra
 	EVP_MD_CTX_free(ctx);
 	EVP_PKEY_free(key);
 	return ok;
-#endif
 }
 
 void OvioraServer::dismissWhatsNew()

@@ -33,12 +33,20 @@ Item {
     Label {
         textFormat: Text.PlainText
         anchors.centerIn: parent
-        visible: glyph.group === "shoulder" || glyph.kind === "l3" || glyph.kind === "r3" || glyph.kind === "ps"
-        text: glyph.kind === "ps" ? "PS" : glyph.kind.toUpperCase()
+        visible: glyph.group === "shoulder" || glyph.kind === "l3" || glyph.kind === "r3"
+        text: glyph.kind.toUpperCase()
         font.family: Tema.display
-        font.pixelSize: glyph.kind === "ps" ? 13 : 13
+        font.pixelSize: 13
         font.weight: Font.Bold
         color: Tema.text
+    }
+
+    // The console's home button: the Oviora mark (no third-party logo)
+    OvioraMark {
+        anchors.centerIn: parent
+        width: 20
+        height: 20
+        visible: glyph.kind === "ps"
     }
 
     Canvas {

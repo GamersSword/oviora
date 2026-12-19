@@ -1829,7 +1829,7 @@ Window {
         repeat: true
         onTriggered: {
             const k = n++
-            root.contentItem.grabToImage(r => r.saveToFile("E:/claude/Project-Oviora/07-belgeler/ekran-goruntuleri/delik-" + k + ".png"))
+            root.contentItem.grabToImage(r => r.saveToFile("C:/claude/inceleme/ekran/delik-" + k + ".png"))
             oviora.logUi("test-hole", "grab " + k + " page=" + root.page + " shown=" + root.shownPage + " hole=" + blackHole.shown
                 + " t=" + blackHole.t.toFixed(2) + " lift=" + blackHole.lift.toFixed(2) + " source=" + oviora.hasSource + " active=" + (oviora.ps5.active === true)
                 + " stage=" + ((oviora.connection && oviora.connection.stage) || ""))

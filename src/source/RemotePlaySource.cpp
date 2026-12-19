@@ -124,7 +124,7 @@ bool RemotePlaySource::connect(const RemotePlayConnectDesc& desc)
         oviora::log::error("remoteplay", "connect refused: previous session did not stop successfully");
         return false;
     }
-    if (desc.request.video.validate() || (!desc.external && !desc.request.psn && !remoteplay::validHost(desc.request.host))) {
+    if (desc.request.video.validate() || (!desc.request.psn && !remoteplay::validHost(desc.request.host))) {
         oviora::log::error("remoteplay", "connect rejected: invalid host or video profile");
         return false;
     }
@@ -138,7 +138,7 @@ bool RemotePlaySource::connect(const RemotePlayConnectDesc& desc)
     request_.credentials.sessionKey = desc.request.credentials.sessionKey;
     request_.psn = desc.request.psn;
     decodeMode_=desc.decodeMode;decodeDevice_=desc.decodeDevice;hardwareFallback_=false;
-    discardMedia_=desc.controlOnly;external_=desc.external;
+    discardMedia_=desc.controlOnly;
 
     origin100ns_ = static_cast<std::uint64_t>(remoteplay::monotonic100ns());
     try {
@@ -151,9 +151,7 @@ bool RemotePlaySource::connect(const RemotePlayConnectDesc& desc)
     auto token = inbox_->begin(static_cast<remoteplay::HostTime>(origin100ns_));
     inbox_->streamProfile(request_.video);
     token_ = token; // Keep a second weak token; backend owns the moved copy.
-    // External: the host's session feeds this inbox through the same token ChiakiBackend would hold.
-    if (external_) external_->attach(token, request_.video.codec);
-    const auto started = external_ ? remoteplay::BackendResult{true, 0, "external_feed"} : backend_.start(request_, token, discardMedia_);
+    const auto started = backend_.start(request_, token, discardMedia_);
     if (!started.ok) {
         oviora::log::error("remoteplay", std::format("{} failed code={}", started.operation, started.code));
         close();
@@ -460,7 +458,7 @@ SourceReadStatus RemotePlaySource::read(pipeline::FramePacket& out, const AVFram
     if (decodedFrame) *decodedFrame = nullptr;
     if (!connected_) return SourceReadStatus::Error;
     if (inbox_->takeIdrRequest(remoteplay::monotonic100ns())) {
-        const auto idr = external_ ? (external_->requestIdr(), remoteplay::BackendResult{true, 0, "external_idr"}) : backend_.requestIdr();
+        const auto idr = backend_.requestIdr();
         if (!idr.ok) {
             oviora::log::warn("remoteplay", std::format("{} code={}", idr.operation, idr.code));
             if (token_) inbox_->decodeFailed(token_->generation());
@@ -600,8 +598,7 @@ void RemotePlaySource::close() noexcept
     if (token_) {
         try {
             inbox_->invalidate();
-            if (external_) external_->detach();
-            const auto stopped = external_ ? remoteplay::BackendResult{true, 0, "external_detach"} : backend_.stop();
+            const auto stopped = backend_.stop();
             stopFailed_ = !stopped.ok;
             if (stopped.ok) {
                 inbox_->finishStop();
@@ -617,7 +614,6 @@ void RemotePlaySource::close() noexcept
     avcodec_free_context(&codecContext_);
     decoderReady_ = false;
     decodeDevice_.reset();
-    external_.reset();
     audioBlock_.reset(); audioAnchorSample_.reset(); audioOffset_ = 0;
     audioNextSample_ = 0; audioRate_ = 0; wireSequence_.reset();
     request_.credentials = remoteplay::PairingCredentials{};

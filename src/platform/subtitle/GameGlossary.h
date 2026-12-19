@@ -15,22 +15,8 @@
 #include <QVector>
 #include <memory>
 
-#if OVIORA_ENABLE_RUST
-// Opaque handles of the Rust core (oviora_rs.h)
-struct OvioraGlossary;
-struct OvioraProtected;
-#endif
-
 namespace oviora::subtitle {
 
-#if OVIORA_ENABLE_RUST
-// The term lists live in crates/oviora-subtitle. A loaded glossary is read-only there and may be read from
-// several threads at once, like the const Glossary it replaces (Params copies the shared_ptr to the worker).
-struct Glossary
-{
-    std::shared_ptr<OvioraGlossary> handle;  // freed with oviora_glossary_free
-};
-#else
 struct Glossary
 {
     QStringList games;                  // the loaded files' game names, for the log
@@ -49,18 +35,10 @@ struct Glossary
     };
     QVector<Entry> entries;
 };
-#endif
 
 // genel.json plus every file listing titleId; null when there is nothing to use
 std::shared_ptr<const Glossary> loadGlossary(const QString &dir, const QString &titleId);
 
-#if OVIORA_ENABLE_RUST
-struct ProtectedText
-{
-    QString text;                                   // what is sent to the translator
-    std::shared_ptr<const OvioraProtected> handle;  // the tokens' words (null: no glossary), read-only once made
-};
-#else
 struct ProtectedText
 {
     QString text;                       // what is sent to the translator
@@ -69,7 +47,6 @@ struct ProtectedText
     QVector<bool> foreign;              // a non-Turkish name (a final y reads as a vowel)
     bool changed() const { return !words.isEmpty(); }
 };
-#endif
 
 // turkishTarget: terms are only used when translating into Turkish; keep names always
 ProtectedText protectTerms(const QString &source, const Glossary &g, bool turkishTarget);

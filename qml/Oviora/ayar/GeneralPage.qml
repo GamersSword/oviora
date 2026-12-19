@@ -13,7 +13,7 @@ SettingsPage {
     // The buttons a shortcut can use, in the order the settings store them (0 = not used)
     readonly property var comboButtons: [qsTr("Kullanılmıyor"), qsTr("Çarpı"), qsTr("Daire"), qsTr("Kare"), qsTr("Üçgen"),
         qsTr("Yön sol"), qsTr("Yön sağ"), qsTr("Yön yukarı"), qsTr("Yön aşağı"), "L1", "R1", "L3", "R3",
-        "Options", "Create", qsTr("Dokunmatik yüzey"), qsTr("PS düğmesi")]
+        "Options", "Create", qsTr("Dokunmatik yüzey"), qsTr("Ana menü düğmesi")]
 
     SettingsCard {
         title: qsTr("Dil")

@@ -1,6 +1,5 @@
 // Oviora: per-game term lists for the subtitle translation, see GameGlossary.h.
 #include "GameGlossary.h"
-#include "RustText.h"
 
 #include <QDir>
 #include <QFile>
@@ -13,49 +12,6 @@
 
 namespace oviora::subtitle {
 
-#if OVIORA_ENABLE_RUST
-// The term lists, the token swap and the suffix rebuild run in crates/oviora-subtitle (the same results,
-// checked against the C++ below). Glossaries and protected texts are read-only after they are made, so the
-// handles may be shared between threads like the const C++ objects were.
-
-QString harmonizeSuffix(const QString &word, const QString &suffix, bool foreign)
-{
-    return rs(oviora_subtitle_harmonize_suffix(word.toUtf8().constData(), suffix.toUtf8().constData(), foreign ? 1 : 0));
-}
-
-std::shared_ptr<const Glossary> loadGlossary(const QString &dir, const QString &titleId)
-{
-    OvioraGlossary *h = oviora_glossary_load(dir.toUtf8().constData(), titleId.toUtf8().constData());
-    if (!h)
-        return nullptr;
-    auto g = std::make_shared<Glossary>();
-    g->handle.reset(h, oviora_glossary_free);
-    return g;
-}
-
-ProtectedText protectTerms(const QString &source, const Glossary &g, bool turkishTarget)
-{
-    ProtectedText out;
-    OvioraProtected *h = oviora_glossary_protect(g.handle.get(), source.toUtf8().constData(), turkishTarget ? 1 : 0);
-    // A failed call (no handle) sends the line as it is, and restoreTerms then gives the translation unchanged
-    out.text = h ? rs(oviora_protected_text(h)) : source;
-    out.handle.reset(h, oviora_protected_free);
-    return out;
-}
-
-QString restoreTerms(const QString &translated, const ProtectedText &p)
-{
-    if (!p.handle)
-        return translated;
-    return rs(oviora_protected_restore(p.handle.get(), translated.toUtf8().constData()));
-}
-
-QString glossaryHint(const QString &source, const Glossary &g, bool turkishTarget)
-{
-    return rs(oviora_glossary_hint(g.handle.get(), source.toUtf8().constData(), turkishTarget ? 1 : 0));
-}
-
-#else
 namespace {
 
 const QString kToken = QStringLiteral("ZQX");
@@ -405,6 +361,5 @@ QString glossaryHint(const QString &source, const Glossary &g, bool turkishTarge
         hint += QStringLiteral(" Keep these names unchanged: %1.").arg(names.join(QStringLiteral(", ")));
     return hint;
 }
-#endif
 
 } // namespace oviora::subtitle

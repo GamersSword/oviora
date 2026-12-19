@@ -73,7 +73,7 @@ SettingsPage {
         4096: ["options", qsTr("Options"), qsTr("Options"), qsTr("Oyunun menüsünü açar")],
         8192: ["create", qsTr("Create"), qsTr("Create"), qsTr("Ekran görüntüsü ve paylaşım")],
         16384: ["touchpad", qsTr("Dokunmatik yüzey"), qsTr("dokunmatik yüzey"), qsTr("Yüzeye basmak")],
-        32768: ["ps", qsTr("PS düğmesi"), qsTr("PS düğmesi"), qsTr("Konsolun ana menüsü")]
+        32768: ["ps", qsTr("Ana menü düğmesi"), qsTr("Ana menü düğmesi"), qsTr("Konsolun ana menüsü")]
     })
 
     property int capturing: -1          // button waiting for a key
@@ -737,7 +737,7 @@ SettingsPage {
                 model: [
                     [qsTr("Sol çubuk"), qsTr("Yürümek ve menülerde gezinmek için"), [1048576, 2097152, 524288, 262144, 1024]],
                     [qsTr("Sağ çubuk"), qsTr("Genelde kamerayı çevirir"), [16777216, 33554432, 8388608, 4194304, 2048]],
-                    [qsTr("Sistem tuşları"), qsTr("Menü, paylaşım ve PS düğmesi"), [4096, 8192, 16384, 32768]]
+                    [qsTr("Sistem tuşları"), qsTr("Menü, paylaşım ve ana menü düğmesi"), [4096, 8192, 16384, 32768]]
                 ]
                 delegate: groupDelegate
             }

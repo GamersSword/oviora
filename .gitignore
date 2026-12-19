@@ -3,5 +3,3 @@
 *.user
 __pycache__/
 
-# Rust build output (crates/.cargo/config.toml puts it outside the repo; this catches a local override)
-/crates/target/
