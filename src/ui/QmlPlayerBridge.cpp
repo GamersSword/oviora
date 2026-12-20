@@ -327,6 +327,7 @@ QmlPlayerBridge::QmlPlayerBridge(engine::EngineController& engine, std::filesyst
         // The statistics panel over the picture: about twice a second
         if (++impl_->statsTicks >= 30) { impl_->statsTicks = 0; tickStatsOverlay(); }
         else followStatsOverlay();
+        tickBanner();
         tickScreenshot();
         tickPs5();
         // Geometry uses the source DAR and the same transform as mouse/compare.

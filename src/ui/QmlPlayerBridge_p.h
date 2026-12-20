@@ -486,6 +486,7 @@ struct QmlPlayerBridge::Impl {
     std::unique_ptr<StatsOverlay> statsOverlay;
     bool statsWanted = false;
     QRectF statsRect;                         // logical pixels of the main window
+    std::unique_ptr<BannerOverlay> banner;    // Ctrl+O › Ayarlar › Oviora banner'ı (prefs banner / bannerCorner)
     int statsTicks = 0;
     QSet<QString> statsStages;                // GPU stage rows shown since the panel appeared
     // --- performance orbs / status light (#13) ---

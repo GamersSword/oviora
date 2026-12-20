@@ -1244,6 +1244,7 @@ private:
     void tickStreamSession();
     void tickStatsOverlay();
     void followStatsOverlay();
+    void tickBanner();
     void tickAutoConnect();
     void pcSuspending();
     // Game input (bridge/GameInput.cpp): the parsed controller/keyboard preferences, one

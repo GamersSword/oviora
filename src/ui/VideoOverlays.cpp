@@ -332,6 +332,144 @@ QRect StatsOverlay::update(HWND video, const std::vector<StatsGroup>& groups)
     return shown_;
 }
 
+// --- Oviora banner --------------------------------------------------------------------------------
+namespace {
+LRESULT CALLBACK bannerProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
+{
+    if (msg == WM_NCHITTEST) return HTTRANSPARENT;   // the picture under it keeps the mouse
+    return DefWindowProcW(h, msg, wp, lp);
+}
+
+// The brand face (qml/Oviora/fonts/BricolageGrotesque.ttf, as the QML wordmark); Segoe UI Semibold without it
+Gdiplus::FontFamily* brandFamily()
+{
+    static Gdiplus::PrivateFontCollection* fonts = nullptr;
+    static Gdiplus::FontFamily* family = nullptr;
+    static bool tried = false;
+    if (!tried) {
+        tried = true;
+        const QString path = QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("qml/Oviora/fonts/BricolageGrotesque.ttf"));
+        fonts = new Gdiplus::PrivateFontCollection();
+        if (fonts->AddFontFile(reinterpret_cast<const wchar_t*>(path.utf16())) == Gdiplus::Ok && fonts->GetFamilyCount() > 0) {
+            family = new Gdiplus::FontFamily();
+            int found = 0;
+            fonts->GetFamilies(1, family, &found);
+            if (found != 1) { delete family; family = nullptr; }
+        }
+        if (!family) family = new Gdiplus::FontFamily(L"Segoe UI Semibold");
+    }
+    return family;
+}
+} // namespace
+
+BannerOverlay::~BannerOverlay()
+{
+    if (window_ && IsWindow(window_)) DestroyWindow(window_);
+}
+
+void BannerOverlay::hide()
+{
+    if (window_ && IsWindowVisible(window_)) ShowWindow(window_, SW_HIDE);
+}
+
+void BannerOverlay::update(HWND video, int corner, const QRect& avoid)
+{
+    if (!video || !IsWindow(video)) { hide(); return; }
+    if (window_ && parent_ != video) { DestroyWindow(window_); window_ = nullptr; }
+    if (!window_) {
+        ensureGdiplus();
+        WNDCLASSW wc{};
+        wc.lpfnWndProc = bannerProc;
+        wc.hInstance = GetModuleHandleW(nullptr);
+        wc.lpszClassName = L"OvioraBanner";
+        RegisterClassW(&wc);
+        window_ = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE, wc.lpszClassName, L"", WS_CHILD,
+                                  0, 0, 1, 1, video, nullptr, wc.hInstance, nullptr);
+        parent_ = video;
+        scale_ = 0;
+        oviora::log::info("banner", std::format("window created ok={} err={}", window_ != nullptr, window_ ? 0 : GetLastError()));
+        if (!window_) return;
+    }
+    RECT client{};
+    GetClientRect(video, &client);
+    const double s = std::max(1.0, GetDpiForWindow(video) / 96.0);
+    auto px = [s](double v) { return float(v * s); };
+
+    // Drawn again only when the DPI changes (the design: banner-onizleme.py, text 22 px, mark 0.8 of it)
+    if (s != scale_ || !IsWindowVisible(window_)) {
+        using namespace Gdiplus;
+        const float textPx = px(21.6f), markPx = px(17.3f), pad = px(10.0f), gap = px(0.72f);
+        // Bold: the preview (and the QML wordmark) use the face's heavier instance
+        Font font(brandFamily(), textPx, FontStyleBold, UnitPixel);
+        const wchar_t* word = L"viora.tr";
+        RectF bounds;
+        {
+            Bitmap probe(1, 1, PixelFormat32bppPARGB);
+            Graphics pg(&probe);
+            pg.SetTextRenderingHint(TextRenderingHintAntiAlias);
+            StringFormat fmt(StringFormat::GenericTypographic());
+            pg.MeasureString(word, -1, &font, PointF(0, 0), &fmt, &bounds);
+        }
+        const int H = int(std::lround(px(31.7f)));
+        const int W = int(std::lround(pad + markPx + gap + bounds.Width + pad));
+        void* bits = nullptr;
+        HBITMAP bitmap = makeCanvas(W, H, &bits);
+        if (!bitmap || !bits) { if (bitmap) DeleteObject(bitmap); return; }
+        {
+            Bitmap canvas(W, H, W * 4, PixelFormat32bppPARGB, static_cast<BYTE*>(bits));
+            Graphics g(&canvas);
+            g.SetSmoothingMode(SmoothingModeAntiAlias);
+            g.SetPixelOffsetMode(PixelOffsetModeHalf);
+            g.SetTextRenderingHint(TextRenderingHintAntiAlias);
+            // A soft dark pill so it reads on bright scenes
+            GraphicsPath pill;
+            roundedRect(pill, 0, 0, float(W), float(H), float(H) / 2);
+            SolidBrush ground(Color(72, 18, 18, 22));
+            g.FillPath(&ground, &pill);
+            // The mark as the O: the ring open at the top right and the short arc in the gap (viewBox 4..60)
+            const float unit = markPx / 56.0f;
+            const float cx = pad + 28.0f * unit, cy = (H - markPx) / 2.0f + 28.0f * unit, r = 21.0f * unit;
+            Pen ring(Color(158, 190, 190, 196), 9.0f * unit);
+            ring.SetStartCap(LineCapRound); ring.SetEndCap(LineCapRound);
+            g.DrawArc(&ring, cx - r, cy - r, 2 * r, 2 * r, 0.0f, 270.0f);      // M32 11 A21 21 0 1 0 53 32
+            Pen arc(Color(158, 235, 235, 240), 9.0f * unit);
+            arc.SetStartCap(LineCapRound); arc.SetEndCap(LineCapRound);
+            g.DrawArc(&arc, cx - r, cy - r, 2 * r, 2 * r, 295.0f, 40.0f);       // M41 12.5 A21 21 0 0 1 51.5 23
+            // "viora.tr" on the same baseline band as the mark
+            SolidBrush ink(Color(158, 214, 214, 220));
+            StringFormat fmt(StringFormat::GenericTypographic());
+            const float tx = pad + markPx + gap;
+            const float ty = (H - bounds.Height) / 2.0f - px(0.7f);
+            g.DrawString(word, -1, &font, PointF(tx, ty), &fmt, &ink);
+            g.Flush(FlushIntentionSync);
+        }
+        SetWindowPos(window_, HWND_TOP, 0, 0, W, H, SWP_NOACTIVATE | SWP_NOMOVE);
+        const bool ok = present(window_, bitmap, W, H);
+        static const QString dump = qEnvironmentVariable("OVIORA_TEST_BANNER_DUMP");
+        if (ok && !dump.isEmpty())
+            QImage(static_cast<const uchar*>(bits), W, H, W * 4, QImage::Format_ARGB32_Premultiplied).copy().save(dump);
+        DeleteObject(bitmap);
+        if (!ok) return;
+        scale_ = s;
+        size_ = QSize(W, H);
+        at_ = QPoint(-1, -1);
+        ShowWindow(window_, SW_SHOWNOACTIVATE);
+        oviora::log::info("banner", std::format("drawn {}x{} dpi={} corner={}", W, H, GetDpiForWindow(video), corner));
+    }
+    // Its corner, clear of the statistics panel when that sits in the same corner (top right)
+    const int margin = int(std::lround(px(16)));
+    if (client.right < size_.width() + 2 * margin || client.bottom < size_.height() + 2 * margin) { hide(); return; }
+    const bool right = corner == 1 || corner == 3, bottom = corner >= 2;
+    int x = right ? client.right - size_.width() - margin : margin;
+    int y = bottom ? client.bottom - size_.height() - margin : margin;
+    if (!avoid.isEmpty() && QRect(x, y, size_.width(), size_.height()).intersects(avoid))
+        y = bottom ? avoid.top() - size_.height() - margin / 2 : avoid.bottom() + margin / 2;
+    if (QPoint(x, y) != at_) {
+        SetWindowPos(window_, HWND_TOP, x, y, 0, 0, SWP_NOACTIVATE | SWP_NOSIZE);
+        at_ = QPoint(x, y);
+    }
+}
+
 // --- region drawing -------------------------------------------------------------------------------
 namespace {
 LRESULT CALLBACK drawProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)

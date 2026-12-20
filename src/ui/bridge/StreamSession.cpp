@@ -247,6 +247,29 @@ void QmlPlayerBridge::followStatsOverlay() {
     if (rect != i.statsRect) { i.statsRect = rect; emit statsOverlayChanged(); }
 }
 
+// The Oviora banner in a corner of the picture (Ctrl+O › Ayarlar; on unless turned off): over any running picture,
+// clear of the statistics panel when both sit top right
+void QmlPlayerBridge::tickBanner() {
+    auto& i = *impl_;
+    const bool on = i.prefs.value(QStringLiteral("banner")).toString() != QLatin1String("off");
+    if (!on || !i.snapshot.running || i.snapshot.failed || !i.videoWindow) {
+        if (i.banner) i.banner->hide();
+        return;
+    }
+    static const QStringList corners{QStringLiteral("tl"), QStringLiteral("tr"), QStringLiteral("bl"), QStringLiteral("br")};
+    int corner = corners.indexOf(i.prefs.value(QStringLiteral("bannerCorner")).toString());
+    if (corner < 0) corner = 1;
+    QRect avoid;
+    if (i.statsOverlay && i.statsOverlay->window() && IsWindowVisible(i.statsOverlay->window())) {
+        RECT r{};
+        GetWindowRect(i.statsOverlay->window(), &r);
+        MapWindowPoints(nullptr, i.videoWindow, reinterpret_cast<POINT*>(&r), 2);
+        avoid = QRect(r.left, r.top, r.right - r.left, r.bottom - r.top);
+    }
+    if (!i.banner) i.banner = std::make_unique<ui::BannerOverlay>();
+    i.banner->update(i.videoWindow, corner, avoid);
+}
+
 // --- microphone -----------------------------------------------------------------------------------
 bool QmlPlayerBridge::micOn() const { return impl_->micWanted; }
 QStringList QmlPlayerBridge::microphones() const {

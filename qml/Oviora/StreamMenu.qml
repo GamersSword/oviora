@@ -1169,6 +1169,35 @@ Item {
                 value: on ? qsTr("Açık") : qsTr("Kapalı")
                 onClicked: oviora.setPreference("showStreamStats", !on)
             }
+            // The Oviora banner in a corner of the picture (preferences.banner "on"/"off", unset = on;
+            // bannerCorner tl/tr/bl/br, unset = tr; bridge tickBanner draws it)
+            DrawerItem {
+                id: bannerRow
+                readonly property bool on: oviora.preferences.banner !== "off"
+                text: qsTr("Oviora banner'ı")
+                glyph: "image"
+                value: on ? qsTr("Açık") : qsTr("Kapalı")
+                onClicked: oviora.setPreference("banner", on ? "off" : "on")
+            }
+            GroupLabel { Layout.topMargin: 16; Layout.bottomMargin: 8; text: qsTr("Banner konumu"); visible: bannerRow.on }
+            GridLayout {
+                id: bannerCorners
+                visible: bannerRow.on
+                columns: 2
+                rowSpacing: 8
+                columnSpacing: 8
+                readonly property string corner: oviora.preferences.bannerCorner || "tr"
+                Repeater {
+                    model: [{ id: "tl", label: qsTr("Sol üst") }, { id: "tr", label: qsTr("Sağ üst") },
+                            { id: "bl", label: qsTr("Sol alt") }, { id: "br", label: qsTr("Sağ alt") }]
+                    MenuPill {
+                        required property var modelData
+                        text: modelData.label
+                        selected: bannerCorners.corner === modelData.id
+                        onClicked: oviora.setPreference("bannerCorner", modelData.id)
+                    }
+                }
+            }
             GroupLabel { Layout.topMargin: 24; Layout.bottomMargin: 8; text: qsTr("Menü konumu") }
             RowLayout {
                 spacing: 8

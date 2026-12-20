@@ -321,6 +321,15 @@ bool QmlPlayerBridge::setPreference(const QString& key, const QVariant& value) {
         const QString v = value.toString();
         if (v != QLatin1String("on") && v != QLatin1String("off")) return false;
         stored = v;
+    } else if (key == QLatin1String("banner")) {
+        // Ctrl+O › Ayarlar › Oviora banner'ı: unset = on
+        const QString v = value.toString();
+        if (v != QLatin1String("on") && v != QLatin1String("off")) return false;
+        stored = v;
+    } else if (key == QLatin1String("bannerCorner")) {
+        const QString v = value.toString();
+        if (v != QLatin1String("tl") && v != QLatin1String("tr") && v != QLatin1String("bl") && v != QLatin1String("br")) return false;
+        stored = v;
     } else if (key == QLatin1String("backdrop")) {
         bool ok = false; const int n = value.toInt(&ok);
         if (!ok || n < 0 || n > 2) return false;

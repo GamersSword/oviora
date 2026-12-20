@@ -31658,6 +31658,48 @@
    "de": "Menü rechts"
   },
   {
+   "zh": "Oviora banner'ı",
+   "src": "qml/Oviora/StreamMenu.qml",
+   "tr": "Oviora banner'ı",
+   "en": "Oviora banner",
+   "de": "Oviora-Banner"
+  },
+  {
+   "zh": "Banner konumu",
+   "src": "qml/Oviora/StreamMenu.qml",
+   "tr": "Banner konumu",
+   "en": "Banner position",
+   "de": "Banner-Position"
+  },
+  {
+   "zh": "Sol üst",
+   "src": "qml/Oviora/StreamMenu.qml",
+   "tr": "Sol üst",
+   "en": "Top left",
+   "de": "Oben links"
+  },
+  {
+   "zh": "Sağ üst",
+   "src": "qml/Oviora/StreamMenu.qml",
+   "tr": "Sağ üst",
+   "en": "Top right",
+   "de": "Oben rechts"
+  },
+  {
+   "zh": "Sol alt",
+   "src": "qml/Oviora/StreamMenu.qml",
+   "tr": "Sol alt",
+   "en": "Bottom left",
+   "de": "Unten links"
+  },
+  {
+   "zh": "Sağ alt",
+   "src": "qml/Oviora/StreamMenu.qml",
+   "tr": "Sağ alt",
+   "en": "Bottom right",
+   "de": "Unten rechts"
+  },
+  {
    "zh": "Menü konumu",
    "src": "qml/Oviora/StreamMenu.qml",
    "tr": "Menü konumu",

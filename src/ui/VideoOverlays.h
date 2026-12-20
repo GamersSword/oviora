@@ -49,6 +49,27 @@ private:
     int contentWidth_ = 0;     // grows only while shown: numbers changing do not make the panel jitter
 };
 
+// The Oviora banner ("[O-mark]viora.tr", grey, half transparent) in a corner of the picture
+// (Genel → Görünüm → Oviora banner'ı). corner: 0 top left, 1 top right, 2 bottom left, 3 bottom right.
+class BannerOverlay {
+public:
+    BannerOverlay() = default;
+    ~BannerOverlay();
+    BannerOverlay(const BannerOverlay&) = delete;
+    BannerOverlay& operator=(const BannerOverlay&) = delete;
+    // Draws once per size/DPI and keeps it in its corner; avoid: a rect in video client pixels to stay clear of
+    // (the statistics panel in the top right). Cheap when nothing changed.
+    void update(HWND video, int corner, const QRect& avoid);
+    void hide();
+
+private:
+    HWND window_ = nullptr;
+    HWND parent_ = nullptr;
+    double scale_ = 0;
+    QSize size_;
+    QPoint at_;
+};
+
 // Region drawing on the picture. Coordinates given to the callbacks are 0..1 of the video
 // window's client area (what QmlPlayerBridge::commitProtectionDraw takes).
 class RegionDrawOverlay {
