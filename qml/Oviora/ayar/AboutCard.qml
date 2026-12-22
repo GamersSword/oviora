@@ -112,23 +112,4 @@ SettingsCard {
         lineHeight: 1.3
         color: Tema.faint
     }
-    // The interface review method's credit (CC BY 4.0 asks for it)
-    Label {
-        Layout.fillWidth: true
-        Layout.bottomMargin: 8
-        textFormat: Text.StyledText
-        linkColor: Tema.muted
-        text: qsTr("Arayüz gözden geçirme yöntemi: <a href=\"https://github.com/heydamir/unslop\">unslop</a> — Damir Sokolovsky (@heydamir), CC BY 4.0")
-        wrapMode: Text.WordWrap
-        font.family: Tema.body
-        font.pixelSize: Tema.smallSize
-        lineHeight: 1.3
-        color: Tema.faint
-        onLinkActivated: (link) => Qt.openUrlExternally(link)
-        MouseArea {
-            anchors.fill: parent
-            acceptedButtons: Qt.NoButton
-            cursorShape: parent.hoveredLink.length ? Qt.PointingHandCursor : Qt.ArrowCursor
-        }
-    }
 }
