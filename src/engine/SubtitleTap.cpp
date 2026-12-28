@@ -17,7 +17,7 @@ void SubtitleTapShared::configure(bool enabled,float x,float y,float w,float h,u
     enabled_=enabled&&std::isfinite(x)&&std::isfinite(y)&&std::isfinite(w)&&std::isfinite(h)&&w>0&&h>0;
     x_=std::clamp(x,0.0f,1.0f);y_=std::clamp(y,0.0f,1.0f);
     w_=std::clamp(w,0.0f,1.0f-x_);h_=std::clamp(h,0.0f,1.0f-y_);
-    intervalMs_=std::clamp(intervalMs,50u,5000u);
+    intervalMs_=std::clamp(intervalMs,16u,5000u);
     if(!enabled_&&!consumerBusy_){hasReady_=false;ready_={};}
 }
 

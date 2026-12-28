@@ -1,0 +1,1197 @@
+// Home screen dialogs (OvioraHome.qml): console rename, Sharing 2.0 (consoles + rules),
+// friend groups (create + manage), invite link + QR, and embedded Sony PSN sign-in (WebView2).
+import { Tema, Tr } from "theme.slint";
+import { TextButton, SectionLabel, Avatar, Field, EmptyNote, OvioraMark } from "widgets.slint";
+import { Toggle, ValueSlider, InputField } from "settings-controls.slint";
+import { Sahne } from "motion.slint";
+import { Modal, Presence } from "modal.slint";
+
+export struct ShareConsoleRow {
+    duid: string,
+    name: string,
+    psn: string,
+    head: string,
+    sub: bool,
+    shared: bool,
+    rule-summary: string,
+}
+
+export struct ShareGameRow {
+    id: string,
+    name: string,
+    picked: bool,
+}
+
+export struct GroupPickRow {
+    name: string,
+    presence: string,
+    picked: bool,
+}
+
+export struct GroupMemberRow {
+    name: string,
+    display-name: string,
+    initials: string,
+    online: bool,
+    playing: bool,
+    presence: string,
+    owner: bool,
+    me: bool,
+    can-remove: bool,
+}
+
+export struct GroupCandidateRow {
+    name: string,
+}
+
+export global HomeDialogs {
+    // ── One field of a console ("Adını değiştir", "IP adresini değiştir") ──
+    in-out property <bool> rename-open;
+    in property <string> rename-title;
+    in property <string> rename-placeholder;
+    in property <string> rename-hint;
+    in property <string> rename-error;
+    in property <bool> rename-hidden;
+    in-out property <string> rename-text;
+    callback rename-save(string);
+    callback rename-close();
+
+    // ── Share consoles ("PS5 paylaş") ──
+    in-out property <bool> share-open;
+    in property <string> share-friend;
+    in property <bool> share-many;
+    in-out property <string> share-search;
+    in property <[ShareConsoleRow]> share-rows;
+    callback share-search-changed(string);
+    callback share-toggle(duid: string, name: string, on: bool);
+    callback share-open-rules(duid: string);
+    callback share-close();
+
+    // Slow confirmation over ShareConsoles (3 s countdown on "Evet")
+    in-out property <bool> slow-confirm-open;
+    in property <string> slow-confirm-title;
+    in property <string> slow-confirm-text;
+    in property <int> slow-confirm-wait;
+    callback slow-confirm-done(bool);
+
+    // ── Share 2.0 rules ("%1 için kurallar") ──
+    in-out property <bool> rules-open;
+    in property <string> rules-friend;
+    in property <string> rules-console;
+    in-out property <int> rules-limit;
+    in-out property <bool> rules-custom;
+    in-out property <bool> rules-custom-hours;
+    in-out property <string> rules-custom-text;
+    in property <bool> rules-custom-valid: true;
+    in property <string> rules-custom-preview;
+    in-out property <bool> rules-ask-first;
+    in-out property <bool> rules-rest-on-end;
+    in-out property <bool> rules-use-hours;
+    in-out property <bool> rules-limit-hours;
+    in-out property <int> rules-hour-start: 19;
+    in-out property <int> rules-hour-end: 23;
+    in-out property <int> rules-days: 127;
+    in-out property <bool> rules-only-some;
+    in property <[ShareGameRow]> rules-games;
+    in property <int> rules-picked-count;
+    callback rules-custom-edited(string, bool);
+    callback rules-toggle-day(int);
+    callback rules-toggle-game(string);
+    callback rules-save();
+    callback rules-close();
+
+    // ── Group create ("Grup kur") ──
+    in-out property <bool> gcreate-open;
+    in-out property <string> gcreate-name;
+    in property <[GroupPickRow]> gcreate-friends;
+    in property <int> gcreate-picked-count;
+    in property <int> gcreate-max: 20;
+    callback gcreate-toggle(string);
+    callback gcreate-submit();
+    callback gcreate-close();
+
+    // ── Group manage ("Üyeler") ──
+    in-out property <bool> gmanage-open;
+    in property <int> gmanage-id;
+    in property <string> gmanage-name;
+    in property <string> gmanage-subtitle;
+    in property <bool> gmanage-mine;
+    in property <bool> gmanage-full;
+    in-out property <string> gmanage-mode; // "", "rename", "add"
+    in-out property <string> gmanage-rename-text;
+    in property <[GroupMemberRow]> gmanage-members;
+    in property <[GroupCandidateRow]> gmanage-candidates;
+    in property <int> gmanage-unread;
+    callback gmanage-rename(string);
+    callback gmanage-add(string);
+    callback gmanage-remove(string);
+    callback gmanage-chat();
+    callback gmanage-delete();
+    callback gmanage-leave();
+    callback gmanage-close();
+
+    // ── Invite ("Arkadaşını davet et") ──
+    in-out property <bool> invite-open;
+    in property <bool> invite-streamer;
+    in property <bool> invite-approve;
+    in property <string> invite-code;
+    in property <string> invite-link;
+    in property <int> invite-uses;
+    in property <image> invite-qr;
+    in property <bool> invite-copied;
+    in-out property <string> invite-accept-text;
+    in property <bool> invite-accept-valid;
+    callback invite-copy();
+    callback invite-regenerate();
+    callback invite-set-approve(bool);
+    callback invite-accept-edited(string);
+    callback invite-accept();
+    callback invite-close();
+
+    // ── PSN sign-in via WebView2 ("link", "wide", "lookup") ──
+    in-out property <bool> psn-open;
+    in property <string> psn-mode: "link";
+    in property <string> psn-title;
+    in property <string> psn-subtitle;
+    // The page could not be shown (psn-error tells it), or what it needs is still being brought
+    in property <bool> psn-failed;
+    in property <bool> psn-preparing;
+    // The page takes longer: 1 after 7 s, 2 after 20 s
+    in property <int> psn-slow;
+    in property <string> psn-web-state: "idle";
+    in property <string> psn-error;
+    in property <bool> psn-lookup-busy;
+    in-out property <length> psn-web-x;
+    in-out property <length> psn-web-y;
+    in-out property <length> psn-web-w;
+    in-out property <length> psn-web-h;
+    callback psn-retry();
+    callback psn-bounds-changed();
+    callback psn-close();
+    callback psn-warm();
+
+    // Any dialog of this stack open (for Esc handling)
+    out property <bool> any-open: rename-open || share-open || slow-confirm-open || rules-open || gcreate-open || gmanage-open || invite-open || psn-open;
+    callback escape-pressed();
+}
+
+component ModalCard inherits Modal {
+    in property <length> card-width: 480px;
+    in property <length> card-height: 0px;
+    in property <bool> motion: true;
+    card := Rectangle {
+        width: min(parent.width - 48px, root.card-width);
+        height: root.card-height > 0 ? min(parent.height - 48px, root.card-height) : min(parent.height - 48px, body.preferred-height + 48px);
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2 + (root.motion ? (1 - root.t) * 8px : 0px);
+        opacity: root.strength;
+        border-radius: Tema.radius-panel;
+        background: Tema.surface;
+        clip: true;
+        TouchArea { }
+        body := VerticalLayout {
+            x: 24px;
+            y: 24px;
+            width: parent.width - 48px;
+            height: parent.height - 48px;
+            spacing: 12px;
+            @children
+        }
+    }
+}
+
+component RuleCheck inherits HorizontalLayout {
+    in property <bool> checked;
+    in property <string> text;
+    in property <string> note;
+    callback toggled(bool);
+    spacing: 12px;
+    alignment: start;
+    VerticalLayout {
+        alignment: start;
+        padding-top: 2px;
+        Rectangle {
+            width: 20px;
+            height: 20px;
+            border-radius: 4px;
+            background: root.checked ? Tema.accent : (ta.has-hover ? Tema.fill-hover : Tema.fill);
+            animate background { duration: Tema.d(120ms); }
+            Text {
+                visible: root.checked;
+                text: "✓";
+                font-size: 13px;
+                font-weight: 700;
+                color: Tema.ink-on-accent;
+            }
+            ta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.toggled(!root.checked); }
+            }
+        }
+    }
+    VerticalLayout {
+        horizontal-stretch: 1;
+        spacing: 2px;
+        Text {
+            text: root.text;
+            wrap: word-wrap;
+            font-size: 14px;
+            color: Tema.text;
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.toggled(!root.checked); }
+            }
+        }
+        if root.note != "": Text {
+            text: root.note;
+            wrap: word-wrap;
+            font-size: 12px;
+            color: Tema.faint;
+        }
+    }
+}
+
+component RenameConsoleDialog inherits ModalCard {
+    card-width: 460px;
+    dismissed => { HomeDialogs.rename-close(); }
+    Text {
+        text: HomeDialogs.rename-title;
+        wrap: word-wrap;
+        font-family: Tema.display;
+        font-size: 20px;
+        font-weight: 600;
+        color: Tema.text;
+    }
+    rf := Field {
+        height: 44px;
+        placeholder: HomeDialogs.rename-placeholder;
+        password: HomeDialogs.rename-hidden;
+        text <=> HomeDialogs.rename-text;
+        accepted => { HomeDialogs.rename-save(HomeDialogs.rename-text); }
+    }
+    Text {
+        text: HomeDialogs.rename-error != "" ? HomeDialogs.rename-error : HomeDialogs.rename-hint;
+        wrap: word-wrap;
+        font-size: Tema.small-size;
+        color: HomeDialogs.rename-error != "" ? Tema.danger : Tema.muted;
+    }
+    HorizontalLayout {
+        padding-top: 4px;
+        spacing: 8px;
+        alignment: end;
+        TextButton { kind: "quiet"; text: Tr.t("Vazgeç"); clicked => { HomeDialogs.rename-close(); } }
+        TextButton { kind: "primary"; text: Tr.t-ctx("Kaydet", "save"); clicked => { HomeDialogs.rename-save(HomeDialogs.rename-text); } }
+    }
+    init => { rf.focus(); }
+}
+
+component ShareConsolesDialog inherits ModalCard {
+    card-width: 480px;
+    dismissed => { HomeDialogs.share-close(); }
+    Text {
+        text: Tr.t1("%1 ile paylaş", HomeDialogs.share-friend);
+        overflow: elide;
+        font-family: Tema.display;
+        font-size: 20px;
+        font-weight: 600;
+        color: Tema.text;
+    }
+    if HomeDialogs.share-many: InputField {
+        placeholder: Tr.t("PS5 ara");
+        text <=> HomeDialogs.share-search;
+        edited => { HomeDialogs.share-search-changed(HomeDialogs.share-search); }
+    }
+    if HomeDialogs.share-rows.length == 0: EmptyNote {
+        text: Tr.t("Bu adda bir PS5 yok");
+    }
+    if HomeDialogs.share-rows.length > 0: Flickable {
+        height: min(400px, slist.preferred-height);
+        content-width: self.width;
+        content-height: slist.preferred-height;
+        slist := VerticalLayout {
+            width: parent.width - 8px;
+            spacing: 4px;
+            for r in HomeDialogs.share-rows: VerticalLayout {
+                spacing: 4px;
+                if r.head != "": Text {
+                    text: r.head;
+                    overflow: elide;
+                    font-size: 12px;
+                    font-weight: 500;
+                    color: Tema.muted;
+                }
+                HorizontalLayout {
+                    padding-left: r.sub ? 14px : 2px;
+                    padding-top: 6px;
+                    padding-bottom: 4px;
+                    spacing: 12px;
+                    VerticalLayout {
+                        alignment: center;
+                        Toggle {
+                            checked: r.shared;
+                            toggled(on) => { HomeDialogs.share-toggle(r.duid, r.name, on); }
+                        }
+                    }
+                    Text {
+                        text: r.name;
+                        overflow: elide;
+                        vertical-alignment: center;
+                        font-size: 15px;
+                        color: r.shared ? Tema.text : Tema.muted;
+                        horizontal-stretch: r.psn == "" ? 1 : 0;
+                    }
+                    if r.psn != "": Text {
+                        text: r.psn;
+                        overflow: elide;
+                        vertical-alignment: center;
+                        font-size: 12px;
+                        color: Tema.faint;
+                        horizontal-stretch: 1;
+                    }
+                }
+                if r.shared: HorizontalLayout {
+                    padding-left: (r.sub ? 14px : 2px) + 64px;
+                    padding-bottom: 8px;
+                    spacing: 8px;
+                    Text {
+                        text: r.rule-summary;
+                        overflow: elide;
+                        vertical-alignment: center;
+                        font-size: 12px;
+                        color: Tema.faint;
+                        horizontal-stretch: 1;
+                    }
+                    TextButton {
+                        kind: "quiet";
+                        compact: true;
+                        fixed-height: 28px;
+                        text: Tr.t("Kurallar");
+                        clicked => { HomeDialogs.share-open-rules(r.duid); }
+                    }
+                }
+            }
+        }
+    }
+    HorizontalLayout {
+        alignment: end;
+        TextButton { kind: "secondary"; text: Tr.t("Kapat"); clicked => { HomeDialogs.share-close(); } }
+    }
+}
+
+component SlowConfirmDialog inherits ModalCard {
+    card-width: 460px;
+    dismissed => { HomeDialogs.slow-confirm-done(false); }
+    Text {
+        text: HomeDialogs.slow-confirm-title;
+        wrap: word-wrap;
+        font-family: Tema.display;
+        font-size: 20px;
+        font-weight: 600;
+        color: Tema.text;
+    }
+    Text {
+        text: HomeDialogs.slow-confirm-text;
+        wrap: word-wrap;
+        font-size: Tema.body-size;
+        color: Tema.muted;
+    }
+    HorizontalLayout {
+        padding-top: 4px;
+        spacing: 8px;
+        alignment: end;
+        TextButton { kind: "quiet"; text: Tr.t("Vazgeç"); clicked => { HomeDialogs.slow-confirm-done(false); } }
+        TextButton {
+            kind: "primary";
+            disabled: HomeDialogs.slow-confirm-wait > 0;
+            text: HomeDialogs.slow-confirm-wait > 0 ? Tr.t1("Evet (%1)", HomeDialogs.slow-confirm-wait) : Tr.t("Evet");
+            clicked => { HomeDialogs.slow-confirm-done(true); }
+        }
+    }
+}
+
+component ShareRulesDialog inherits ModalCard {
+    card-width: 500px;
+    dismissed => { HomeDialogs.rules-close(); }
+    property <bool> hours-same: HomeDialogs.rules-hour-start == mod(HomeDialogs.rules-hour-end, 24);
+    property <bool> can-save: (!HomeDialogs.rules-custom || HomeDialogs.rules-custom-valid)
+        && (!HomeDialogs.rules-only-some || HomeDialogs.rules-picked-count > 0)
+        && (!HomeDialogs.rules-use-hours || (HomeDialogs.rules-days > 0 && (!HomeDialogs.rules-limit-hours || !root.hours-same)));
+
+    Flickable {
+        height: min(560px, rbody.preferred-height);
+        content-width: self.width;
+        content-height: rbody.preferred-height;
+        rbody := VerticalLayout {
+            width: parent.width - 8px;
+            spacing: 14px;
+            VerticalLayout {
+                spacing: 2px;
+                Text {
+                    text: Tr.t1("%1 için kurallar", HomeDialogs.rules-friend);
+                    overflow: elide;
+                    font-family: Tema.display;
+                    font-size: 20px;
+                    font-weight: 600;
+                    color: Tema.text;
+                }
+                Text {
+                    text: HomeDialogs.rules-console;
+                    overflow: elide;
+                    font-size: 13px;
+                    color: Tema.muted;
+                }
+            }
+            Text {
+                text: Tr.t("Bir oturumda oynama süresi");
+                font-size: 14px;
+                font-weight: 500;
+                color: Tema.text;
+            }
+            VerticalLayout {
+                spacing: 6px;
+                HorizontalLayout {
+                    spacing: 6px;
+                    alignment: start;
+                    for p in [
+                        { v: 0, label: Tr.t("Sınırsız") },
+                        { v: 30, label: Tr.t("30 dk") },
+                        { v: 60, label: Tr.t("1 saat") },
+                        { v: 120, label: Tr.t("2 saat") },
+                    ]: TextButton {
+                        compact: true;
+                        kind: !HomeDialogs.rules-custom && HomeDialogs.rules-limit == p.v ? "selected" : "secondary";
+                        text: p.label;
+                        clicked => { HomeDialogs.rules-custom = false; HomeDialogs.rules-limit = p.v; }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    alignment: start;
+                    TextButton {
+                        compact: true;
+                        kind: !HomeDialogs.rules-custom && HomeDialogs.rules-limit == 180 ? "selected" : "secondary";
+                        text: Tr.t("3 saat");
+                        clicked => { HomeDialogs.rules-custom = false; HomeDialogs.rules-limit = 180; }
+                    }
+                    TextButton {
+                        compact: true;
+                        kind: HomeDialogs.rules-custom ? "selected" : "secondary";
+                        text: Tr.t("Özel");
+                        clicked => {
+                            HomeDialogs.rules-custom = true;
+                            if HomeDialogs.rules-custom-text == "" {
+                                HomeDialogs.rules-custom-hours = false;
+                                HomeDialogs.rules-custom-text = "45";
+                                HomeDialogs.rules-custom-edited("45", false);
+                            }
+                        }
+                    }
+                }
+            }
+            if HomeDialogs.rules-custom: HorizontalLayout {
+                spacing: 8px;
+                InputField {
+                    width: 88px;
+                    height: 36px;
+                    centered: true;
+                    pad: 8px;
+                    invalid: !HomeDialogs.rules-custom-valid;
+                    text <=> HomeDialogs.rules-custom-text;
+                    edited => { HomeDialogs.rules-custom-edited(HomeDialogs.rules-custom-text, HomeDialogs.rules-custom-hours); }
+                }
+                TextButton {
+                    compact: true;
+                    kind: HomeDialogs.rules-custom-hours ? "secondary" : "selected";
+                    text: Tr.t("dakika");
+                    clicked => {
+                        HomeDialogs.rules-custom-hours = false;
+                        HomeDialogs.rules-custom-edited(HomeDialogs.rules-custom-text, false);
+                    }
+                }
+                TextButton {
+                    compact: true;
+                    kind: HomeDialogs.rules-custom-hours ? "selected" : "secondary";
+                    text: Tr.t("saat");
+                    clicked => {
+                        HomeDialogs.rules-custom-hours = true;
+                        HomeDialogs.rules-custom-edited(HomeDialogs.rules-custom-text, true);
+                    }
+                }
+                Text {
+                    horizontal-stretch: 1;
+                    vertical-alignment: center;
+                    wrap: word-wrap;
+                    font-size: 12px;
+                    color: HomeDialogs.rules-custom-valid ? Tema.faint : Tema.danger;
+                    text: HomeDialogs.rules-custom-valid ? HomeDialogs.rules-custom-preview : Tr.t("5 dakika ile 24 saat arası");
+                }
+            }
+            if HomeDialogs.rules-custom || HomeDialogs.rules-limit > 0: Text {
+                text: Tr.t1("Süre bitmeden %1 senden ek süre isteyebilir. Süre dolunca oturum kapanır; yeniden bağlanmak için yarım saat beklemesi gerekir.", HomeDialogs.rules-friend);
+                wrap: word-wrap;
+                font-size: 12px;
+                color: Tema.faint;
+            }
+            RuleCheck {
+                checked: HomeDialogs.rules-ask-first;
+                text: Tr.t("Bağlanmadan önce bana sor");
+                note: Tr.t1("%1 her bağlanmak istediğinde sana bildirim gelir; izin verirsen bağlanır.", HomeDialogs.rules-friend);
+                toggled(v) => { HomeDialogs.rules-ask-first = v; }
+            }
+            RuleCheck {
+                checked: HomeDialogs.rules-rest-on-end;
+                text: Tr.t1("%1 çıkınca PS5'imi dinlenmeye al", HomeDialogs.rules-friend);
+                note: Tr.t("Oturum bitince (kendisi çıkınca ya da süre dolunca) sırada bekleyen yoksa PS5 dinlenme moduna geçer.");
+                toggled(v) => { HomeDialogs.rules-rest-on-end = v; }
+            }
+            RuleCheck {
+                checked: HomeDialogs.rules-use-hours;
+                text: Tr.t("Yalnız belirli gün ve saatlerde");
+                note: Tr.t1("Türkiye saatiyle. Saat dolunca oturum kapanır; %1 önceden uyarılır.", HomeDialogs.rules-friend);
+                toggled(v) => { HomeDialogs.rules-use-hours = v; }
+            }
+            if HomeDialogs.rules-use-hours: VerticalLayout {
+                padding-left: 28px;
+                spacing: 10px;
+                HorizontalLayout {
+                    spacing: 4px;
+                    alignment: start;
+                    for d in [
+                        { i: 0, m: 1, label: Tr.t("Pzt") },
+                        { i: 1, m: 2, label: Tr.t("Sal") },
+                        { i: 2, m: 4, label: Tr.t("Çar") },
+                        { i: 3, m: 8, label: Tr.t("Per") },
+                        { i: 4, m: 16, label: Tr.t("Cum") },
+                        { i: 5, m: 32, label: Tr.t("Cmt") },
+                        { i: 6, m: 64, label: Tr.t("Paz") },
+                    ]: TextButton {
+                        compact: true;
+                        kind: mod(floor(HomeDialogs.rules-days / d.m), 2) == 1 ? "selected" : "secondary";
+                        text: d.label;
+                        clicked => { HomeDialogs.rules-toggle-day(d.i); }
+                    }
+                }
+                RuleCheck {
+                    checked: HomeDialogs.rules-limit-hours;
+                    text: Tr.t("Saatleri de sınırla");
+                    note: Tr.t("Kapalıyken seçili günlerde gün boyu bağlanabilir");
+                    toggled(v) => { HomeDialogs.rules-limit-hours = v; }
+                }
+                if HomeDialogs.rules-limit-hours: VerticalLayout {
+                    spacing: 2px;
+                    ValueSlider {
+                        minimum: 0;
+                        maximum: 23;
+                        step: 1;
+                        value: HomeDialogs.rules-hour-start;
+                        value-width: 120px;
+                        value-text: Tr.t1("Başlangıç %1:00", HomeDialogs.rules-hour-start < 10 ? "0" + HomeDialogs.rules-hour-start : "" + HomeDialogs.rules-hour-start);
+                        moved(v) => { HomeDialogs.rules-hour-start = round(v); }
+                    }
+                    ValueSlider {
+                        minimum: 1;
+                        maximum: 24;
+                        step: 1;
+                        value: HomeDialogs.rules-hour-end;
+                        value-width: 120px;
+                        value-text: Tr.t1("Bitiş %1:00", mod(HomeDialogs.rules-hour-end, 24) < 10 ? "0" + mod(HomeDialogs.rules-hour-end, 24) : "" + mod(HomeDialogs.rules-hour-end, 24));
+                        moved(v) => { HomeDialogs.rules-hour-end = round(v); }
+                    }
+                    if HomeDialogs.rules-hour-end <= HomeDialogs.rules-hour-start: Text {
+                        wrap: word-wrap;
+                        font-size: 12px;
+                        color: root.hours-same ? Tema.danger : Tema.faint;
+                        text: root.hours-same
+                            ? Tr.t("Başlangıç ve bitiş aynı olamaz")
+                            : Tr.t("Gece yarısını geçer: başladığı günün gecesi sayılır");
+                    }
+                }
+            }
+            RuleCheck {
+                checked: HomeDialogs.rules-only-some;
+                text: Tr.t("Yalnız seçtiğim oyunlar");
+                note: Tr.t1("Başka bir oyun açılırsa %1 uyarılır; yaklaşık 1 dakika içinde dönmezse oturum kapanır. PS5'in menülerini ve ayarlarını engelleyemez.", HomeDialogs.rules-friend);
+                toggled(v) => { HomeDialogs.rules-only-some = v; }
+            }
+            if HomeDialogs.rules-only-some && HomeDialogs.rules-games.length == 0: EmptyNote {
+                text: Tr.t("Henüz oyun görülmedi. PS5'inde bir oyun açıkken (ev ağında Oviora açıksa ya da PSN oyun bilgisi bağlıysa) burada listelenir.");
+            }
+            if HomeDialogs.rules-only-some: VerticalLayout {
+                padding-left: 28px;
+                spacing: 6px;
+                for g in HomeDialogs.rules-games: RuleCheck {
+                    checked: g.picked;
+                    text: g.name;
+                    toggled(_) => { HomeDialogs.rules-toggle-game(g.id); }
+                }
+            }
+            if HomeDialogs.rules-only-some: Text {
+                text: Tr.t1("İpucu: oyunu PS5'inde açıp konsolu dinlenme moduna bırakırsan %1 bağlanınca doğrudan oyuna girer. Kayıtlarını korumak için ona ayrı bir PS5 kullanıcısı açabilirsin.", HomeDialogs.rules-friend);
+                wrap: word-wrap;
+                font-size: 12px;
+                color: Tema.faint;
+            }
+        }
+    }
+    HorizontalLayout {
+        padding-top: 4px;
+        spacing: 8px;
+        alignment: end;
+        TextButton { text: Tr.t("Vazgeç"); clicked => { HomeDialogs.rules-close(); } }
+        TextButton {
+            kind: "primary";
+            text: Tr.t-ctx("Kaydet", "save");
+            disabled: !root.can-save;
+            clicked => { HomeDialogs.rules-save(); }
+        }
+    }
+}
+
+component GroupCreateDialog inherits ModalCard {
+    card-width: 500px;
+    dismissed => { HomeDialogs.gcreate-close(); }
+    property <bool> too-many: HomeDialogs.gcreate-picked-count + 1 > HomeDialogs.gcreate-max;
+
+    Text {
+        text: Tr.t("Grup kur");
+        font-family: Tema.display;
+        font-size: 20px;
+        font-weight: 600;
+        color: Tema.text;
+    }
+    Text {
+        text: Tr.t("Gruba bir ad ver ve eklemek istediğin arkadaşlarını seç. Grubu sen yönetirsin; sonradan da üye ekleyebilirsin.");
+        wrap: word-wrap;
+        font-size: 14px;
+        color: Tema.muted;
+    }
+    gn := Field {
+        height: 44px;
+        placeholder: Tr.t("Grubun adı");
+        text <=> HomeDialogs.gcreate-name;
+        accepted => { if HomeDialogs.gcreate-name != "" && !root.too-many { HomeDialogs.gcreate-submit(); } }
+    }
+    SectionLabel { text: Tr.t("Arkadaşlar"); }
+    if HomeDialogs.gcreate-friends.length == 0: EmptyNote {
+        text: Tr.t("Henüz arkadaşın yok. Grubu yalnız kurup arkadaş ekledikçe onları da ekleyebilirsin.");
+    }
+    if HomeDialogs.gcreate-friends.length > 0: Flickable {
+        height: min(260px, glist.preferred-height);
+        content-width: self.width;
+        content-height: glist.preferred-height;
+        glist := VerticalLayout {
+            width: parent.width - 8px;
+            spacing: 2px;
+            for f in HomeDialogs.gcreate-friends: Rectangle {
+                height: 44px;
+                border-radius: 10px;
+                background: fta.pressed ? Tema.line : (fta.has-hover ? Tema.surface2 : transparent);
+                animate background { duration: Tema.d(Tema.fast); }
+                fta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { HomeDialogs.gcreate-toggle(f.name); }
+                }
+                HorizontalLayout {
+                    padding-left: 8px;
+                    padding-right: 8px;
+                    spacing: 12px;
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 20px;
+                            height: 20px;
+                            border-radius: 6px;
+                            background: f.picked ? Tema.accent : Tema.fill;
+                            animate background { duration: Tema.d(120ms); }
+                            if f.picked: Rectangle {
+                                x: 6px;
+                                y: 6px;
+                                width: 8px;
+                                height: 8px;
+                                border-radius: 2px;
+                                background: Tema.ink-on-accent;
+                            }
+                        }
+                    }
+                    Text {
+                        text: f.name;
+                        vertical-alignment: center;
+                        font-size: 15px;
+                        font-weight: 500;
+                        color: Tema.text;
+                    }
+                    Text {
+                        text: f.presence;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        horizontal-stretch: 1;
+                        font-size: 13px;
+                        color: Tema.faint;
+                    }
+                }
+            }
+        }
+    }
+    Text {
+        text: root.too-many
+            ? Tr.t1("Bir grupta en çok %1 kişi olabilir (sen dahil)", HomeDialogs.gcreate-max)
+            : Tr.t1("%1 arkadaş seçildi", HomeDialogs.gcreate-picked-count);
+        wrap: word-wrap;
+        font-size: 13px;
+        color: root.too-many ? Tema.danger : Tema.faint;
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: end;
+        TextButton { kind: "quiet"; text: Tr.t("Vazgeç"); clicked => { HomeDialogs.gcreate-close(); } }
+        TextButton {
+            kind: "primary";
+            text: Tr.t("Kur");
+            disabled: HomeDialogs.gcreate-name == "" || root.too-many;
+            clicked => { HomeDialogs.gcreate-submit(); }
+        }
+    }
+    init => { gn.focus(); }
+}
+
+component GroupManageDialog inherits ModalCard {
+    card-width: 560px;
+    dismissed => { HomeDialogs.gmanage-close(); }
+    HorizontalLayout {
+        spacing: 8px;
+        Text {
+            text: HomeDialogs.gmanage-name;
+            overflow: elide;
+            horizontal-stretch: 1;
+            vertical-alignment: center;
+            font-family: Tema.display;
+            font-size: 20px;
+            font-weight: 600;
+            color: Tema.text;
+        }
+        TextButton { kind: "quiet"; text: Tr.t("Kapat"); clicked => { HomeDialogs.gmanage-close(); } }
+    }
+    Text {
+        text: HomeDialogs.gmanage-subtitle;
+        wrap: word-wrap;
+        font-size: 13px;
+        color: Tema.faint;
+    }
+    if HomeDialogs.gmanage-mine && HomeDialogs.gmanage-mode == "": HorizontalLayout {
+        spacing: 4px;
+        alignment: start;
+        TextButton {
+            kind: "quiet";
+            tone: Tema.accent-text;
+            fixed-height: 32px;
+            text: Tr.t("Yeniden adlandır");
+            clicked => {
+                HomeDialogs.gmanage-rename-text = HomeDialogs.gmanage-name;
+                HomeDialogs.gmanage-mode = "rename";
+            }
+        }
+        TextButton {
+            kind: "quiet";
+            tone: Tema.accent-text;
+            fixed-height: 32px;
+            disabled: HomeDialogs.gmanage-full;
+            text: Tr.t("Üye ekle");
+            clicked => { HomeDialogs.gmanage-mode = "add"; }
+        }
+    }
+    if HomeDialogs.gmanage-mode == "rename": HorizontalLayout {
+        spacing: 8px;
+        Field {
+            height: 40px;
+            placeholder: Tr.t("Grubun adı");
+            text <=> HomeDialogs.gmanage-rename-text;
+            accepted => { if HomeDialogs.gmanage-rename-text != "" { HomeDialogs.gmanage-rename(HomeDialogs.gmanage-rename-text); } }
+        }
+        TextButton {
+            kind: "primary";
+            text: Tr.t("Değiştir");
+            disabled: HomeDialogs.gmanage-rename-text == "";
+            clicked => { HomeDialogs.gmanage-rename(HomeDialogs.gmanage-rename-text); }
+        }
+        TextButton { kind: "quiet"; text: Tr.t("Vazgeç"); clicked => { HomeDialogs.gmanage-mode = ""; } }
+    }
+    if HomeDialogs.gmanage-mode == "add": VerticalLayout {
+        spacing: 4px;
+        HorizontalLayout {
+            SectionLabel { text: Tr.t("Eklenecek arkadaş"); }
+            Rectangle { horizontal-stretch: 1; }
+            TextButton { kind: "quiet"; fixed-height: 32px; text: Tr.t("Bitti"); clicked => { HomeDialogs.gmanage-mode = ""; } }
+        }
+        if HomeDialogs.gmanage-candidates.length == 0: EmptyNote {
+            text: Tr.t("Bütün arkadaşların zaten bu grupta");
+        }
+        for c in HomeDialogs.gmanage-candidates: HorizontalLayout {
+            spacing: 12px;
+            Text {
+                text: c.name;
+                overflow: elide;
+                horizontal-stretch: 1;
+                vertical-alignment: center;
+                font-size: 15px;
+                font-weight: 500;
+                color: Tema.text;
+            }
+            TextButton {
+                kind: "quiet";
+                tone: Tema.accent-text;
+                fixed-height: 32px;
+                disabled: HomeDialogs.gmanage-full;
+                text: Tr.t("Ekle");
+                clicked => { HomeDialogs.gmanage-add(c.name); }
+            }
+        }
+    }
+    Flickable {
+        height: min(320px, mlist.preferred-height);
+        content-width: self.width;
+        content-height: mlist.preferred-height;
+        mlist := VerticalLayout {
+            width: parent.width - 8px;
+            for m in HomeDialogs.gmanage-members: VerticalLayout {
+                Rectangle { height: 1px; background: Tema.line; }
+                HorizontalLayout {
+                    height: 60px;
+                    spacing: 12px;
+                    VerticalLayout {
+                        alignment: center;
+                        Avatar { who: m.name; initials: m.initials; presence-shown: true; online: m.online; }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        spacing: 2px;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            alignment: start;
+                            Text {
+                                text: m.display-name;
+                                overflow: elide;
+                                font-size: 15px;
+                                font-weight: 500;
+                                color: Tema.text;
+                            }
+                            if m.owner: Text {
+                                text: Tr.t("yönetici");
+                                vertical-alignment: center;
+                                font-size: 12px;
+                                font-weight: 500;
+                                color: Tema.accent-text;
+                            }
+                        }
+                        Text {
+                            text: m.presence;
+                            overflow: elide;
+                            font-size: 13px;
+                            color: m.playing ? Tema.ok : Tema.muted;
+                        }
+                    }
+                    if m.can-remove: VerticalLayout {
+                        alignment: center;
+                        TextButton {
+                            kind: "quiet";
+                            fixed-height: 32px;
+                            text: Tr.t("Çıkar");
+                            clicked => { HomeDialogs.gmanage-remove(m.name); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    HorizontalLayout {
+        padding-top: 8px;
+        spacing: 8px;
+        TextButton {
+            kind: "primary";
+            text: HomeDialogs.gmanage-unread > 0 ? Tr.t1("Mesaj (%1)", HomeDialogs.gmanage-unread) : Tr.t("Mesaj yaz");
+            clicked => { HomeDialogs.gmanage-chat(); }
+        }
+        Rectangle { horizontal-stretch: 1; }
+        if HomeDialogs.gmanage-mine: TextButton {
+            kind: "quiet";
+            tone: Tema.danger;
+            text: Tr.t("Grubu sil");
+            clicked => { HomeDialogs.gmanage-delete(); }
+        }
+        TextButton {
+            kind: "quiet";
+            text: Tr.t("Gruptan ayrıl");
+            clicked => { HomeDialogs.gmanage-leave(); }
+        }
+    }
+}
+
+component InviteDialog inherits ModalCard {
+    card-width: 560px;
+    dismissed => { HomeDialogs.invite-close(); }
+    Text {
+        text: Tr.t("Arkadaşını davet et");
+        font-family: Tema.display;
+        font-size: 20px;
+        font-weight: 600;
+        color: Tema.text;
+    }
+    Text {
+        text: HomeDialogs.invite-approve
+            ? Tr.t("Bağlantıyla gelen kişi sana arkadaşlık isteği gönderir, sen onaylarsın")
+            : Tr.t("Bağlantıyla kayıt olan ya da giriş yapan kişiyle hemen arkadaş olursunuz");
+        wrap: word-wrap;
+        font-size: 15px;
+        color: Tema.muted;
+    }
+    HorizontalLayout {
+        padding-top: 6px;
+        spacing: 20px;
+        Rectangle {
+            width: 168px;
+            height: 168px;
+            border-radius: 10px;
+            background: #ffffff;
+            if !HomeDialogs.invite-streamer: Image {
+                x: 4px;
+                y: 4px;
+                width: parent.width - 8px;
+                height: parent.height - 8px;
+                source: HomeDialogs.invite-qr;
+                image-fit: contain;
+                image-rendering: pixelated;
+            }
+            if HomeDialogs.invite-streamer: Text {
+                text: Tr.t("Gizli");
+                font-size: 15px;
+                color: Tema.muted;
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 8px;
+            Text {
+                text: Tr.t("Davet kodu");
+                font-size: 13px;
+                color: Tema.faint;
+            }
+            Text {
+                text: HomeDialogs.invite-streamer ? "••••••" : (HomeDialogs.invite-code != "" ? HomeDialogs.invite-code : "…");
+                font-family: Tema.display;
+                font-size: 32px;
+                font-weight: 600;
+                letter-spacing: 2px;
+                color: Tema.text;
+            }
+            Text {
+                text: HomeDialogs.invite-streamer ? Tr.t("Yayıncı modunda gizli") : HomeDialogs.invite-link;
+                overflow: elide;
+                font-size: 13px;
+                color: Tema.muted;
+            }
+            if HomeDialogs.invite-uses > 0: Text {
+                text: Tr.t1("Bu davetle %1 kişi geldi", HomeDialogs.invite-uses);
+                font-size: 13px;
+                color: Tema.faint;
+            }
+        }
+    }
+    HorizontalLayout {
+        padding-top: 6px;
+        spacing: 8px;
+        alignment: start;
+        TextButton {
+            kind: "primary";
+            disabled: HomeDialogs.invite-link == "";
+            text: HomeDialogs.invite-copied ? Tr.t("Kopyalandı") : Tr.t("Bağlantıyı kopyala");
+            clicked => { HomeDialogs.invite-copy(); }
+        }
+        TextButton {
+            text: Tr.t("Yeni kod");
+            clicked => { HomeDialogs.invite-regenerate(); }
+        }
+    }
+    HorizontalLayout {
+        padding-top: 4px;
+        spacing: 12px;
+        Text {
+            horizontal-stretch: 1;
+            vertical-alignment: center;
+            wrap: word-wrap;
+            text: Tr.t("Davetle geleni ben onaylayayım");
+            font-size: 15px;
+            color: Tema.text;
+        }
+        Toggle {
+            checked: HomeDialogs.invite-approve;
+            toggled(on) => { HomeDialogs.invite-set-approve(on); }
+        }
+    }
+    Rectangle { height: 1px; background: Tema.line; }
+    Text {
+        text: Tr.t("Sana bir davet mi geldi?");
+        font-size: 15px;
+        font-weight: 500;
+        color: Tema.text;
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        InputField {
+            horizontal-stretch: 1;
+            height: 40px;
+            placeholder: Tr.t("Davet kodu ya da bağlantısı");
+            text <=> HomeDialogs.invite-accept-text;
+            edited => { HomeDialogs.invite-accept-edited(HomeDialogs.invite-accept-text); }
+            accepted => { if HomeDialogs.invite-accept-valid { HomeDialogs.invite-accept(); } }
+        }
+        TextButton {
+            text: Tr.t("Kullan");
+            disabled: !HomeDialogs.invite-accept-valid;
+            clicked => { HomeDialogs.invite-accept(); }
+        }
+    }
+    HorizontalLayout {
+        alignment: end;
+        TextButton { kind: "quiet"; text: Tr.t("Kapat"); clicked => { HomeDialogs.invite-close(); } }
+    }
+}
+
+component PsnLinkDialog inherits ModalCard {
+    card-width: 560px;
+    card-height: 760px;
+    dismissed => { HomeDialogs.psn-close(); }
+
+    HorizontalLayout {
+        spacing: 8px;
+        Text {
+            text: HomeDialogs.psn-title;
+            horizontal-stretch: 1;
+            vertical-alignment: center;
+            overflow: elide;
+            font-family: Tema.display;
+            font-size: 20px;
+            font-weight: 600;
+            color: Tema.text;
+        }
+        TextButton { kind: "quiet"; text: Tr.t("Kapat"); clicked => { HomeDialogs.psn-close(); } }
+    }
+    Text {
+        wrap: word-wrap;
+        font-size: Tema.small-size;
+        color: Tema.muted;
+        text: HomeDialogs.psn-subtitle;
+    }
+    if HomeDialogs.psn-mode == "link": Text {
+        wrap: word-wrap;
+        font-size: Tema.meta-size;
+        color: Tema.faint;
+        text: Tr.t("Arkadaşların ne oynadığını görür; Ayarlar › Hesap'tan kapatabilirsin. Giriş bilgin sunucuda şifreli saklanır.");
+    }
+    Rectangle { height: 1px; background: Tema.line; }
+    web-area := Rectangle {
+        vertical-stretch: 1;
+        min-height: 280px;
+        background: Tema.bg;
+        border-radius: 8px;
+
+        property <length> ax: self.absolute-position.x;
+        property <length> ay: self.absolute-position.y;
+        changed ax => { HomeDialogs.psn-web-x = self.ax; HomeDialogs.psn-bounds-changed(); }
+        changed ay => { HomeDialogs.psn-web-y = self.ay; HomeDialogs.psn-bounds-changed(); }
+        changed width => { HomeDialogs.psn-web-w = self.width; HomeDialogs.psn-bounds-changed(); }
+        changed height => { HomeDialogs.psn-web-h = self.height; HomeDialogs.psn-bounds-changed(); }
+        init => {
+            HomeDialogs.psn-web-x = self.absolute-position.x;
+            HomeDialogs.psn-web-y = self.absolute-position.y;
+            HomeDialogs.psn-web-w = self.width;
+            HomeDialogs.psn-web-h = self.height;
+            HomeDialogs.psn-bounds-changed();
+        }
+
+        if !HomeDialogs.psn-failed && HomeDialogs.psn-web-state != "ready": HorizontalLayout {
+            padding-left: 24px;
+            padding-right: 24px;
+            spacing: 12px;
+            alignment: center;
+            VerticalLayout {
+                alignment: center;
+                OvioraMark { travelling: true; }
+            }
+            Text {
+                text: HomeDialogs.psn-lookup-busy ? Tr.t("Hesap kimliği alınıyor…")
+                    : HomeDialogs.psn-preparing ? Tr.t("Giriş sayfası hazırlanıyor… İlk seferinde birkaç dakika sürebilir.")
+                    : HomeDialogs.psn-slow == 2 ? Tr.t("Sony'nin sayfası hâlâ yükleniyor. Bağlantın yavaş olabilir, bekliyoruz…")
+                    : HomeDialogs.psn-slow == 1 ? Tr.t("Sony'nin sayfası bekleniyor, biraz uzun sürdü…")
+                    : Tr.t("Yükleniyor…");
+                vertical-alignment: center;
+                wrap: word-wrap;
+                max-width: 340px;
+                font-size: Tema.body-size;
+                color: Tema.faint;
+            }
+        }
+        // What is wrong and what to press, in the page's place
+        if HomeDialogs.psn-failed: VerticalLayout {
+            x: (parent.width - self.width) / 2;
+            width: min(parent.width - 48px, 400px);
+            alignment: center;
+            spacing: 14px;
+            Text {
+                text: Tr.t("Giriş sayfası açılamadı");
+                horizontal-alignment: center;
+                wrap: word-wrap;
+                font-family: Tema.display;
+                font-size: Tema.head-size;
+                font-weight: 600;
+                color: Tema.text;
+            }
+            Text {
+                text: HomeDialogs.psn-error;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+                font-size: Tema.body-size;
+                color: Tema.muted;
+            }
+            HorizontalLayout {
+                padding-top: 4px;
+                alignment: center;
+                spacing: 8px;
+                TextButton {
+                    kind: "primary";
+                    text: Tr.t("Yeniden dene");
+                    clicked => { HomeDialogs.psn-retry(); }
+                }
+            }
+        }
+    }
+}
+
+export component HomeDialogStack inherits Rectangle {
+    if HomeDialogs.any-open: fs := FocusScope {
+        init => { self.focus(); }
+        key-pressed(e) => {
+            if e.text == Key.Escape {
+                HomeDialogs.escape-pressed();
+                return accept;
+            }
+            reject
+        }
+    }
+    rename := Presence { want: HomeDialogs.rename-open; }
+    if rename.shown: RenameConsoleDialog { leaving: rename.leaving; }
+    share := Presence { want: HomeDialogs.share-open; }
+    if share.shown: ShareConsolesDialog { leaving: share.leaving; }
+    rules := Presence { want: HomeDialogs.rules-open; }
+    if rules.shown: ShareRulesDialog { leaving: rules.leaving; }
+    gcreate := Presence { want: HomeDialogs.gcreate-open; }
+    if gcreate.shown: GroupCreateDialog { leaving: gcreate.leaving; }
+    gmanage := Presence { want: HomeDialogs.gmanage-open; }
+    if gmanage.shown: GroupManageDialog { leaving: gmanage.leaving; }
+    invite := Presence { want: HomeDialogs.invite-open; }
+    if invite.shown: InviteDialog { leaving: invite.leaving; }
+    psn := Presence { want: HomeDialogs.psn-open; }
+    if psn.shown: PsnLinkDialog { leaving: psn.leaving; }
+    slow := Presence { want: HomeDialogs.slow-confirm-open; }
+    if slow.shown: SlowConfirmDialog { leaving: slow.leaving; }
+}

@@ -1,0 +1,657 @@
+// diyalog: a conversation with a friend or a group (ChatView.qml + the home's chat popup header), filled from
+// src/chat.rs over the platform service's messaging (PlatformService::conversation, send_message, open_chat
+// marks the open conversation read). Day separators, my bubbles on the right with their delivery tick, a failed
+// message's "Tekrar dene", who is typing, and the composer (Enter sends, Shift+Enter a new line).
+import { Tema, Tr } from "theme.slint";
+import { TextButton, Avatar, ScrollLane, Ipucu } from "widgets.slint";
+import { Sahne } from "motion.slint";
+import { Modal, Presence } from "modal.slint";
+
+export struct ChatRow {
+    // "day" (a separator, text = "Bugün", "Dün", "3 Aralık") or "msg"
+    kind: string,
+    id: int,
+    mine: bool,
+    // In a group: the sender above their first message of a run
+    sender: string,
+    text: string,
+    time: string,
+    // "", "sending", "sent", "read", "failed"; seen-by "2/3" in a group
+    status: string,
+    seen: string,
+    // The first and the last of one person's messages in a row
+    first: bool,
+    last: bool,
+    initials: string,
+    // In a group: whose it is (for the badge)
+    who: string,
+}
+
+export global Sohbet {
+    in property <bool> open;
+    in property <string> title;
+    in property <string> initials;
+    in property <bool> group;
+    // A friend: online or what they play; a group: how many members
+    in property <string> subtitle;
+    in property <bool> online;
+    in property <[ChatRow]> rows;
+    in property <bool> ready: true;
+    in property <string> typing;
+    in property <string> safety-code;
+    in-out property <bool> show-code;
+    in-out property <string> draft;
+    // Bumped when rows are added so the view scrolls to the newest
+    in property <int> tail;
+    // Bumped when a new conversation opens (snap without motion); fresh-from / fresh-seq animate newly added bubbles
+    in property <int> convo-seq;
+    in property <int> fresh-from: -1;
+    in property <int> fresh-seq;
+    in property <bool> last-mine;
+    callback send(string);
+    callback resend(int);
+    callback close();
+    // Every edit of the composer (the service sends "typing" at most every 3.5 s)
+    callback typed();
+    // "Kodlar aynı, güven" under the safety code
+    callback trust();
+    // Whose security key changed (a group: the names, one line); empty while all are known
+    in property <string> key-changed;
+    // A group's page: its members
+    callback members();
+}
+
+// How far a message of mine is: on its way (a clock), sent (one tick), read (two)
+component Tick inherits Path {
+    in property <string> status;
+    width: 15px;
+    height: 11px;
+    viewbox-width: 15;
+    viewbox-height: 11;
+    stroke-width: 1.4px;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+    commands: root.status == "read" ? "M 0.8 6 L 3.8 9 L 9.8 2 M 6.6 8.3 L 7.3 9 L 13.6 2"
+        : root.status == "sent" ? "M 2.8 6 L 5.8 9 L 11.8 2"
+        : root.status == "sending" ? "M 11.5 5.5 A 4 4 0 1 1 3.5 5.5 A 4 4 0 1 1 11.5 5.5 Z M 7.5 3.4 L 7.5 5.5 L 9 6.4" : "";
+}
+
+component Bubble inherits Rectangle {
+    in property <ChatRow> msg;
+    in property <length> lane;
+    in property <float> enter-t: 1;
+    // In a group the others' messages stand beside their badge
+    property <length> indent: Sohbet.group && !msg.mine ? 40px : 0px;
+    height: col.preferred-height + (msg.first ? 10px : 3px);
+    if root.indent > 0px && msg.first: Avatar {
+        x: 0px;
+        y: 10px;
+        width: 30px;
+        height: 30px;
+        who: msg.who;
+        initials: msg.initials;
+        opacity: root.enter-t;
+    }
+    col := VerticalLayout {
+        x: root.indent;
+        y: msg.first ? 10px : 3px;
+        width: parent.width - root.indent;
+        spacing: 3px;
+        if msg.sender != "" && !msg.mine: Text {
+            text: msg.sender;
+            font-size: Tema.meta-size;
+            font-weight: 500;
+            color: Tema.accent-text;
+            opacity: root.enter-t;
+        }
+        // New bubble enters from its own side (±18 px), rises 10 px and fades in (ChatView.qml, 320 ms)
+        Rectangle {
+            height: bubble.height;
+            bubble := Rectangle {
+                width: min((root.lane - root.indent) * 0.78, body.preferred-width + 28px + meta.preferred-width + 10px);
+                height: inner.preferred-height + 16px;
+                x: (msg.mine ? parent.width - self.width : 0px) + (1 - root.enter-t) * (msg.mine ? 18px : -18px);
+                y: (1 - root.enter-t) * 10px;
+                border-radius: 16px;
+                border-bottom-right-radius: msg.mine && msg.last ? 5px : 16px;
+                border-bottom-left-radius: !msg.mine && msg.last ? 5px : 16px;
+                background: msg.mine ? (msg.status == "failed" ? #4A2B3A : Tema.accent) : Tema.fill;
+                animate background { duration: Tema.d(200ms); }
+                opacity: (msg.status == "sending" ? 0.75 : 1) * root.enter-t;
+                animate opacity { duration: root.enter-t < 1 ? 0ms : Tema.d(200ms); }
+                inner := HorizontalLayout {
+                    x: 14px;
+                    y: 8px;
+                    width: parent.width - 28px;
+                    height: parent.height - 16px;
+                    spacing: 10px;
+                    body := Text {
+                        text: msg.text;
+                        wrap: word-wrap;
+                        font-size: Tema.body-size;
+                        color: msg.mine ? Tema.ink-on-accent : Tema.text;
+                        horizontal-stretch: 1;
+                    }
+                    meta := HorizontalLayout {
+                        spacing: 4px;
+                        horizontal-stretch: 0;
+                        Text {
+                            vertical-alignment: bottom;
+                            font-size: 11px;
+                            color: msg.mine ? Tema.ink-on-accent.with-alpha(0.78) : Tema.faint;
+                            text: msg.time + (msg.seen != "" ? "  " + msg.seen : "");
+                        }
+                        if msg.mine && msg.status != "" && msg.status != "failed": VerticalLayout {
+                            alignment: end;
+                            padding-bottom: 1px;
+                            Tick {
+                                status: msg.status;
+                                stroke: msg.status == "read" ? Tema.ink-on-accent : Tema.ink-on-accent.with-alpha(0.78);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if msg.mine && msg.status == "failed": HorizontalLayout {
+            alignment: end;
+            Text {
+                text: Tr.t("Gönderilemedi · Tekrar dene");
+                font-size: 12px;
+                color: Tema.danger;
+                TouchArea { mouse-cursor: pointer; clicked => { Sohbet.resend(msg.id); } }
+            }
+        }
+    }
+}
+
+// A round button with a drawing: the head's shield, people and ×, and the arrow that sends
+component RoundButton inherits Rectangle {
+    in property <string> glyph;
+    in property <string> label;
+    in property <bool> on;
+    in property <bool> filled;
+    in property <bool> disabled;
+    callback clicked;
+    width: 36px;
+    height: 36px;
+    border-radius: 18px;
+    background: root.filled ? (root.disabled ? Tema.fill-hover : ta.pressed ? Tema.accent-down : (ta.has-hover ? Tema.accent-hover : Tema.accent))
+        : root.on ? Tema.accent-soft : (ta.pressed ? Tema.fill-down : (ta.has-hover ? Tema.fill-hover : transparent));
+    animate background { duration: Tema.d(Tema.fast); }
+    accessible-role: button;
+    accessible-label: root.label;
+    Path {
+        width: 18px;
+        height: 18px;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        stroke: root.filled ? (root.disabled ? Tema.faint : Tema.ink-on-accent)
+            : root.on ? Tema.accent-text : (ta.has-hover ? Tema.text : Tema.muted);
+        stroke-width: 1.8px;
+        stroke-line-cap: round;
+        stroke-line-join: round;
+        // Lucide: shield-check, users, x, arrow-up, arrow-left
+        commands: root.glyph == "shield" ? "M 20 13 C 20 18 16.5 20.5 12.34 21.95 A 1 1 0 0 1 11.67 21.94 C 7.5 20.5 4 18 4 13 L 4 6 A 1 1 0 0 1 5 5 C 7 5 9.5 3.8 11.24 2.28 A 1.17 1.17 0 0 1 12.76 2.28 C 14.51 3.81 17 5 19 5 A 1 1 0 0 1 20 6 Z M 9 12 L 11 14 L 15 10"
+            : root.glyph == "people" ? "M 16 21 L 16 19 A 4 4 0 0 0 12 15 L 6 15 A 4 4 0 0 0 2 19 L 2 21 M 13 7 A 4 4 0 1 1 5 7 A 4 4 0 1 1 13 7 Z M 22 21 L 22 19 A 4 4 0 0 0 19 15.13 M 16 3.13 A 4 4 0 0 1 16 10.87"
+            : root.glyph == "send" ? "M 12 19 L 12 5 M 5 12 L 12 5 L 19 12"
+            : root.glyph == "back" ? "M 19 12 L 5 12 M 12 19 L 5 12 L 12 5"
+            : "M 18 6 L 6 18 M 6 6 L 18 18";
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        enabled: !root.disabled;
+        clicked => { root.clicked(); }
+        changed has-hover => {
+            if root.filled { return; }
+            if self.has-hover {
+                Ipucu.show(root.label, root.absolute-position.x + 18px, root.absolute-position.y + 16px);
+            } else {
+                Ipucu.hide(root.label);
+            }
+        }
+    }
+}
+
+// Who it is with, the safety code or the members, and the way out
+component ChatHead inherits Rectangle {
+    in property <bool> popup;
+    height: 72px;
+    HorizontalLayout {
+        padding-left: root.popup ? 20px : 12px;
+        padding-right: root.popup ? 16px : 12px;
+        spacing: 12px;
+        if !root.popup: VerticalLayout {
+            alignment: center;
+            RoundButton { glyph: "back"; label: Tr.t("Geri"); clicked => { Sohbet.close(); } }
+        }
+        VerticalLayout {
+            alignment: center;
+            Avatar {
+                width: 40px;
+                height: 40px;
+                who: Sohbet.group ? "" : Sohbet.title;
+                initials: Sohbet.initials;
+                square: Sohbet.group;
+                presence-shown: !Sohbet.group;
+                online: Sohbet.online;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 1px;
+            horizontal-stretch: 1;
+            Text { text: Sohbet.title; overflow: elide; font-family: Tema.display; font-size: Tema.lead-size; font-weight: 600; color: Tema.text; }
+            if Sohbet.subtitle != "": Text { text: Sohbet.subtitle; overflow: elide; font-size: Tema.small-size; color: Sohbet.online ? Tema.ok : Tema.muted; }
+        }
+        HorizontalLayout {
+            spacing: 4px;
+            if Sohbet.group && root.popup: VerticalLayout {
+                alignment: center;
+                RoundButton { glyph: "people"; label: Tr.t("Üyeler"); clicked => { Sohbet.members(); } }
+            }
+            // The safety code (PlatformService::safety_code)
+            if !Sohbet.group: VerticalLayout {
+                alignment: center;
+                RoundButton {
+                    glyph: "shield";
+                    label: Sohbet.show-code ? Tr.t("Mesajlar") : Tr.t("Güvenlik kodu");
+                    on: Sohbet.show-code;
+                    clicked => { Sohbet.show-code = !Sohbet.show-code; }
+                }
+            }
+            if root.popup: VerticalLayout {
+                alignment: center;
+                RoundButton { glyph: "x"; label: Tr.t("Kapat"); clicked => { Sohbet.close(); } }
+            }
+        }
+    }
+}
+
+// "Uçtan uca şifreli" with its lock; who can read, on hover
+component Encrypted inherits Rectangle {
+    property <string> why: Sohbet.group
+        ? Tr.t("Uçtan uca şifreli: mesajları yalnız grubun üyeleri okuyabilir, Oviora sunucusu bile göremez.")
+        : Tr.t1("Uçtan uca şifreli: mesajları yalnız sen ve %1 okuyabilir, Oviora sunucusu bile göremez.", Sohbet.title);
+    height: 26px;
+    row := HorizontalLayout {
+        x: (parent.width - self.width) / 2;
+        width: self.preferred-width;
+        spacing: 6px;
+        VerticalLayout {
+            alignment: center;
+            Path {
+                width: 12px;
+                height: 12px;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                stroke: Tema.faint;
+                stroke-width: 1.5px;
+                stroke-line-cap: round;
+                stroke-line-join: round;
+                commands: "M 5 11 L 19 11 A 2 2 0 0 1 21 13 L 21 20 A 2 2 0 0 1 19 22 L 5 22 A 2 2 0 0 1 3 20 L 3 13 A 2 2 0 0 1 5 11 Z M 7 11 L 7 7 A 5 5 0 0 1 17 7 L 17 11";
+            }
+        }
+        Text { text: Tr.t("Uçtan uca şifreli"); vertical-alignment: center; font-size: Tema.meta-size; color: Tema.faint; }
+    }
+    TouchArea {
+        x: row.x;
+        width: row.width;
+        changed has-hover => {
+            if self.has-hover {
+                Ipucu.show(root.why, self.absolute-position.x + self.width - 12px, self.absolute-position.y + 6px);
+            } else {
+                Ipucu.hide(root.why);
+            }
+        }
+    }
+}
+
+// The bubbles and the line to write in (ChatView.qml); with its own head in the stream menu, bare in the popup
+export component ChatPage inherits Rectangle {
+    in property <bool> popup;
+    // The room beside the messages: the bubbles and the line to write in end at the same edge
+    property <length> side: root.popup ? 20px : 16px;
+    clip: true;
+
+    // Bubble entrance for newly added messages (ChatView.qml: 320 ms OutCubic)
+    property <int> seen-fresh: Sohbet.fresh-seq;
+    property <duration> msg-at;
+    property <bool> msg-moving;
+    property <float> msg-t: !root.msg-moving || Tema.reduced ? 1 : Sahne.ease(clamp((Sahne.now - root.msg-at) / 320ms, 0, 1));
+    changed seen-fresh => {
+        if !Tema.reduced {
+            root.msg-at = Sahne.start();
+            root.msg-moving = true;
+        }
+    }
+    Timer {
+        interval: 350ms;
+        running: root.msg-moving;
+        triggered => {
+            if Sahne.now - root.msg-at >= 320ms {
+                root.msg-moving = false;
+            }
+        }
+    }
+
+    // First load of a conversation snaps to the bottom; subsequent arrivals glide smoothly (ChatView.qml)
+    property <int> seen-convo: Sohbet.convo-seq;
+    property <bool> snap-next: true;
+    property <bool> typing-on: Sohbet.typing != "";
+    changed seen-convo => {
+        root.snap-next = true;
+    }
+
+    VerticalLayout {
+        ChatHead { popup: root.popup; }
+        // A changed key: someone may be in between, or the friend set up a new device
+        if Sohbet.key-changed != "": HorizontalLayout {
+            padding-left: root.side;
+            padding-right: root.side;
+            padding-bottom: 8px;
+            Rectangle {
+                border-radius: Tema.radius-card;
+                background: #2B231F;
+                VerticalLayout {
+                    padding: 12px;
+                    Text {
+                        wrap: word-wrap;
+                        font-size: 13px;
+                        color: Tema.warm;
+                        text: Sohbet.group
+                            ? Tr.t1("Grupta %1 için güvenlik anahtarı değişti. Yeni bir cihaz kurmuş olabilir; emin olmak için güvenlik kodunu onunla birebir sohbetinizde karşılaştır.", Sohbet.key-changed)
+                            : Tr.t1("%1 için güvenlik anahtarı değişti. Yeni bir cihaz kurmuş olabilir; emin olmak için güvenlik kodunu onunla karşılaştır.", Sohbet.key-changed);
+                    }
+                }
+            }
+        }
+        if !Sohbet.show-code: Encrypted { }
+
+        if Sohbet.show-code: Rectangle {
+            vertical-stretch: 1;
+            VerticalLayout {
+                alignment: center;
+                padding: 32px;
+                spacing: 14px;
+                Text { horizontal-alignment: center; text: Tr.t("Güvenlik kodu"); font-family: Tema.display; font-size: Tema.head-size; font-weight: 600; color: Tema.text; }
+                Rectangle {
+                    border-radius: Tema.radius-panel;
+                    background: Tema.fill;
+                    height: code.preferred-height + 32px;
+                    code := Text {
+                        x: 20px;
+                        width: parent.width - 40px;
+                        height: parent.height;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                        wrap: word-wrap;
+                        text: Sohbet.safety-code != "" ? Sohbet.safety-code : "—";
+                        font-size: 20px;
+                        letter-spacing: 2px;
+                        color: Tema.accent-text;
+                    }
+                }
+                Text {
+                    horizontal-alignment: center;
+                    wrap: word-wrap;
+                    font-size: Tema.small-size;
+                    color: Tema.muted;
+                    text: Sohbet.safety-code != ""
+                        ? Tr.t1("Bu kod sende ve %1 tarafında aynıysa mesajlarınızı aranızdaki kimse okuyamaz. Kodu yüz yüze ya da telefonda karşılaştırın.", Sohbet.title)
+                        : Tr.t("Güvenlik kodu bu sürümde henüz gösterilemiyor.");
+                }
+                HorizontalLayout {
+                    alignment: center;
+                    spacing: 8px;
+                    TextButton { kind: "quiet"; text: Tr.t("Mesajlar"); clicked => { Sohbet.show-code = false; } }
+                    if Sohbet.safety-code != "": TextButton { kind: "primary"; text: Tr.t("Kodlar aynı, güven"); clicked => { Sohbet.trust(); } }
+                }
+            }
+        }
+
+        if !Sohbet.show-code: list-box := Rectangle {
+            vertical-stretch: 1;
+            property <bool> at-bottom: list.content-y <= min(0px, list.visible-height - list.content-height) + 48px;
+            property <bool> show-to-end: list.content-height > list.visible-height + 40px && !self.at-bottom;
+            property <bool> glide-moving;
+            property <duration> glide-at;
+            property <length> glide-from;
+            property <length> glide-to;
+            function glide-to-end() {
+                let target = min(0px, list.visible-height - list.content-height);
+                if Tema.reduced || root.snap-next || abs((target - list.content-y) / 1px) < 2 {
+                    self.glide-moving = false;
+                    root.snap-next = false;
+                    list.content-y = target;
+                    return;
+                }
+                self.glide-from = list.content-y;
+                self.glide-to = target;
+                self.glide-at = Sahne.start();
+                self.glide-moving = true;
+            }
+            Timer {
+                interval: 16ms;
+                running: list-box.glide-moving;
+                triggered => {
+                    let p = clamp((Sahne.now - list-box.glide-at) / 260ms, 0, 1);
+                    list.content-y = list-box.glide-from + (list-box.glide-to - list-box.glide-from) * Sahne.ease(p);
+                    if p >= 1 {
+                        list.content-y = list-box.glide-to;
+                        list-box.glide-moving = false;
+                    }
+                }
+            }
+            list := Flickable {
+                property <length> visible-height: self.height;
+                property <length> lane: min(self.width - 2 * root.side, 760px);
+                content-width: self.width;
+                content-height: column.height;
+                changed content-height => {
+                    if root.snap-next || list-box.at-bottom || Sohbet.last-mine {
+                        list-box.glide-to-end();
+                    }
+                }
+                // A short conversation stands at the bottom, over the line to write in
+                column := VerticalLayout {
+                    width: list.width;
+                    height: max(self.preferred-height, list.height);
+                    alignment: end;
+                    padding-top: 12px;
+                    padding-bottom: 10px;
+                    padding-left: (list.width - list.lane) / 2;
+                    padding-right: (list.width - list.lane) / 2;
+                    if Sohbet.rows.length == 0: Text {
+                        horizontal-alignment: center;
+                        text: Tr.t("Henüz mesaj yok. İlk mesajı sen yaz.");
+                        font-size: Tema.small-size;
+                        color: Tema.faint;
+                    }
+                    for r[i] in Sohbet.rows: Rectangle {
+                        height: r.kind == "day" ? 44px : b.height;
+                        if r.kind == "day": Rectangle {
+                            width: day.preferred-width + 22px;
+                            height: 24px;
+                            y: 14px;
+                            border-radius: 12px;
+                            background: Tema.fill.with-alpha(0.7);
+                            day := Text {
+                                text: Tr.t(r.text);
+                                font-size: Tema.meta-size;
+                                color: Tema.muted;
+                            }
+                        }
+                        b := Bubble {
+                            visible: r.kind == "msg";
+                            msg: r;
+                            lane: list.lane;
+                            width: parent.width;
+                            enter-t: root.msg-moving && Sohbet.fresh-from >= 0 && i >= Sohbet.fresh-from ? root.msg-t : 1;
+                        }
+                    }
+                    // "yazıyor…": three dots rising one after another in a pill (ChatView.qml footer)
+                    Rectangle {
+                        clip: true;
+                        height: root.typing-on ? 42px : 0px;
+                        animate height { duration: Tema.d(200ms); easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+                        HorizontalLayout {
+                            alignment: start;
+                            padding-top: 4px;
+                            Rectangle {
+                                width: typing-row.preferred-width + 26px;
+                                height: 34px;
+                                border-radius: 17px;
+                                background: Tema.fill;
+                                opacity: root.typing-on ? 1 : 0;
+                                animate opacity { duration: Tema.d(180ms); }
+                                typing-row := HorizontalLayout {
+                                    x: 13px;
+                                    width: self.preferred-width;
+                                    height: parent.height;
+                                    spacing: 8px;
+                                    HorizontalLayout {
+                                        spacing: 4px;
+                                        alignment: center;
+                                        for i in 3: VerticalLayout {
+                                            alignment: center;
+                                            Rectangle {
+                                                width: 7px;
+                                                height: 15px;
+                                                property <float> phase: root.typing-on && !Tema.reduced
+                                                    ? mod(animation-tick() / 1ms - i * 140 + 1000, 1000) : 999;
+                                                Rectangle {
+                                                    width: 7px;
+                                                    height: 7px;
+                                                    border-radius: 3.5px;
+                                                    background: Tema.muted;
+                                                    y: 6px - (parent.phase < 440 ? 4px * sin(parent.phase / 440 * 180deg) : 0px);
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Text {
+                                        text: Sohbet.typing;
+                                        vertical-alignment: center;
+                                        font-size: Tema.meta-size;
+                                        color: Tema.muted;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            ScrollLane {
+                x: parent.width - 16px;
+                height: parent.height;
+                viewport-height: list.content-height;
+                viewport-y: list.content-y;
+            }
+            // Scrolled up: round button back down (ChatView.qml toEnd)
+            Rectangle {
+                visible: self.opacity > 0.01;
+                opacity: list-box.show-to-end ? 1 : 0;
+                width: 40px;
+                height: 40px;
+                border-radius: 20px;
+                x: parent.width - self.width - 18px;
+                y: parent.height - self.height - (list-box.show-to-end ? 12px : -40px);
+                background: down-ta.has-hover ? Tema.fill-hover : Tema.fill;
+                animate opacity { duration: Tema.d(180ms); }
+                animate y { duration: Tema.d(Tema.enter); easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+                animate background { duration: Tema.d(Tema.fast); }
+                Path {
+                    width: 18px;
+                    height: 18px;
+                    x: 11px;
+                    y: 11px;
+                    viewbox-width: 24;
+                    viewbox-height: 24;
+                    stroke: Tema.text;
+                    stroke-width: 2px;
+                    stroke-line-cap: round;
+                    stroke-line-join: round;
+                    commands: "M 12 5 L 12 19 M 19 12 L 12 19 L 5 12";
+                }
+                down-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { list-box.glide-to-end(); }
+                }
+            }
+        }
+
+        // The composer
+        if !Sohbet.show-code: Rectangle {
+            height: clamp(input.preferred-height + 24px, 44px, 160px) + 28px;
+            animate height { duration: Tema.d(140ms); easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+            Rectangle {
+                x: root.side;
+                y: 8px;
+                width: parent.width - 2 * root.side;
+                height: parent.height - 28px;
+                border-radius: 22px;
+                background: input.has-focus ? Tema.fill-hover : Tema.fill;
+                animate background { duration: Tema.d(Tema.fast); }
+                input := TextInput {
+                    x: 18px;
+                    y: 12px;
+                    width: parent.width - 18px - 52px;
+                    height: parent.height - 24px;
+                    single-line: false;
+                    init => { self.focus(); }
+                    wrap: word-wrap;
+                    vertical-alignment: center;
+                    font-size: Tema.body-size;
+                    color: Tema.text;
+                    enabled: Sohbet.ready;
+                    text <=> Sohbet.draft;
+                    edited => { Sohbet.typed(); }
+                    selection-background-color: Tema.accent;
+                    key-pressed(event) => {
+                        // Enter sends, Shift+Enter a new line (Ctrl+Enter does nothing, as in ChatView.qml)
+                        if event.text == Key.Return && !event.modifiers.shift {
+                            if !event.modifiers.control && self.text != "" { Sohbet.send(self.text); }
+                            return accept;
+                        }
+                        reject
+                    }
+                }
+                if input.text == "": Text {
+                    x: 18px;
+                    height: parent.height;
+                    vertical-alignment: center;
+                    text: Sohbet.ready ? Tr.t("Mesaj yaz") : Tr.t("Mesajlaşma hazırlanıyor…");
+                    font-size: Tema.body-size;
+                    color: Tema.faint;
+                }
+                RoundButton {
+                    x: parent.width - self.width - 4px;
+                    y: parent.height - self.height - 4px;
+                    glyph: "send";
+                    filled: true;
+                    label: Tr.t("Gönder");
+                    disabled: !Sohbet.ready || Sohbet.draft == "";
+                    clicked => { Sohbet.send(Sohbet.draft); }
+                }
+            }
+        }
+    }
+}
+
+// The home's chat window (OvioraHome.qml chatPopup) over the dimmed page; a click beside it closes it
+export component ChatPopup inherits Modal {
+    dismissed => { Sohbet.close(); }
+    Rectangle {
+        width: min(600px, root.width - 64px);
+        height: min(clamp(root.height * 0.82, 640px, 860px), root.height - 64px);
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2 + (1 - root.t) * 8px;
+        opacity: root.strength;
+        border-radius: Tema.radius-panel;
+        background: Tema.surface;
+        clip: true;
+        TouchArea { }
+        ChatPage { popup: true; }
+    }
+}

@@ -306,6 +306,8 @@ void EngineController::run(HWND window,std::wstring path,PlayerOptions options,s
             wchar_t testSlots[16]{};unsigned commandSlots=16;
             if(GetEnvironmentVariableW(L"OVIORA_TEST_COMMAND_SLOTS",testSlots,16))commandSlots=std::clamp(unsigned(_wtoi(testSlots)),6u,24u);
             if(!gpu->initialize(commandSlots)){status(L"D3D12初始化失败，请查看诊断",true);break;}
+            FgPreparation fgPreparation; // before the graph's end: joined while the device is alive
+            fgPreparation.warm(options.snapshot(),ctx,runtime::localRuntimeDirectory().wstring());
             auto ext=std::filesystem::path(path).extension().wstring();for(auto& c:ext)c=towlower(c);
             const bool isImage=!media::networkMediaInput(path)&&(ext==L".png"||ext==L".jpg"||ext==L".jpeg");
             sink::RgbaImage image;
@@ -647,6 +649,17 @@ void EngineController::run(HWND window,std::wstring path,PlayerOptions options,s
                 oviora::log::info("settings",std::format("xess capability: active={} maxInterpolatedFrames={} unlockApplied={} (active context only)",presenter.xessActive(),xessMaxInterpolatedFramesCap_,xessState.applied));
                 if(fsrMaxGeneratedFramesCap_>0)oviora::log::info("settings",std::format("fsr capability: generatedPerPresent={} => maxMultiplier={}",fsrMaxGeneratedFramesCap_,fsrMaxGeneratedFramesCap_+1));
             };
+            // NGX takes seconds to start (RTX 40 series): until then the stream runs without its effects, and the live
+            // settings switch below brings them. The picture does not wait for them.
+            const bool effectsLater=!isImage&&ngx::NgxStart::requested(ctx.adapter().vendorId,ctx.adapter().deviceId)&&
+                !fgPreparation.ready(options.settings.revision,[&]{return gd;},ctx,coreCache);
+            if(effectsLater){
+                auto plain=options.snapshot();disableFailedBackend(plain,FailedBackend::NgxCore);--plain.revision;
+                options=PlayerOptions::from(plain,options.nodeOrder);
+                describeStages(stageRequest(options),options.snapshot(),gd);
+                gd.hdrOutput=options.settings.useHdrPreview(gd.hdrInput,displayHdrActive());
+                oviora::log::info("ngx-start","event=effects-later the stream opens without its NGX effects");
+            }
             const auto initialRequested=options.snapshot();
             const bool previewInitialized=initializePreview(gd,options);
             if(stop_)break;
@@ -666,7 +679,7 @@ void EngineController::run(HWND window,std::wstring path,PlayerOptions options,s
                 if(!nvidiaAdapter&&nvidiaOnlyStagesRequested(options.nr,options.sr,options.fg,options.settings,amdNrAdapter))snapshot_.backendWarning=L"当前 GPU 不支持所选 NVIDIA 增强";
                 if(graph->xessEnabled()&&!presenter.xessActive())snapshot_.backendWarning=L"XeSS 初始化失败；当前为普通呈现";
             }
-            {std::lock_guard lock(mutex_);snapshot_.duration=duration;snapshot_.nominalSourceFps=isImage?0:activeSource->info().averageFps;snapshot_.running=true;snapshot_.transport=TransportState::Playing;snapshot_.image=isImage;snapshot_.capture=isCapture;snapshot_.applied=options.snapshot();snapshot_.desired=desired_;}
+            {std::lock_guard lock(mutex_);snapshot_.duration=duration;snapshot_.nominalSourceFps=isImage?0:activeSource->info().averageFps;snapshot_.running=true;snapshot_.transport=TransportState::Playing;snapshot_.image=isImage;snapshot_.capture=isCapture;snapshot_.applied=options.snapshot();snapshot_.desired=desired_;if(effectsLater)snapshot_.applying=true;}
             status(isImage?L"图片已增强，可保存PNG/JPEG":std::format(L"{} | 输入 {}×{} / 底图 {}×{} / NR {}×{} / 光流 {}×{} / FG与输出 {}×{} | {}",isRemote?L"PS5 串流":isCapture?L"实时采集":L"播放",width,height,gd.workWidth,gd.workHeight,gd.nrWidth,gd.nrHeight,gd.flowWidth,gd.flowHeight,gd.workWidth,gd.workHeight,gd.nrBeforeSr?L"低延迟 · NR先行后超分":gd.nrWidth<gd.workWidth?L"实时内部处理并回填":L"原生NR（性能成本较高）"));
             pipeline::EnhanceGraph::FrameOutputs out;bool reset=true,hasOutput=false,audioRebuffering=false,seekPreviewPending=false;
             // Oviora: subtitle region copies of the processed real frames (SubtitleTap.h); never waits.
@@ -881,6 +894,9 @@ void EngineController::run(HWND window,std::wstring path,PlayerOptions options,s
             uint32_t testArrivalSeed=7;int64_t testCardStart=0;double testCardFirstPtsMs=0;
             const unsigned testReplayDropEvery=[]{wchar_t value[16]{};return GetEnvironmentVariableW(L"OVIORA_TEST_REPLAY_DROP_EVERY",value,16)?unsigned(std::clamp(_wtoi(value),0,120)):0u;}();
             bool testReplayDropPending=false;
+#ifdef OVIORA_ENABLE_REMOTEPLAY
+            bool remoteHalfRate=false;
+#endif
             int64_t nextFgAdmissionLog=0,nextFgRejectionLog=0;
             uint64_t fgAdmittedPairs=0,fgRejectedPairs=0,fgReducedPairs=0;int64_t nextFgReducedLog=0;
             std::atomic<uint64_t> historyResets=0,presentationDrains=0,presentationCompletedReal=0,presentationSkippedGenerated=0,presentationCancelledJobs=0;
@@ -1349,6 +1365,13 @@ void EngineController::run(HWND window,std::wstring path,PlayerOptions options,s
                     std::lock_guard lock(mutex_);snapshot_.applied=options.snapshot();snapshot_.applying=desired_!=snapshot_.applied;
                     oviora::log::info("settings",std::format("Audio applied videoRevision={} mode={} offsetMs={} (video history retained)",requested.revision,unsigned(requested.audioSync),requested.audioOffsetMs));
                 }
+                // A frame generation setup not proven yet, or NGX not started: the running graph goes on until it is there
+                if(requested.revision!=options.settings.revision&&!isImage&&!fgPreparation.ready(requested.revision,[&]{
+                       auto next=PlayerOptions::from(requested,requestedOrder);auto desc=gd;
+                       describeStages(stageRequest(next),next.snapshot(),desc);
+                       desc.hdrOutput=requested.useHdrPreview(desc.hdrInput,displayHdrActive());return desc;},ctx,coreCache)){
+                    requested=options.snapshot();requestedOrder=options.nodeOrder;
+                }
                 const auto previous=options.snapshot();const auto previousDesc=gd;const auto previousOrder=options.nodeOrder;bool transaction=false;
                 if(requested.revision!=previous.revision){
                     holdFileAudio();
@@ -1412,9 +1435,10 @@ void EngineController::run(HWND window,std::wstring path,PlayerOptions options,s
                     if(accepted&&rebuild){
                         if(!presenter.prepareGraphChange()){finishReset(diagnostics::ResetOutcome::Failed);status(L"设置切换呈现排空失败，已停止",true);break;}
                         bool reused=false;
-                        const bool mayRetain=recentCacheAllowed&&!isCapture&&!isImage&&
-                            RecentGraphCache::eligible(gd)&&RecentGraphCache::effectsOff(nextDesc);
-                        if(mayRetain&&recentGraphCache.retain(graph,RecentGraphCache::key(previous,previousOrder,gd),graphBytes)){
+                        const bool retainFg=RecentGraphCache::eligibleFg(gd);
+                        const bool mayRetain=recentCacheAllowed&&(!isCapture||retainFg)&&!isImage&&
+                            (retainFg||RecentGraphCache::eligible(gd))&&RecentGraphCache::effectsOff(nextDesc);
+                        if(mayRetain&&recentGraphCache.retain(graph,RecentGraphCache::key(previous,previousOrder,gd),graphBytes,retainFg)){
                             graph=std::make_unique<pipeline::EnhanceGraph>(ctx,ring,nullptr);
                             graphBytes=0;
                         }else{
@@ -1729,6 +1753,10 @@ void EngineController::run(HWND window,std::wstring path,PlayerOptions options,s
                 if(!isImage&&!isCapture&&seekSeconds_>=0)continue;
                 const bool halfRate=isCapture&&options.settings.content==ContentRate::Capture60To30&&
                     CaptureHalfRate::supported(activeSource->info().averageFps);
+#ifdef OVIORA_ENABLE_REMOTEPLAY
+                // What this rate leaves out on purpose is no missed frame (the statistics' count)
+                if(remote&&halfRate!=remoteHalfRate){remoteHalfRate=halfRate;remote->everySecond(halfRate);}
+#endif
                 const bool dedupActive=isCapture&&!isImage&&!legacyCadence&&dedupContent(options.settings.content);
                 const int64_t driverPts100ns=pkt.pts.isUnknown()?0:pkt.pts.to100ns();
                 const auto capturePeriod=liveSourceInterval100ns(pipeline::Rational::unknown(),activeSource->info().averageFps);

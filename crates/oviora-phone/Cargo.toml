@@ -1,0 +1,26 @@
+[package]
+name = "oviora-phone"
+description = "The translated subtitle on a phone: the small home-network server the phone app and the phone web page talk to"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+# Only the platform.ini reader/writer and the DPAPI sealing (no networking)
+oviora-platform = { path = "../oviora-platform", default-features = false }
+base64 = "0.23.1"
+getrandom = "0.4.4"
+serde_json = "1"
+# The finder's UDP port is shared with another running copy (SO_REUSEADDR before bind); tokio already uses it
+socket2 = "0.6"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "sync", "io-util"] }
+
+[target.'cfg(windows)'.dependencies]
+# This PC's name and home network address (net.rs, the one module with unsafe code)
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_NetworkManagement_Ndis",
+    "Win32_Networking_WinSock",
+] }

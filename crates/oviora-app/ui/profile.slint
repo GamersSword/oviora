@@ -1,0 +1,229 @@
+// Hesap ayarları: the profile picture and the password; cutting the picture and the new password are windows of their own.
+import { Tema, Tr } from "theme.slint";
+import { Avatar, Field } from "widgets.slint";
+import { Modal, Presence } from "modal.slint";
+import { Prefs } from "settings-bridge.slint";
+import { PillButton, SettingRow, SettingsCard, ValueSlider } from "settings-controls.slint";
+import { Profil } from "profile-bridge.slint";
+import { Live } from "live.slint";
+
+export { Profil }
+
+// The first card of the account page
+export component ProfileCard inherits SettingsCard {
+    property <bool> hidden: Prefs.get-bool(Prefs.rev, "streamerMode", false);
+    title: hidden ? "•••" : Prefs.user;
+    description: Tr.t("Oviora hesabınla giriş yaptın. Arkadaşların seni bu adla bulur.");
+    if Profil.supported: VerticalLayout {
+        Rectangle { height: 1px; background: Tema.line; }
+        HorizontalLayout {
+            padding-top: 16px;
+            padding-bottom: 16px;
+            spacing: 20px;
+            VerticalLayout {
+                alignment: center;
+                Avatar { width: 72px; height: 72px; who: Prefs.user; initials: Live.user-initial; text-size: 26px; }
+            }
+            VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 1;
+                spacing: 4px;
+                Text { text: Tr.t("Profil fotoğrafı"); font-size: 16px; font-weight: 500; color: Tema.text; }
+                Text {
+                    text: Profil.problem != "" ? Profil.problem
+                        : hidden ? Tr.t("Yayıncı modu açık; fotoğraflar gizli")
+                        : Profil.from-psn ? Tr.t("PSN hesabındaki fotoğraf. Arkadaşların ve gruplarındakiler görür")
+                        : Tr.t("Arkadaşların ve gruplarındakiler görür. JPG, PNG ya da WebP");
+                    wrap: word-wrap;
+                    font-size: Tema.small-size;
+                    color: Profil.problem != "" ? Tema.danger : Tema.muted;
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                HorizontalLayout {
+                    spacing: 8px;
+                    if Profil.has-picture: PillButton { text: Tr.t("Kaldır"); enabled: !Profil.busy; clicked => { Profil.remove(); } }
+                    if Profil.psn-possible && !Profil.from-psn: PillButton { text: Tr.t("PSN'dekini kullan"); enabled: !Profil.busy; clicked => { Profil.use-psn(); } }
+                    PillButton {
+                        kind: Profil.has-picture ? "secondary" : "primary";
+                        text: Profil.has-picture ? Tr.t("Değiştir") : Tr.t("Fotoğraf seç");
+                        enabled: !Profil.busy;
+                        clicked => { Profil.choose(); }
+                    }
+                }
+            }
+        }
+    }
+    SettingRow {
+        title: Tr.t("Şifre");
+        help: Tr.t("Değişince diğer cihazlarındaki girişler kapanır");
+        PillButton { text: Tr.t("Şifreyi değiştir"); clicked => { Profil.open-password(); } }
+    }
+    SettingRow {
+        title: Tr.t("Hesaptan çık");
+        help: Tr.t("Bu bilgisayardaki giriş kapanır; ayarların yerinde kalır");
+        PillButton {
+            text: Tr.t("Çıkış yap");
+            enabled: Prefs.session-idle;
+            clicked => { Prefs.action("confirm:logout"); }
+        }
+    }
+}
+
+component Card inherits Rectangle {
+    in property <float> strength;
+    height: inner.preferred-height;
+    opacity: root.strength;
+    border-radius: Tema.radius-panel;
+    background: Tema.surface;
+    TouchArea { }
+    inner := VerticalLayout {
+        padding: 24px;
+        spacing: 16px;
+        @children
+    }
+}
+
+component Head inherits Text {
+    wrap: word-wrap;
+    font-family: Tema.display;
+    font-size: 20px;
+    font-weight: 600;
+    color: Tema.text;
+}
+
+component CropDialog inherits Modal {
+    dismissed => { if !Profil.crop-busy { Profil.crop-open = false; } }
+    Card {
+        width: min(400px, parent.width - 64px);
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2 + (1 - root.t) * 8px;
+        strength: root.strength;
+        Head { text: Tr.t("Fotoğrafı ayarla"); }
+        Text {
+            text: Tr.t("Sürükleyerek yerleştir, tekerlekle ya da çubukla yakınlaştır");
+            wrap: word-wrap;
+            font-size: Tema.body-size;
+            color: Tema.muted;
+        }
+        HorizontalLayout {
+            alignment: center;
+            square := Rectangle {
+                width: 300px;
+                height: 300px;
+                Image { width: 100%; height: 100%; source: Profil.crop-picture; image-fit: fill; }
+                TouchArea {
+                    property <length> last-x;
+                    property <length> last-y;
+                    mouse-cursor: self.pressed ? grabbing : grab;
+                    pointer-event(e) => {
+                        if e.kind == PointerEventKind.down {
+                            self.last-x = self.mouse-x;
+                            self.last-y = self.mouse-y;
+                        }
+                    }
+                    moved => {
+                        Profil.crop-moved((self.mouse-x - self.last-x) / square.width, (self.mouse-y - self.last-y) / square.height);
+                        self.last-x = self.mouse-x;
+                        self.last-y = self.mouse-y;
+                    }
+                    scroll-event(e) => {
+                        Profil.crop-zoomed(clamp(Profil.crop-zoom * (e.delta-y > 0 ? 1.12 : 1 / 1.12), 1, 5));
+                        accept
+                    }
+                }
+            }
+        }
+        HorizontalLayout {
+            alignment: center;
+            ValueSlider {
+                width: 300px;
+                minimum: 100;
+                maximum: 500;
+                step: 1;
+                value: Profil.crop-zoom * 100;
+                value-text: Tr.pct(round(Profil.crop-zoom * 100));
+                value-width: 64px;
+                moved(v) => { Profil.crop-zoomed(v / 100); }
+            }
+        }
+        if Profil.crop-problem != "": Text { text: Profil.crop-problem; wrap: word-wrap; font-size: Tema.small-size; color: Tema.danger; }
+        HorizontalLayout {
+            alignment: end;
+            spacing: 8px;
+            PillButton { text: Tr.t("Vazgeç"); enabled: !Profil.crop-busy; clicked => { Profil.crop-open = false; } }
+            PillButton {
+                kind: "primary";
+                enabled: !Profil.crop-busy;
+                text: Profil.crop-busy ? Tr.t("Kaydediliyor…") : Tr.t("Kaydet");
+                clicked => { Profil.crop-save(); }
+            }
+        }
+    }
+}
+
+component PasswordDialog inherits Modal {
+    dismissed => { if !Profil.password-busy { Profil.password-open = false; } }
+    init => { old.focus(); }
+    Card {
+        width: min(460px, parent.width - 64px);
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2 + (1 - root.t) * 8px;
+        strength: root.strength;
+        Head { text: Tr.t("Şifreyi değiştir"); }
+        Text {
+            text: Tr.t("Yeni şifren en az 6 karakter olsun. Bu bilgisayardaki girişin açık kalır, diğer cihazlarda yeniden giriş yaparsın.");
+            wrap: word-wrap;
+            font-size: Tema.body-size;
+            color: Tema.muted;
+        }
+        VerticalLayout {
+            spacing: 10px;
+            old := Field {
+                password: true;
+                placeholder: Tr.t("Şu anki şifren");
+                enabled: !Profil.password-busy;
+                invalid: Profil.password-field == 1;
+                text <=> Profil.password-old;
+                accepted => { new.focus(); }
+            }
+            new := Field {
+                password: true;
+                placeholder: Tr.t("Yeni şifre");
+                enabled: !Profil.password-busy;
+                invalid: Profil.password-field == 2;
+                text <=> Profil.password-new;
+                accepted => { again.focus(); }
+            }
+            again := Field {
+                password: true;
+                placeholder: Tr.t("Yeni şifre (yeniden)");
+                enabled: !Profil.password-busy;
+                invalid: Profil.password-field == 3;
+                text <=> Profil.password-again;
+                accepted => { Profil.password-save(); }
+            }
+        }
+        if Profil.password-problem != "": Text { text: Profil.password-problem; wrap: word-wrap; font-size: Tema.small-size; color: Tema.danger; }
+        HorizontalLayout {
+            alignment: end;
+            spacing: 8px;
+            PillButton { text: Tr.t("Vazgeç"); enabled: !Profil.password-busy; clicked => { Profil.password-open = false; } }
+            PillButton {
+                kind: "primary";
+                enabled: !Profil.password-busy && Profil.password-old != "" && Profil.password-new != "" && Profil.password-again != "";
+                text: Profil.password-busy ? Tr.t("Değiştiriliyor…") : Tr.t("Değiştir");
+                clicked => { Profil.password-save(); }
+            }
+        }
+    }
+}
+
+// Over the settings
+export component ProfileDialogs inherits Rectangle {
+    crop := Presence { want: Profil.crop-open; }
+    if crop.shown: CropDialog { leaving: crop.leaving; }
+    password := Presence { want: Profil.password-open; }
+    if password.shown: PasswordDialog { leaving: password.leaving; }
+}

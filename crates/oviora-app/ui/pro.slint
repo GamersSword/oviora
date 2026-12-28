@@ -1,0 +1,656 @@
+// The Pro panel: the stream menu's picture/sound inspector (port of qml/Oviora/ProPage.qml and its panels).
+// Tabs Kalite / Kare üretimi / Renk / Ses / Ekran, each a list of accordion cards. The cards and rows are
+// built by src/pro.rs from the engine's settings JSON, so this file only draws them: every edit goes back
+// through ProState.edited(key, value) and pro.rs turns it into a settings / presentation patch.
+// Embed with `ProPanel {}`; the window that embeds it must export ProState so pro.rs can bind it.
+import { Tema, Tr } from "theme.slint";
+import { ProSwitch, ProSeg, ProSlider, ProSelect, ProButton, ProCheck } from "pro-controls.slint";
+import { ScrollView } from "std-widgets.slint";
+import { InputField } from "settings-controls.slint";
+import { Sahne } from "motion.slint";
+import { Modal, Presence } from "modal.slint";
+
+// One row of a card. kind: "toggle" (value 0/1), "seg" / "select" (index into options), "slider"
+// (value in minimum..maximum on step, text = shown value), "header" (a group title), "note", "warn".
+export struct ProRow {
+    kind: string,
+    key: string,
+    label: string,
+    hint: string,
+    options: [string],
+    index: int,
+    value: float,
+    minimum: float,
+    maximum: float,
+    step: float,
+    default-value: float,
+    text: string,
+    enabled: bool,
+}
+
+export struct ProCard {
+    id: string,
+    title: string,
+    about: string,
+    summary: string,
+    switchable: bool,
+    on: bool,
+    switch-enabled: bool,
+    // An NR layer that can go: there are others
+    removable: bool,
+    open: bool,
+    hue: color,
+    rows: [ProRow],
+}
+
+export struct ProPreset {
+    name: string,
+    note: string,
+    builtin: bool,
+    is-default: bool,
+}
+
+export global ProState {
+    in-out property <int> tab;
+    // Kare üretimi for the quick page: on, and its method or why it is not there yet
+    in property <bool> fg-on;
+    in property <string> fg-line;
+    in property <[string]> tabs: [Tr.t("画质"), Tr.t("补帧"), Tr.t("色彩"), Tr.t("声音"), Tr.t("显示")];
+    in property <[ProCard]> cards;
+    in property <string> notice;
+    in property <bool> notice-warn;
+    in property <[ProPreset]> presets;
+    in property <[string]> preset-names;
+    in property <bool> presets-available;
+    // 0 none, 1 save, 2 manage
+    in-out property <int> dialog;
+    in property <string> save-status;
+    in property <bool> save-status-warn;
+    in-out property <string> save-name;
+    in-out property <string> save-note;
+    in-out property <bool> save-chain: true;
+    in-out property <bool> save-color: true;
+    in-out property <bool> save-fg: true;
+    in-out property <bool> save-audio: false;
+    in-out property <bool> save-flow: true;
+    callback tab-picked(int);
+    callback card-switched(string, bool);
+    callback card-removed(string);
+    callback card-opened(string, bool);
+    callback edited(string, float);
+    callback reset-page();
+    callback refresh();
+    callback poll();
+    callback save-name-edited(string);
+    callback preset-apply(int);
+    callback preset-save();
+    callback preset-erase(int);
+}
+
+component RowView inherits VerticalLayout {
+    in property <ProRow> item;
+    padding-top: 5px;
+    padding-bottom: 5px;
+    spacing: 6px;
+    if root.item.kind == "header": VerticalLayout {
+        padding-top: 8px;
+        Text {
+            text: root.item.label;
+            font-size: Tema.small-size;
+            font-weight: 600;
+            color: Tema.accent-text;
+        }
+    }
+    if root.item.kind == "note" || root.item.kind == "warn": Rectangle {
+        background: root.item.kind == "warn" ? #FFB86B1F : transparent;
+        border-radius: 7px;
+        HorizontalLayout {
+            padding: root.item.kind == "warn" ? 8px : 0px;
+            Text {
+                text: root.item.label;
+                wrap: word-wrap;
+                font-size: Tema.meta-size;
+                color: root.item.kind == "warn" ? Tema.warm : Tema.faint;
+            }
+        }
+    }
+    if root.item.kind == "toggle" || root.item.kind == "seg" || root.item.kind == "select" || root.item.kind == "slider": HorizontalLayout {
+        spacing: 8px;
+        // The controls dim themselves; only the texts are dimmed here
+        Text {
+            opacity: root.item.enabled ? 1 : 0.5;
+            text: root.item.label;
+            vertical-alignment: center;
+            font-size: Tema.small-size;
+            color: Tema.text;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        if root.item.kind == "slider": Text {
+            opacity: root.item.enabled ? 1 : 0.5;
+            text: root.item.text;
+            vertical-alignment: center;
+            horizontal-alignment: right;
+            font-size: Tema.small-size;
+            font-weight: 500;
+            color: Tema.text;
+        }
+        if root.item.kind == "toggle": ProSwitch {
+            checked: root.item.value > 0.5;
+            enabled: root.item.enabled;
+            toggled(on) => { ProState.edited(root.item.key, on ? 1 : 0); }
+        }
+    }
+    if root.item.kind == "seg": ProSeg {
+        model: root.item.options;
+        current-index: root.item.index;
+        enabled: root.item.enabled;
+        activated(i) => { ProState.edited(root.item.key, i); }
+    }
+    if root.item.kind == "select": ProSelect {
+        model: root.item.options;
+        current-index: root.item.index;
+        enabled: root.item.enabled;
+        activated(i) => { ProState.edited(root.item.key, i); }
+    }
+    if root.item.kind == "slider": ProSlider {
+        minimum: root.item.minimum;
+        maximum: root.item.maximum;
+        step: root.item.step;
+        value: root.item.value;
+        enabled: root.item.enabled;
+        moved(v) => { ProState.edited(root.item.key, v); }
+        reset => { ProState.edited(root.item.key, root.item.default-value); }
+    }
+    if root.item.kind == "button": HorizontalLayout {
+        alignment: end;
+        ProButton {
+            text: root.item.label;
+            enabled: root.item.enabled;
+            clicked => { ProState.edited(root.item.key, 1); }
+        }
+    }
+    // Buttons side by side; `edited` tells which
+    if root.item.kind == "actions": HorizontalLayout {
+        alignment: end;
+        spacing: 6px;
+        for label[i] in root.item.options: ProButton {
+            text: label;
+            enabled: root.item.enabled;
+            clicked => { ProState.edited(root.item.key, i); }
+        }
+    }
+    if root.item.hint != "" && root.item.kind != "note" && root.item.kind != "warn": Text {
+        text: root.item.hint;
+        wrap: word-wrap;
+        font-size: Tema.meta-size;
+        color: Tema.faint;
+    }
+}
+
+component CardView inherits Rectangle {
+    in property <ProCard> card;
+    in property <float> enter-t: 1;
+    property <bool> has-body: root.card.about != "" || root.card.rows.length > 0;
+    property <length> remove-w: 60px;
+    preferred-height: shell.preferred-height;
+    min-height: shell.min-height;
+
+    shell := Rectangle {
+        y: (1 - root.enter-t) * 10px;
+        opacity: root.enter-t;
+        width: parent.width;
+        height: card-col.preferred-height;
+        background: Tema.surface2;
+        border-radius: Tema.radius-card;
+        clip: true;
+
+        card-col := VerticalLayout {
+            padding: 12px;
+            spacing: 0px;
+            // The head: what it is and does now, its switch, the arrow
+            head := HorizontalLayout {
+                spacing: 10px;
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 6px;
+                        height: 6px;
+                        border-radius: 3px;
+                        background: root.card.hue;
+                    }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 2px;
+                    Text {
+                        text: root.card.title;
+                        font-size: 15px;
+                        font-weight: 600;
+                        color: Tema.text;
+                        wrap: word-wrap;
+                    }
+                    Text {
+                        text: root.card.summary;
+                        font-size: Tema.meta-size;
+                        color: Tema.muted;
+                        wrap: word-wrap;
+                    }
+                }
+                if root.card.removable: VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: remove-label.preferred-width + 20px;
+                        height: 28px;
+                        border-radius: 14px;
+                        background: remove-ta.has-hover ? Tema.danger.with-alpha(0.16) : transparent;
+                        init => { root.remove-w = self.width + 10px; }
+                        remove-label := Text {
+                            text: Tr.t("Sil");
+                            font-size: Tema.small-size;
+                            font-weight: 500;
+                            color: Tema.danger;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                        remove-ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { ProState.card-removed(root.card.id); }
+                        }
+                    }
+                }
+                if root.card.switchable: VerticalLayout {
+                    alignment: center;
+                    ProSwitch {
+                        checked: root.card.on;
+                        enabled: root.card.switch-enabled;
+                        toggled(on) => { ProState.card-switched(root.card.id, on); }
+                    }
+                }
+                if root.card.rows.length > 0: VerticalLayout {
+                    alignment: center;
+                    // Drawn: the font has no arrow
+                    Path {
+                        width: 12px;
+                        height: 12px;
+                        viewbox-width: 10;
+                        viewbox-height: 10;
+                        stroke: head-ta.has-hover ? Tema.text : Tema.muted;
+                        stroke-width: 1.6px;
+                        stroke-line-cap: round;
+                        stroke-line-join: round;
+                        commands: root.card.open ? "M1,3L5,7L9,3" : "M3,1L7,5L3,9";
+                    }
+                }
+            }
+            if root.has-body: Rectangle {
+                height: root.card.open ? 13px : 0px;
+                clip: true;
+                opacity: root.card.open ? 1 : 0;
+                animate height { duration: Tema.d(240ms); easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+                animate opacity { duration: Tema.d(200ms); }
+                Rectangle { y: 12px; height: 1px; background: Tema.line; }
+            }
+            // VAccordion.qml body: height 240 ms ease-out, opacity 200 ms, y -6 px -> 0
+            if root.has-body: Rectangle {
+                clip: true;
+                height: root.card.open ? body-inner.preferred-height : 0px;
+                animate height { duration: Tema.d(240ms); easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+                body-inner := VerticalLayout {
+                    y: root.card.open ? 0px : -6px;
+                    opacity: root.card.open ? 1 : 0;
+                    width: parent.width;
+                    height: self.preferred-height;
+                    padding-top: 10px;
+                    spacing: 2px;
+                    animate y { duration: Tema.d(240ms); easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+                    animate opacity { duration: Tema.d(200ms); }
+                    if root.card.about != "": Text {
+                        text: root.card.about;
+                        wrap: word-wrap;
+                        font-size: Tema.meta-size;
+                        color: Tema.faint;
+                    }
+                    for r in root.card.rows: RowView {
+                        item: r;
+                    }
+                }
+            }
+        }
+        // The header opens / closes the card (the switch, "Sil" and the rows have their own areas on top)
+        head-ta := TouchArea {
+            // Without an x it was centred, and lay over the switch
+            x: 0px;
+            y: 0px;
+            height: head.preferred-height + 20px;
+            width: (root.card.switchable ? shell.width - 88px : shell.width) - (root.card.removable ? remove-w : 0px);
+            enabled: root.has-body;
+            mouse-cursor: pointer;
+            clicked => { ProState.card-opened(root.card.id, !root.card.open); }
+        }
+        if root.card.switchable && root.card.rows.length > 0: TouchArea {
+            x: shell.width - 34px;
+            y: 0px;
+            width: 34px;
+            height: head.preferred-height + 20px;
+            mouse-cursor: pointer;
+            clicked => { ProState.card-opened(root.card.id, !root.card.open); }
+        }
+    }
+}
+
+component SaveDialog inherits Modal {
+    dim: 0.85;
+    Rectangle {
+        x: 12px;
+        y: 12px + (1 - root.t) * 8px;
+        opacity: root.strength;
+        width: parent.width - 24px;
+        height: col.preferred-height;
+        background: Tema.surface;
+        border-radius: Tema.radius-panel;
+        col := VerticalLayout {
+            padding: 14px;
+            spacing: 8px;
+            Text {
+                text: Tr.t("另存为预设");
+                font-size: Tema.head-size - 4px;
+                font-weight: 600;
+                color: Tema.text;
+            }
+            Text {
+                text: Tr.t("应用时只覆盖勾选的部分");
+                font-size: Tema.meta-size;
+                color: Tema.muted;
+                wrap: word-wrap;
+            }
+            Text {
+                text: Tr.t("预设名称");
+                font-size: Tema.meta-size;
+                color: Tema.faint;
+            }
+            InputField {
+                placeholder: Tr.t("例如：夜间游戏");
+                pad: 12px;
+                text <=> ProState.save-name;
+                edited => { ProState.save-name-edited(ProState.save-name); }
+            }
+            Text {
+                text: ProState.save-status;
+                font-size: 11px;
+                color: ProState.save-status-warn ? Tema.danger : Tema.ok;
+                wrap: word-wrap;
+            }
+            Text {
+                text: Tr.t("将保存的内容 · 当前正在使用的设置");
+                font-size: Tema.meta-size;
+                color: Tema.faint;
+            }
+            ProCheck {
+                text: Tr.t("效果链");
+                checked: ProState.save-chain;
+                toggled(v) => { ProState.save-chain = v; }
+            }
+            ProCheck {
+                text: Tr.t("调色参数");
+                checked: ProState.save-color;
+                toggled(v) => { ProState.save-color = v; }
+            }
+            ProCheck {
+                text: Tr.t("补帧");
+                checked: ProState.save-fg;
+                toggled(v) => { ProState.save-fg = v; }
+            }
+            ProCheck {
+                text: Tr.t("光流 · 运动估算");
+                checked: ProState.save-flow;
+                toggled(v) => { ProState.save-flow = v; }
+            }
+            ProCheck {
+                text: Tr.t("声音同步");
+                checked: ProState.save-audio;
+                toggled(v) => { ProState.save-audio = v; }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: end;
+                ProButton {
+                    text: Tr.t("Vazgeç");
+                    clicked => { ProState.dialog = 0; }
+                }
+                ProButton {
+                    text: Tr.t("保存预设");
+                    primary: true;
+                    clicked => { ProState.preset-save(); }
+                }
+            }
+        }
+    }
+}
+
+component ManageDialog inherits Modal {
+    dim: 0.85;
+    Rectangle {
+        x: 12px;
+        y: 12px + (1 - root.t) * 8px;
+        opacity: root.strength;
+        width: parent.width - 24px;
+        height: col.preferred-height;
+        background: Tema.surface;
+        border-radius: Tema.radius-panel;
+        col := VerticalLayout {
+            padding: 14px;
+            spacing: 8px;
+            Text {
+                text: Tr.t("管理预设");
+                font-size: Tema.head-size - 4px;
+                font-weight: 600;
+                color: Tema.text;
+            }
+            Text {
+                text: Tr.t("列表预设");
+                font-size: Tema.meta-size;
+                color: Tema.faint;
+            }
+            if ProState.presets.length == 0: Text {
+                text: Tr.t("还没有预设。");
+                font-size: Tema.small-size;
+                color: Tema.muted;
+            }
+            for p[i] in ProState.presets: Rectangle {
+                height: 52px;
+                border-radius: 8px;
+                background: Tema.surface2;
+                HorizontalLayout {
+                    padding-left: 10px;
+                    padding-right: 6px;
+                    spacing: 6px;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        Text {
+                            text: p.name;
+                            font-size: Tema.small-size;
+                            color: Tema.text;
+                            overflow: elide;
+                        }
+                        if p.is-default || p.note != "": Text {
+                            text: p.is-default ? Tr.t("启动默认") : p.note;
+                            font-size: 11px;
+                            color: p.is-default ? Tema.accent-text : Tema.faint;
+                            overflow: elide;
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        ProButton { text: Tr.t("应用"); clicked => { ProState.preset-apply(i); } }
+                    }
+                    if !p.builtin: VerticalLayout {
+                        alignment: center;
+                        ProButton { text: Tr.t("Sil"); danger: true; clicked => { ProState.preset-erase(i); } }
+                    }
+                }
+            }
+            HorizontalLayout {
+                alignment: end;
+                ProButton {
+                    text: Tr.t("完成");
+                    primary: true;
+                    clicked => { ProState.dialog = 0; }
+                }
+            }
+        }
+    }
+}
+
+// As tall as its cards: the drawer around it scrolls (a list scrolling inside a scrolling page was hard to use)
+export component ProPanel inherits Rectangle {
+    preferred-width: 380px;
+    preferred-height: max(main.preferred-height, save-p.shown ? 560px : manage-p.shown ? 190px + ProState.presets.length * 60px : 0px);
+    clip: true;
+    // ProPage.qml M31: switching tabs staggers the tab's cards (i x 30 ms, 240 ms ease-out, 10 px)
+    property <int> active-tab: ProState.tab;
+    property <duration> stagger-at;
+    property <bool> stagger-moving;
+    changed active-tab => {
+        if !Tema.reduced {
+            root.stagger-at = Sahne.start();
+            root.stagger-moving = true;
+        }
+    }
+    Timer {
+        interval: 580ms;
+        running: root.stagger-moving;
+        triggered => {
+            if Sahne.now - root.stagger-at >= 520ms {
+                root.stagger-moving = false;
+            }
+        }
+    }
+    init => {
+        ProState.refresh();
+        if !Tema.reduced {
+            root.stagger-at = Sahne.start();
+            root.stagger-moving = true;
+        }
+    }
+    Timer {
+        interval: 500ms;
+        running: true;
+        triggered => { ProState.poll(); }
+    }
+    main := VerticalLayout {
+        y: 0px;
+        height: self.preferred-height;
+        padding: 8px;
+        spacing: 8px;
+        // The five tabs, equal width
+        HorizontalLayout {
+            spacing: 2px;
+            for t[i] in ProState.tabs: Rectangle {
+                horizontal-stretch: 1;
+                height: 36px;
+                border-radius: 9px;
+                background: ProState.tab == i ? Tema.line-strong : (ta.has-hover ? #FFFFFF0A : transparent);
+                animate background { duration: Tema.d(200ms); }
+                Text {
+                    text: t;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    font-size: Tema.small-size;
+                    font-weight: 500;
+                    color: ProState.tab == i ? Tema.text : Tema.muted;
+                    animate color { duration: Tema.d(200ms); }
+                    overflow: elide;
+                }
+                ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { ProState.tab-picked(i); }
+                }
+            }
+        }
+        // Presets: apply from the list, save the current settings, manage the library
+        HorizontalLayout {
+            spacing: 6px;
+            ProSelect {
+                horizontal-stretch: 1;
+                model: ProState.preset-names;
+                current-index: -1;
+                placeholder: ProState.presets-available ? Tr.t("应用预设…") : Tr.t("预设");
+                enabled: ProState.presets-available;
+                activated(i) => { ProState.preset-apply(i); }
+            }
+            ProButton {
+                text: Tr.t("保存");
+                enabled: ProState.presets-available;
+                clicked => {
+                    ProState.dialog = 1;
+                    ProState.save-name-edited(ProState.save-name);
+                }
+            }
+            ProButton {
+                text: Tr.t("管理");
+                enabled: ProState.presets-available;
+                clicked => { ProState.dialog = 2; }
+            }
+        }
+        if ProState.notice != "": Rectangle {
+            background: ProState.notice-warn ? #FFB86B1F : Tema.accent-soft;
+            border-radius: 8px;
+            HorizontalLayout {
+                padding: 8px;
+                Text {
+                    text: ProState.notice;
+                    wrap: word-wrap;
+                    font-size: Tema.meta-size;
+                    color: ProState.notice-warn ? Tema.warm : Tema.text;
+                }
+            }
+        }
+        for c[i] in ProState.cards: CardView {
+            card: c;
+            enter-t: !root.stagger-moving || Tema.reduced ? 1
+                : Sahne.ease(clamp((Sahne.now - root.stagger-at - min(i, 8) * 30ms) / 240ms, 0, 1));
+        }
+        HorizontalLayout {
+            alignment: end;
+            ProButton {
+                text: Tr.t("重置本页");
+                clicked => { ProState.reset-page(); }
+            }
+        }
+    }
+    save-p := Presence { want: ProState.dialog == 1; }
+    if save-p.shown: SaveDialog {
+        leaving: save-p.leaving;
+        width: parent.width;
+        height: parent.height;
+    }
+    manage-p := Presence { want: ProState.dialog == 2; }
+    if manage-p.shown: ManageDialog {
+        leaving: manage-p.leaving;
+        width: parent.width;
+        height: parent.height;
+    }
+}
+
+// A window with only the panel, for `--pro-shots` pictures and trying the panel on its own
+export component ProTestWindow inherits Window {
+    title: "Oviora · Pro";
+    width: 460px;
+    height: 1500px;
+    background: Tema.bg;
+    Timer {
+        interval: 16ms;
+        running: Sahne.now < Sahne.until;
+        triggered => { Sahne.now += 16ms; }
+    }
+    ScrollView {
+        x: 10px;
+        y: 10px;
+        width: parent.width - 20px;
+        height: parent.height - 20px;
+        ProPanel { }
+    }
+}

@@ -1,0 +1,165 @@
+// Kumandalar: the controller connected to this computer, and the button mapping taken from the controller itself
+// (ControllersPage.qml's first card, PadMappingDialog.qml). src/pad_page.rs fills the global while one of them shows.
+import { Modal } from "modal.slint";
+import { Tema, Tr } from "theme.slint";
+import { Prefs } from "settings-bridge.slint";
+import { PillButton, Toggle, SettingRow, SettingsCard } from "settings-controls.slint";
+
+export global Kumanda {
+    in property <bool> connected;
+    // "DualSense · pil 80" and the like; empty without a name
+    in property <string> about;
+    in property <bool> gyro;
+    in property <bool> calibrating;
+    // The DualSense button whose stand-in is waited for (the mapping window); -1 none
+    in-out property <int> capturing: -1;
+    callback poll();
+    callback calibrate();
+}
+
+export component PadCard inherits SettingsCard {
+    title: Tr.t("Kumanda");
+    description: !Kumanda.connected ? Tr.t("Bilgisayara bağlı kumanda bulunamadı. DualSense'i kabloyla ya da Bluetooth ile bağla.")
+        : Kumanda.about != "" ? Kumanda.about : Tr.t("Bilgisayara bağlı bir kumanda var");
+    Timer {
+        interval: 250ms;
+        running: true;
+        triggered => { Kumanda.poll(); }
+    }
+    SettingRow {
+        title: Tr.t("Jiroskop");
+        help: Kumanda.gyro ? Tr.t("Kullanılabilir") : Tr.t("Bu kumandada yok ya da kullanılamıyor");
+        PillButton {
+            text: Kumanda.calibrating ? Tr.t("Ayarlanıyor…") : Tr.t("Ayarla");
+            enabled: Kumanda.gyro && !Kumanda.calibrating;
+            clicked => { Kumanda.calibrate(); }
+        }
+    }
+    SettingRow {
+        title: Tr.t("Yalnız izle");
+        help: Tr.t("Bilgisayardaki kumanda PS5'e gönderilmez; oyunu PS5'in kendi kumandasıyla oynarsın");
+        Toggle {
+            checked: Prefs.get-bool(Prefs.rev, "ps5.viewOnly", false);
+            toggled(on) => { Prefs.set-bool("ps5.viewOnly", on); }
+        }
+    }
+}
+
+// One DualSense button's box: the controller's button that presses it
+component KeySlot inherits Rectangle {
+    in property <string> text;
+    in property <bool> altered;
+    in property <bool> waiting;
+    callback clicked();
+    width: 132px;
+    height: 44px;
+    border-radius: Tema.radius-control;
+    background: ta.pressed ? Tema.fill-down : (ta.has-hover || root.waiting ? Tema.fill-hover : Tema.fill);
+    border-width: root.waiting ? 1px : 0px;
+    border-color: Tema.focus;
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    Text {
+        x: 8px;
+        width: parent.width - 16px;
+        height: parent.height;
+        text: root.text;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+        font-family: Tema.body;
+        font-size: 14px;
+        font-weight: root.altered || root.waiting ? 600 : 400;
+        color: root.waiting ? Tema.accent : (root.altered ? Tema.text : Tema.muted);
+    }
+}
+
+// Over the settings: a box is clicked, then the button that stands in for it is pressed on the controller
+export component PadMapDialog inherits Modal {
+    // Cross … PS, in the order of the state's bits
+    in property <[string]> names;
+    init => { Kumanda.capturing = -1; }
+    Timer {
+        interval: 30ms;
+        running: true;
+        triggered => { Kumanda.poll(); }
+    }
+    dismissed => { Prefs.pad-map-open = false; }
+    Rectangle {
+        width: min(960px, root.width - 64px);
+        height: min(root.height - 64px, col.preferred-height + 56px);
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2 + (1 - root.t) * 8px;
+        opacity: root.strength;
+        border-radius: Tema.radius-panel;
+        background: Tema.surface;
+        TouchArea { }
+        flick := Flickable {
+            x: 28px;
+            y: 28px;
+            width: parent.width - 56px;
+            height: parent.height - 56px;
+            content-width: self.width;
+            content-height: col.preferred-height;
+            col := VerticalLayout {
+                width: flick.width;
+                spacing: 16px;
+                Text {
+                    text: Tr.t("Tuş eşleme");
+                    font-family: Tema.display;
+                    font-size: 20px;
+                    font-weight: 600;
+                    color: Tema.text;
+                }
+                Text {
+                    text: Kumanda.connected ? Tr.t("Bir kutuya tıkla, sonra kumandada o DualSense tuşunun yerine geçecek tuşa bas")
+                        : Tr.t("Bilgisayara bağlı kumanda bulunamadı. DualSense'i kabloyla ya da Bluetooth ile bağla.");
+                    wrap: word-wrap;
+                    font-size: Tema.body-size;
+                    color: Kumanda.connected ? Tema.muted : Tema.warm;
+                }
+                for row in [[0, 1, 2], [3, 4, 5], [6, 7, 8], [9, 10, 11], [12, 13, 14], [15]]: HorizontalLayout {
+                    alignment: start;
+                    spacing: 24px;
+                    for idx in row: HorizontalLayout {
+                        width: (flick.width - 48px) / 3;
+                        spacing: 8px;
+                        Text {
+                            horizontal-stretch: 1;
+                            text: root.names[idx];
+                            vertical-alignment: center;
+                            overflow: elide;
+                            font-family: Tema.body;
+                            font-size: 15px;
+                            font-weight: 500;
+                            color: Tema.text;
+                        }
+                        KeySlot {
+                            waiting: Kumanda.capturing == idx;
+                            altered: Prefs.pad-map-draft[idx] != idx;
+                            text: self.waiting ? Tr.t("Bir tuşa bas…") : root.names[Prefs.pad-map-draft[idx]];
+                            clicked => { Kumanda.capturing = self.waiting ? -1 : idx; }
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    padding-top: 8px;
+                    spacing: 8px;
+                    PillButton {
+                        kind: "quiet";
+                        text: Tr.t("Varsayılana döndür");
+                        clicked => {
+                            Kumanda.capturing = -1;
+                            Prefs.pad-map-reset-draft();
+                        }
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                    PillButton { text: Tr.t("Vazgeç"); clicked => { Prefs.pad-map-open = false; } }
+                    PillButton { kind: "primary"; text: Tr.t("Eşlemeyi kaydet"); enabled: Prefs.pad-map-altered; clicked => { Prefs.pad-map-save(); } }
+                }
+            }
+        }
+    }
+}

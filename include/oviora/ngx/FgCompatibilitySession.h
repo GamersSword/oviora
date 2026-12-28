@@ -23,6 +23,10 @@ public:
     bool bindResources(std::span<ID3D12Resource* const> real, std::span<ID3D12Resource* const> generated);
     bool beginInitialization();
     bool endInitialization(bool success);
+    // One NGX start for several graphs (ngx/NgxCoreCache.h NgxStart): before a graph binds its textures and creates
+    // its feature, and after it released them. The provider patches and the initialized core stay.
+    bool rearm();
+    void releaseResources();
     bool beginCapabilities();
     bool endCapabilities();
     bool publishStartup(NVSDK_NGX_Parameter* parameters);

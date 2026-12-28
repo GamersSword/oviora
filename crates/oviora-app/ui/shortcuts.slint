@@ -1,0 +1,126 @@
+// The stream's shortcuts (src/shortcuts.rs): their keys for the menus and tips, and the list that changes them
+// (Ctrl+O › Ayarlar › Kısayollar, and the settings' Tuşlar)
+import { Tema, Tr } from "theme.slint";
+import { Sahne } from "motion.slint";
+
+export struct ShortcutRow {
+    id: string,
+    title: string,
+    detail: string,
+    // "Ctrl+O"; "" none
+    key: string,
+    changed: bool,
+}
+
+export global Kisayol {
+    in property <[ShortcutRow]> rows;
+    in property <bool> any-changed;
+    // The one that waits for a key, and what is wrong with the last one picked
+    in property <string> catching;
+    in property <string> note-id;
+    in property <string> note;
+    in property <bool> note-bad;
+    in-out property <int> rev;
+    in property <string> menu: "Ctrl+O";
+    in property <string> fullscreen: "F11";
+    in property <string> shot: "F7";
+    in property <string> sub: "Ctrl+T";
+    in property <string> region: "Ctrl+B";
+    in property <string> area: "Ctrl+R";
+    in property <string> log: "Ctrl+D";
+    in property <string> aim: "F8";
+    callback pick(string);
+    callback reset(string);
+    callback reset-all();
+    // A text that names the usual keys, with the ones in use (`Kisayol.rev` first)
+    pure callback named(int, string) -> string;
+    named(_, text) => { return text; }
+}
+
+// The key of a shortcut: a click waits for another one
+export component ShortcutKey inherits Rectangle {
+    in property <string> id;
+    in property <string> key;
+    in property <bool> enabled: true;
+    property <bool> waits: Kisayol.catching == root.id;
+    width: max(92px, label.preferred-width + 28px);
+    animate width { duration: Tema.d(160ms); easing: ease-out; }
+    height: 36px;
+    border-radius: Tema.radius-control;
+    opacity: root.enabled ? 1 : 0.45;
+    background: root.waits ? Tema.accent-soft : (ta.pressed ? Tema.fill-down : (ta.has-hover ? Tema.fill-hover : Tema.fill));
+    animate background { duration: Tema.d(Tema.fast); }
+    clip: true;
+    label := Text {
+        x: (parent.width - self.width) / 2;
+        width: self.preferred-width;
+        text: root.waits ? Tr.t("Bir tuşa bas…") : root.key != "" ? root.key : Tr.t("Yok");
+        vertical-alignment: center;
+        font-size: Tema.small-size;
+        font-weight: 600;
+        color: root.waits ? Tema.accent-text : (root.key != "" ? Tema.text : Tema.faint);
+    }
+    ta := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { Kisayol.pick(root.id); } }
+}
+
+export component ShortcutList inherits VerticalLayout {
+    // Room at the sides (the settings' card)
+    in property <length> inset: 0px;
+    spacing: 2px;
+    for r in Kisayol.rows: VerticalLayout {
+        HorizontalLayout {
+            padding-left: 12px + root.inset;
+            padding-right: 12px + root.inset;
+            padding-top: 7px;
+            padding-bottom: 7px;
+            spacing: 8px;
+            VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 1;
+                spacing: 1px;
+                Text { text: r.title; font-size: Tema.body-size; font-weight: 500; color: Tema.text; wrap: word-wrap; }
+                if r.detail != "": Text { text: r.detail; font-size: 12px; color: Tema.faint; wrap: word-wrap; }
+                if Kisayol.catching == r.id: Text {
+                    text: r.id == "menu" || r.id == "aim" || r.key == "" ? Tr.t("Esc vazgeçer") : Tr.t("Esc vazgeçer, Delete kaldırır");
+                    font-size: 12px;
+                    color: Tema.muted;
+                }
+                if Kisayol.note-id == r.id && Kisayol.note != "": Text {
+                    text: Kisayol.note;
+                    font-size: 12px;
+                    color: Kisayol.note-bad ? Tema.warm : Tema.muted;
+                    wrap: word-wrap;
+                }
+            }
+            // Back to the usual key
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 32px;
+                    height: 32px;
+                    border-radius: 16px;
+                    visible: r.changed;
+                    background: rta.has-hover ? Tema.fill-hover : transparent;
+                    animate background { duration: Tema.d(Tema.fast); }
+                    accessible-role: button;
+                    accessible-label: Tr.t("Varsayılana dön");
+                    Path {
+                        width: 16px;
+                        height: 16px;
+                        viewbox-width: 24;
+                        viewbox-height: 24;
+                        stroke: rta.has-hover ? Tema.text : Tema.muted;
+                        stroke-width: 1.8px;
+                        stroke-line-cap: round;
+                        commands: "M 3 12 A 9 9 0 1 0 12 3 A 9.75 9.75 0 0 0 5.26 5.74 L 3 8 M 3 3 L 3 8 L 8 8";
+                    }
+                    rta := TouchArea { mouse-cursor: pointer; clicked => { Kisayol.reset(r.id); } }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                ShortcutKey { id: r.id; key: r.key; }
+            }
+        }
+    }
+}

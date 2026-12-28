@@ -1,0 +1,270 @@
+// What Oviora says over the game: the statistics, the notices and the cards. It is a scene of its own, as large as
+// the picture and see-through, drawn by src/glass.rs into small layered windows over the video (one for each Cover),
+// so its edges are smooth and the game shows through it. Its globals are copies: src/glass.rs keeps them equal to the
+// main window's.
+import { Kisayol } from "shortcuts.slint";
+import { Tema, Tr } from "theme.slint";
+import { YayinNotu, WeakLink, LossNote } from "notices.slint";
+import { Kartlar, Cover, AskCard, SaveCard, GameWarning, MessageToast, CantDisplayCard, HintPill, WorkPill } from "cards.slint";
+import { StreamStatsOverlay, Istatistik } from "stats.slint";
+import { BrandBanner } from "banner.slint";
+import { Diyalog, ConfirmDialog } from "dialogs.slint";
+import { Presence } from "modal.slint";
+
+export component GlassLayer inherits Window {
+    background: transparent;
+    default-font-family: Tema.body;
+    default-font-size: Tema.body-size;
+
+    // The game is on screen; false: everything fades (Bağlantıyı kes)
+    in property <bool> live;
+    in property <bool> menu-open;
+    in property <bool> chat-open;
+    // The width the stream menu covers right now, and its side
+    in property <length> menu-w;
+    in property <bool> menu-left;
+    in property <bool> stats-on;
+    in property <string> stats-view: "full";
+    in property <float> stats-x;
+    in property <float> stats-y;
+    callback stats-placed(float, float);
+    // The Oviora banner's corner: "tl", "tr", "bl", "br", "" without it
+    in property <string> banner-corner;
+
+    // The picture beside the menu
+    property <length> left: root.menu-left ? root.menu-w : 0px;
+    property <length> right: root.width - (root.menu-left ? 0px : root.menu-w);
+    property <length> free: root.right - root.left;
+
+    // A notice at the top stands in the middle, but beside the statistics where they would meet, or under them when
+    // there is no room beside
+    pure function meets(w: length) -> bool {
+        return sstats.visible && sstats.y < 100px && root.left + (root.free + w) / 2 > sstats.x - 12px
+            && root.left + (root.free - w) / 2 < sstats.x + sstats.width + 12px;
+    }
+    pure function fits-after(w: length) -> bool { return sstats.x + sstats.width + 12px + w <= root.right - 12px; }
+    pure function fits-before(w: length) -> bool { return sstats.x - 12px - w >= root.left + 12px; }
+    pure function top-x(w: length) -> length {
+        return !root.meets(w) ? root.left + (root.free - w) / 2
+            : root.fits-after(w) ? sstats.x + sstats.width + 12px
+            : root.fits-before(w) ? sstats.x - 12px - w : root.left + (root.free - w) / 2;
+    }
+    pure function top-y(w: length) -> length {
+        return root.meets(w) && !root.fits-after(w) && !root.fits-before(w) && sstats.y + sstats.height + 100px < root.height
+            ? sstats.y + sstats.height + 12px : 24px;
+    }
+
+    // The top right corner beside the menu, where the messages and the question about a game's settings come: under
+    // what stands there already
+    pure function under(shown: bool, x: length, y: length, w: length, h: length, near: length) -> length {
+        return shown && x < root.right - 12px && x + w > root.right - 24px - min(460px, root.free - 48px) - 12px && y < near ? y + h + 12px : 24px;
+    }
+    property <length> corner-y: max(root.under(game-warning.visible, game-warning.x, game-warning.y, game-warning.width, game-warning.height, 110px),
+        root.under(weak-link.visible, weak-link.x, weak-link.y, weak-link.width, weak-link.height, root.height),
+        root.under(sstats.visible, sstats.x, sstats.y, sstats.width, sstats.height, 110px),
+        root.under(banner.visible, banner.x, banner.y, banner.width, banner.height, root.height / 2));
+    animate corner-y { duration: Tema.reduced ? 0ms : 220ms; easing: cubic-bezier(0.33, 1, 0.68, 1); }
+    // Both at once: the one that came first keeps its place, the other one stands under it
+    property <bool> save-second;
+    property <bool> toast-now: Kartlar.toast-shown;
+    property <bool> save-now: Kartlar.save-shown;
+    changed toast-now => { if self.toast-now && save-card.visible { self.save-second = false; } }
+    changed save-now => { if self.save-now { self.save-second = toast.visible; } }
+    pure function meets-save(x: length, w: length) -> bool {
+        return save-card.visible && save-card.x < x + w + 12px && x < save-card.x + save-card.width + 12px;
+    }
+
+    pure function cover(shown: bool, x: length, y: length, w: length, h: length, clicks: bool) -> Cover {
+        return { shown: shown, x: x, y: y, w: w, h: h, radius: 0px, clicks: clicks };
+    }
+    // The statistics first (src/glass.rs: STATS), the banner second (BANNER: it stays under the menu), the question
+    // last (CONFIRM: it covers the picture)
+    out property <[Cover]> covers: [
+        cover(sstats.visible, sstats.x, sstats.y, sstats.width, sstats.height, true),
+        cover(banner.visible, banner.x, banner.y, banner.width, banner.height, false),
+        cover(weak-link.visible, weak-link.x, weak-link.y, weak-link.width, weak-link.height, false),
+        cover(loss-note.visible, loss-note.x, loss-note.y, loss-note.width, loss-note.height, false),
+        cover(fg-hint.visible, fg-hint.x, fg-hint.y, fg-hint.width, fg-hint.height, false),
+        cover(aim-hint.visible, aim-hint.x, aim-hint.y, aim-hint.width, aim-hint.height, false),
+        cover(sound-pill.visible, sound-pill.x, sound-pill.y, sound-pill.width, sound-pill.height, false),
+        cover(work-pill.visible, work-pill.x, work-pill.y, work-pill.width, work-pill.height, false),
+        cover(cant-display.visible, cant-display.x, cant-display.y, cant-display.width, cant-display.height, false),
+        cover(game-warning.visible, game-warning.x, game-warning.y, game-warning.width, game-warning.height, false),
+        cover(toast.visible, toast.x, toast.y, toast.width, toast.height, true),
+        cover(ask-card.visible, ask-card.x, ask-card.y, ask-card.width, ask-card.height, true),
+        cover(save-card.visible, save-card.x, save-card.y, save-card.width, save-card.height, true),
+        cover(confirm.shown, 0px, 0px, root.width, root.height, true),
+    ];
+
+    sstats := StreamStatsOverlay {
+        opacity: root.live && root.stats-on && self.filled ? 1 : 0;
+        animate opacity {
+            // At the bottom the banner stands where the numbers come: it goes first
+            delay: !Tema.reduced && root.stats-on && self.heads && self.at-y == 1 ? 130ms : 0ms;
+            duration: Tema.reduced ? 0ms : 220ms;
+            easing: cubic-bezier(0.33, 1, 0.68, 1);
+        }
+        visible: self.opacity > 0.01;
+        view: root.stats-view;
+        at-x: root.stats-x;
+        at-y: root.stats-y;
+        placed(x, y) => { root.stats-placed(x, y); }
+        room-x: root.left;
+        room-w: root.free;
+        room-h: root.height;
+        // The banner in the same corner is the panel's heading, also while the statistics are off: it comes and goes
+        // with the panel then
+        heads: root.banner-corner != "" && !self.dragging
+            && self.at-x == (root.banner-corner == "tl" || root.banner-corner == "bl" ? 0 : 1)
+            && self.at-y == (root.banner-corner == "bl" || root.banner-corner == "br" ? 1 : 0);
+    }
+    // Alone in its corner; in the corner of the statistics it is their heading (ui/stats.slint) and this one fades
+    banner := BrandBanner {
+        // The last corner stays while it fades
+        property <string> now: root.banner-corner;
+        property <string> corner: "tr";
+        init => { if self.now != "" { self.corner = self.now; } }
+        changed now => { if self.now != "" { self.corner = self.now; } }
+        property <bool> low: self.corner == "bl" || self.corner == "br";
+        property <bool> on-left: self.corner == "tl" || self.corner == "bl";
+        property <bool> on: root.live && self.now != "" && !(sstats.heads && root.stats-on && sstats.filled)
+            && root.width >= self.width + 32px && root.height >= self.height + 32px;
+        opacity: self.on ? 1 : 0;
+        // After the heading is gone from the panel; when the panel goes with it, at once in the same place
+        animate opacity {
+            delay: Tema.reduced || !self.on ? 0ms : sstats.heads ? (self.low && sstats.visible ? 200ms : 0ms) : root.stats-on ? 140ms : 0ms;
+            duration: Tema.reduced ? 0ms : self.on ? 260ms : 150ms;
+            easing: cubic-bezier(0.33, 1, 0.68, 1);
+        }
+        visible: self.opacity > 0.01;
+
+        // Above or under what stands in its corner already. Exactly where the heading of the statistics would be, so
+        // one takes over from the other without a double picture
+        property <length> own-x: self.on-left ? 20px : root.width - self.width - 20px;
+        property <length> own-y: self.low ? root.height - self.height - 21px : 21px;
+        pure function past(shown: bool, x: length, y: length, w: length, h: length) -> length {
+            return !shown || self.own-x >= x + w || x >= self.own-x + self.width || self.own-y >= y + h || y >= self.own-y + self.height
+                ? 0px : self.low ? y - self.height - 8px - self.own-y : y + h + 8px - self.own-y;
+        }
+        // It stays where it is while the statistics come in with the heading in its place
+        property <length> aside: sstats.heads && sstats.opacity < 0.99 ? 0px
+            : self.corner == "tr" && weak-link.visible ? self.past(true, weak-link.x, weak-link.y, weak-link.width, weak-link.height)
+            : self.past(sstats.visible && root.stats-on, sstats.x, sstats.y, sstats.width, sstats.height);
+        animate aside { duration: Tema.reduced || self.opacity < 0.05 ? 0ms : 220ms; easing: cubic-bezier(0.33, 1, 0.68, 1); }
+        x: self.own-x;
+        // It comes from its edge of the picture and goes back there
+        y: self.own-y + self.aside + (1 - self.opacity) * (sstats.heads && (root.stats-on || sstats.visible) ? 0px : self.low ? 10px : -10px);
+    }
+    weak-link := WeakLink {
+        opacity: (root.live && YayinNotu.weak-shown && !root.menu-open) ? 1 : 0;
+        animate opacity { duration: Tema.reduced ? 0ms : 220ms; easing: cubic-bezier(0.33, 1, 0.68, 1); }
+        visible: self.opacity > 0.01;
+        x: root.width - self.width - 32px;
+        // Under the statistics where they meet
+        y: (sstats.visible && sstats.x + sstats.width > self.x - 12px && sstats.y < 80px ? sstats.y + sstats.height + 12px : 32px)
+            - (1 - self.opacity) * 10px;
+    }
+    loss-note := LossNote {
+        opacity: (root.live && YayinNotu.note-shown && !root.menu-open) ? 1 : 0;
+        animate opacity { duration: Tema.reduced ? 0ms : 220ms; easing: cubic-bezier(0.33, 1, 0.68, 1); }
+        visible: self.opacity > 0.01;
+        room: parent.width - 64px;
+        x: 32px;
+        y: parent.height - self.height - 32px + (1 - self.opacity) * 10px;
+    }
+    fg-hint := HintPill {
+        opacity: (root.live && Kartlar.fg-hint && !root.menu-open) ? 1 : 0;
+        animate opacity { duration: Tema.reduced ? 0ms : 220ms; easing: cubic-bezier(0.33, 1, 0.68, 1); }
+        visible: self.opacity > 0.01;
+        text: Kisayol.named(Kisayol.rev, Tr.t("30 fps'yi 60'a çıkarmak için Kare üretimi'ni aç (Ctrl+O › Ayarlar › Görüntü)"));
+        room: parent.width - 64px;
+        x: 32px;
+        y: (loss-note.visible ? loss-note.y - 10px : parent.height - 32px) - self.height + (1 - self.opacity) * 10px;
+    }
+    aim-hint := HintPill {
+        // The words stay while it fades
+        property <string> words;
+        property <string> now: Kartlar.aim-hint;
+        changed now => { if self.now != "" { self.words = self.now; } }
+        opacity: (root.live && Kartlar.aim-hint != "" && !root.menu-open) ? 1 : 0;
+        animate opacity { duration: Tema.reduced ? 0ms : 220ms; easing: cubic-bezier(0.33, 1, 0.68, 1); }
+        visible: self.opacity > 0.01;
+        text: self.words;
+        room: parent.width - 64px;
+        x: root.top-x(self.width);
+        y: (root.meets-save(self.x, self.width) ? save-card.y + save-card.height + 12px
+            : game-warning.visible ? game-warning.y + game-warning.height + 12px : root.top-y(self.width)) - (1 - self.opacity) * 10px;
+    }
+    sound-pill := HintPill {
+        property <string> words;
+        property <string> now: Kartlar.sound-note;
+        changed now => { if self.now != "" { self.words = self.now; } }
+        opacity: (root.live && Kartlar.sound-note != "") ? 1 : 0;
+        animate opacity { duration: Tema.reduced ? 0ms : 260ms; easing: ease-in-out; }
+        visible: self.opacity > 0.01;
+        text: self.words;
+        room: max(120px, root.free - 32px);
+        x: root.top-x(self.width);
+        y: (work-pill.visible ? work-pill.y + work-pill.height + 12px
+            : aim-hint.visible ? aim-hint.y + aim-hint.height + 12px
+            : root.meets-save(self.x, self.width) ? save-card.y + save-card.height + 12px
+            : game-warning.visible ? game-warning.y + game-warning.height + 12px : root.top-y(self.width)) - (1 - self.opacity) * 14px;
+    }
+    work-pill := WorkPill {
+        opacity: (root.live && Kartlar.work-shown) ? 1 : 0;
+        animate opacity { duration: Tema.reduced ? 0ms : 220ms; easing: cubic-bezier(0.33, 1, 0.68, 1); }
+        visible: self.opacity > 0.01;
+        room: max(180px, root.free - 32px);
+        x: root.top-x(self.width);
+        y: (aim-hint.visible ? aim-hint.y + aim-hint.height + 12px
+            : root.meets-save(self.x, self.width) ? save-card.y + save-card.height + 12px
+            : game-warning.visible ? game-warning.y + game-warning.height + 12px : root.top-y(self.width)) - (1 - self.opacity) * 10px;
+    }
+    cant-display := CantDisplayCard {
+        opacity: (root.live && Kartlar.cant-display && !root.menu-open) ? 1 : 0;
+        animate opacity { duration: Tema.reduced ? 0ms : 220ms; easing: cubic-bezier(0.33, 1, 0.68, 1); }
+        visible: self.opacity > 0.01;
+        width: min(parent.width - 64px, 580px);
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+    }
+    game-warning := GameWarning {
+        opacity: (root.live && Kartlar.game-warning != "") ? 1 : 0;
+        animate opacity { duration: Tema.reduced ? 0ms : 220ms; easing: cubic-bezier(0.33, 1, 0.68, 1); }
+        visible: self.opacity > 0.01;
+        width: min(560px, root.free - 48px);
+        x: root.top-x(self.width);
+        y: root.top-y(self.width) - (1 - self.opacity) * 10px;
+    }
+    toast := MessageToast {
+        opacity: (root.live && Kartlar.toast-shown && !root.chat-open) ? 1 : 0;
+        animate opacity { duration: Tema.reduced ? 0ms : 220ms; easing: cubic-bezier(0.33, 1, 0.68, 1); }
+        visible: self.opacity > 0.01;
+        width: min(Kartlar.toast-small ? 330px : 440px, root.free - 48px);
+        x: root.right - self.width - 24px;
+        property <length> below: save-card.visible && !root.save-second ? save-card.height + 12px : 0px;
+        animate below { duration: Tema.reduced || self.opacity < 0.05 ? 0ms : 220ms; easing: cubic-bezier(0.33, 1, 0.68, 1); }
+        y: root.corner-y + self.below - (1 - self.opacity) * 10px;
+    }
+    ask-card := AskCard {
+        opacity: (root.live && Kartlar.ask-shown) ? 1 : 0;
+        animate opacity { duration: Tema.reduced ? 0ms : 220ms; easing: cubic-bezier(0.33, 1, 0.68, 1); }
+        visible: self.opacity > 0.01;
+        width: min(380px, root.free - 48px);
+        x: root.right - self.width - 24px;
+        y: parent.height - self.height - 24px + (1 - self.opacity) * 10px;
+    }
+    save-card := SaveCard {
+        opacity: (root.live && Kartlar.save-shown) ? 1 : 0;
+        animate opacity { duration: Tema.reduced ? 0ms : 240ms; easing: cubic-bezier(0.33, 1, 0.68, 1); }
+        visible: self.opacity > 0.01;
+        width: min(460px, root.free - 48px);
+        x: root.right - self.width - 24px;
+        property <length> below: toast.visible && root.save-second ? toast.height + 12px : 0px;
+        animate below { duration: Tema.reduced || self.opacity < 0.05 ? 0ms : 220ms; easing: cubic-bezier(0.33, 1, 0.68, 1); }
+        y: root.corner-y + self.below - (1 - self.opacity) * 10px;
+    }
+    // Closing the window and the like: over the game, which goes on behind it
+    confirm := Presence { want: Diyalog.confirm-open && root.live; }
+    if confirm.shown: ConfirmDialog { leaving: confirm.leaving; }
+}

@@ -1,0 +1,318 @@
+// The Pro panel's compact controls (the menu is narrow): switch, segments, slider, list, button, check.
+// Ported in spirit from qml/Oviora/VSwitch / VSeg / VSlider / VSelect; colours from theme.slint.
+import { Tema } from "theme.slint";
+
+export component ProSwitch inherits Rectangle {
+    in property <bool> checked;
+    in property <bool> enabled: true;
+    callback toggled(bool);
+    width: 42px;
+    height: 24px;
+    border-radius: 12px;
+    background: root.checked ? Tema.accent : (ta.has-hover ? Tema.fill-hover : Tema.fill);
+    opacity: root.enabled ? 1 : 0.4;
+    animate background { duration: Tema.d(250ms); }
+    Rectangle {
+        width: ta.pressed ? 20px : 18px;
+        height: 18px;
+        border-radius: 9px;
+        y: 3px;
+        x: root.checked ? root.width - self.width - 3px : 3px;
+        background: root.checked ? Tema.ink-on-accent : Tema.muted;
+        animate x { duration: Tema.d(240ms); easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+        animate width { duration: Tema.d(200ms); easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+        animate background { duration: Tema.d(200ms); }
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.toggled(!root.checked); }
+    }
+}
+
+export component ProSeg inherits Rectangle {
+    in property <[string]> model;
+    in property <int> current-index;
+    in property <bool> enabled: true;
+    callback activated(int);
+    height: 34px;
+    border-radius: 8px;
+    background: Tema.bg;
+    opacity: root.enabled ? 1 : 0.45;
+    HorizontalLayout {
+        padding: 3px;
+        spacing: 2px;
+        for label[i] in root.model: Rectangle {
+            property <bool> selected: i == root.current-index;
+            horizontal-stretch: 1;
+            min-width: t.preferred-width + 12px;
+            border-radius: 6px;
+            background: self.selected ? Tema.accent-soft : (sa.has-hover ? Tema.surface2 : transparent);
+            animate background { duration: Tema.d(200ms); easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+            t := Text {
+                text: label;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                overflow: elide;
+                font-size: Tema.small-size;
+                font-weight: parent.selected ? 600 : 400;
+                color: parent.selected || sa.has-hover ? Tema.text : Tema.muted;
+                animate color { duration: Tema.d(200ms); }
+            }
+            sa := TouchArea {
+                enabled: root.enabled;
+                mouse-cursor: pointer;
+                clicked => {
+                    if i != root.current-index {
+                        root.activated(i);
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component ProSlider inherits Rectangle {
+    in property <float> minimum: 0;
+    in property <float> maximum: 100;
+    in property <float> step: 1;
+    in property <float> value;
+    in property <bool> enabled: true;
+    callback moved(float);
+    callback reset();
+    height: 28px;
+    opacity: root.enabled ? 1 : 0.45;
+    property <float> pos: max(0, min(1, (root.value - root.minimum) / max(0.0001, root.maximum - root.minimum)));
+    property <float> zero: root.minimum < 0 && root.maximum > 0 ? -root.minimum / (root.maximum - root.minimum) : 0;
+    function pick(mx: length) {
+        let f = max(0, min(1, (mx - 8px) / max(1px, root.width - 16px)));
+        let raw = root.minimum + f * (root.maximum - root.minimum);
+        let v = min(root.maximum, max(root.minimum, root.minimum + round((raw - root.minimum) / root.step) * root.step));
+        if abs(v - root.value) > root.step / 1000 {
+            root.moved(v);
+        }
+    }
+    Rectangle {
+        x: 8px;
+        y: (root.height - 4px) / 2;
+        width: root.width - 16px;
+        height: 4px;
+        border-radius: 2px;
+        background: Tema.line;
+        // From the left end; a value around zero (colour) from zero
+        Rectangle {
+            x: min(root.pos, root.zero) * parent.width;
+            width: abs(root.pos - root.zero) * parent.width;
+            border-radius: 2px;
+            background: Tema.accent;
+        }
+        if root.zero > 0: Rectangle {
+            x: root.zero * parent.width - 1px;
+            y: -3px;
+            width: 2px;
+            height: 10px;
+            border-radius: 1px;
+            background: Tema.line-strong;
+        }
+    }
+    Rectangle {
+        width: ta.pressed || ta.has-hover ? 16px : 14px;
+        height: self.width;
+        x: 8px + root.pos * (root.width - 16px) - self.width / 2;
+        y: (root.height - self.height) / 2;
+        border-radius: self.width / 2;
+        background: ta.pressed ? #FFFFFF : Tema.text;
+        animate width { duration: Tema.d(200ms); easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+        animate background { duration: Tema.d(Tema.fast); }
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down && e.button == PointerEventButton.left {
+                root.pick(self.mouse-x);
+            }
+        }
+        moved => {
+            if self.pressed {
+                root.pick(self.mouse-x);
+            }
+        }
+        double-clicked => { root.reset(); }
+    }
+}
+
+component Chevron inherits Path {
+    width: 10px;
+    height: 6px;
+    viewbox-width: 12;
+    viewbox-height: 7;
+    stroke: Tema.faint;
+    stroke-width: 1.6px;
+    stroke-line-cap: round;
+    commands: "M 1 1 L 6 6 L 11 1";
+}
+
+// A list of choices: opens under the field, over everything, on its own solid ground. Long lists scroll; Slint moves
+// a list that would leave the window back into it.
+export component ProSelect inherits Rectangle {
+    in property <[string]> model;
+    in property <int> current-index;
+    in property <bool> enabled: true;
+    in property <string> placeholder;
+    callback activated(int);
+    property <length> line: 36px;
+    height: 36px;
+    border-radius: 8px;
+    background: ta.has-hover ? Tema.fill-hover : Tema.fill;
+    animate background { duration: Tema.d(Tema.fast); }
+    opacity: root.enabled ? 1 : 0.45;
+    Text {
+        x: 12px;
+        width: parent.width - 36px;
+        height: parent.height;
+        vertical-alignment: center;
+        overflow: elide;
+        text: root.current-index >= 0 && root.current-index < root.model.length ? root.model[root.current-index] : root.placeholder;
+        font-size: Tema.small-size;
+        color: root.current-index >= 0 ? Tema.text : Tema.muted;
+    }
+    Chevron {
+        x: parent.width - self.width - 12px;
+        y: (parent.height - self.height) / 2;
+    }
+    ta := TouchArea {
+        enabled: root.enabled && root.model.length > 0;
+        mouse-cursor: pointer;
+        clicked => { popup.show(); }
+    }
+    popup := PopupWindow {
+        x: 0px;
+        y: root.height + 4px;
+        width: root.width;
+        // Its height is said here: a box placed by hand inside gives the window none, and the list lay without a ground
+        height: min(8.5 * root.line, root.model.length * root.line) + 10px;
+        close-policy: close-on-click-outside;
+        Rectangle {
+            x: 0px;
+            y: 0px;
+            width: 100%;
+            height: 100%;
+            background: Tema.surface;
+            border-radius: 10px;
+            clip: true;
+            list := Flickable {
+                x: 5px;
+                y: 5px;
+                width: parent.width - 10px;
+                height: parent.height - 10px;
+                content-height: root.model.length * root.line;
+                content-y: -max(0px, min(root.current-index * root.line - (self.height - root.line) / 2, self.content-height - self.height));
+                for item[i] in root.model: Rectangle {
+                    x: 0px;
+                    y: i * root.line;
+                    width: list.width;
+                    height: root.line;
+                    border-radius: 7px;
+                    background: ia.has-hover ? Tema.line : (i == root.current-index ? Tema.accent-soft : transparent);
+                    Text {
+                        x: 10px;
+                        width: parent.width - 20px;
+                        height: parent.height;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        text: item;
+                        font-size: Tema.small-size;
+                        font-weight: i == root.current-index ? 600 : 400;
+                        color: i == root.current-index ? Tema.accent-text : Tema.text;
+                    }
+                    ia := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            // First the choice: closing takes this very item away, and nothing after it runs
+                            if i != root.current-index {
+                                root.activated(i);
+                            }
+                            popup.close();
+                        }
+                    }
+                }
+            }
+            // Where the list stands, when it scrolls
+            if list.content-height > list.height + 1px: Rectangle {
+                x: parent.width - 5px;
+                y: 5px + list.height * (-list.content-y / list.content-height);
+                width: 3px;
+                height: list.height * (list.height / list.content-height);
+                border-radius: 1.5px;
+                background: Tema.line-strong;
+            }
+        }
+    }
+}
+
+export component ProButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> primary;
+    in property <bool> danger;
+    in property <bool> enabled: true;
+    callback clicked;
+    height: 36px;
+    min-width: t.preferred-width + 24px;
+    border-radius: 8px;
+    background: root.primary ? (ta.pressed ? Tema.accent-down : (ta.has-hover ? Tema.accent-hover : Tema.accent)) : (ta.pressed ? Tema.fill-down : (ta.has-hover ? Tema.fill-hover : Tema.fill));
+    opacity: root.enabled ? 1 : 0.45;
+    animate background { duration: Tema.d(Tema.fast); }
+    animate opacity { duration: Tema.d(Tema.fast); }
+    t := Text {
+        text: root.text;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        font-size: Tema.small-size;
+        font-weight: 500;
+        color: root.primary ? Tema.ink-on-accent : (root.danger ? Tema.danger : Tema.text);
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component ProCheck inherits Rectangle {
+    in property <bool> checked;
+    in property <string> text;
+    callback toggled(bool);
+    height: 30px;
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: start;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+            width: 18px;
+            height: 18px;
+            border-radius: 5px;
+            background: root.checked ? Tema.accent : transparent;
+            animate background { duration: Tema.d(120ms); }
+            Text {
+                text: root.checked ? "✓" : "";
+                color: Tema.ink-on-accent;
+                font-size: 12px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            }
+        }
+        Text {
+            text: root.text;
+            vertical-alignment: center;
+            font-size: Tema.small-size;
+            color: Tema.text;
+        }
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.toggled(!root.checked); }
+    }
+}

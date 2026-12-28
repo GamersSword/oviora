@@ -1,0 +1,979 @@
+// The home (OvioraHome.qml): signed in, the top bar, "Konsollarım" with the PSN and this-network sections,
+// friends and groups in a quiet column on the right; signed out, the sign-in / register column. The data comes
+// from the platform service through the Live global (live.slint, filled by src/live.rs).
+import { Tema, Tr } from "theme.slint";
+import { TextButton, SectionLabel, OvioraMark, Avatar, ConsoleRow, Ps5Card, ScrollLane, EmptyNote, Field, PopCard } from "widgets.slint";
+import { Live } from "live.slint";
+import { Sahne, Rise } from "motion.slint";
+import { Modal, Presence } from "modal.slint";
+
+export component TopBar inherits HorizontalLayout {
+    in-out property <bool> notes-open;
+    in-out property <bool> history-open;
+    callback settings();
+    callback quit();
+    callback video-test();
+    height: 48px;
+    spacing: 8px;
+    VerticalLayout {
+        alignment: center;
+        OvioraMark { }
+    }
+    Text {
+        text: "Oviora";
+        vertical-alignment: center;
+        font-family: Tema.display;
+        font-size: 24px;
+        font-weight: 600;
+        letter-spacing: -0.48px;
+        color: Tema.text;
+    }
+    Rectangle { horizontal-stretch: 1; }
+    if Live.signed-in: VerticalLayout {
+        alignment: center;
+        TextButton {
+            kind: root.notes-open ? "selected" : "quiet";
+            text: Tr.t("Bildirimler");
+            clicked => {
+                root.history-open = false;
+                root.notes-open = !root.notes-open;
+                if root.notes-open { Live.notifications-opened(); }
+            }
+            if Live.unread > 0: Rectangle {
+                x: parent.width - 6px;
+                y: -2px;
+                width: max(16px, badge.preferred-width + 8px);
+                height: 16px;
+                border-radius: 8px;
+                background: Tema.accent;
+                badge := Text {
+                    text: Live.unread > 9 ? "9+" : Live.unread;
+                    font-size: 10px;
+                    font-weight: 600;
+                    color: Tema.ink-on-accent;
+                }
+            }
+        }
+    }
+    if Live.signed-in: VerticalLayout {
+        alignment: center;
+        TextButton {
+            kind: root.history-open ? "selected" : "quiet";
+            text: Tr.t("Geçmiş");
+            clicked => {
+                root.notes-open = false;
+                root.history-open = !root.history-open;
+                if root.history-open { Live.history-opened(); }
+            }
+        }
+    }
+    if Live.signed-in: VerticalLayout {
+        alignment: center;
+        TextButton { kind: "quiet"; text: Tr.t("Ayarlar"); clicked => { root.settings(); } }
+    }
+    VerticalLayout {
+        alignment: center;
+        TextButton { kind: "quiet"; text: Tr.t("Kapat"); clicked => { root.quit(); } }
+    }
+    if Live.signed-in: VerticalLayout {
+        alignment: center;
+        padding-left: 8px;
+        me := Rectangle {
+            width: 36px;
+            height: 36px;
+            border-radius: 18px;
+            background: me-area.has-hover ? Tema.fill-hover : transparent;
+            animate background { duration: Tema.d(Tema.fast); }
+            Avatar { width: 32px; height: 32px; who: Live.user; initials: Live.user-initial; text-size: Tema.small-size; }
+            me-area := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.notes-open = false;
+                    root.history-open = false;
+                    Live.open-menu("account", me.absolute-position.x + me.width - 240px, me.absolute-position.y + me.height + 8px);
+                }
+            }
+        }
+    }
+}
+
+// Sign in / register (OvioraHome.qml's signInColumn)
+component SignIn inherits VerticalLayout {
+    in-out property <bool> registering;
+    in-out property <bool> show-invite;
+    in-out property <bool> terms;
+    spacing: 12px;
+    function submit() {
+        Live.submit(root.registering, user.text, pass.text, pass2.text, root.show-invite ? invite.text : "", root.terms);
+    }
+    Text {
+        text: root.registering ? Tr.t("Hesap aç") : Tr.t("Giriş yap");
+        font-family: Tema.display;
+        font-size: 32px;
+        font-weight: 600;
+        letter-spacing: -0.64px;
+        color: Tema.text;
+    }
+    VerticalLayout {
+        padding-bottom: 24px;
+        Text {
+            text: Tr.t("PS5'ini arkadaşlarınla paylaş, onlarınkinde oyna");
+            wrap: word-wrap;
+            font-family: Tema.body;
+            font-size: 19px;
+            color: Tema.muted;
+        }
+    }
+    // Hidden fields take no room (a layout counts its spacing for them too)
+    VerticalLayout {
+        user := Field { placeholder: Tr.t("Kullanıcı adı"); accepted => { root.submit(); } }
+        VerticalLayout {
+            padding-top: 12px;
+            pass := Field { placeholder: Tr.t("Şifre"); password: true; accepted => { root.submit(); } }
+        }
+        VerticalLayout {
+            visible: root.registering;
+            padding-top: 12px;
+            height: root.registering ? 60px : 0px;
+            pass2 := Field {
+                placeholder: Tr.t("Şifre (tekrar)");
+                password: true;
+                accepted => { root.submit(); }
+            }
+        }
+    }
+    VerticalLayout {
+        if !root.show-invite: HorizontalLayout {
+            alignment: start;
+            TextButton { kind: "quiet"; text: Tr.t("Davet kodum var"); clicked => { root.show-invite = true; } }
+        }
+        VerticalLayout {
+            visible: root.show-invite;
+            height: root.show-invite ? 48px : 0px;
+            invite := Field {
+                placeholder: Tr.t("Davet kodu ya da bağlantısı");
+                accepted => { root.submit(); }
+            }
+        }
+    }
+    // Registering accepts the terms (opened on the site); the privacy notice is information only
+    if root.registering: HorizontalLayout {
+        padding-top: 8px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: start;
+            padding-top: 2px;
+            Rectangle {
+                width: 24px;
+                height: 24px;
+                border-radius: 6px;
+                background: root.terms ? Tema.accent : (box.has-hover ? Tema.fill-hover : Tema.fill);
+                animate background { duration: Tema.d(120ms); }
+                Text { visible: root.terms; text: "✓"; font-size: 15px; font-weight: 600; color: Tema.ink-on-accent; }
+                box := TouchArea { mouse-cursor: pointer; clicked => { root.terms = !root.terms; } }
+            }
+        }
+        HorizontalLayout {
+            horizontal-stretch: 1;
+            alignment: start;
+            Text {
+                text: Tr.t("Kullanım Koşulları");
+                font-size: 15px;
+                color: Tema.text;
+                TouchArea { mouse-cursor: pointer; clicked => { Live.open-legal("kosullar.php"); } }
+            }
+            Text {
+                text: Tr.t("'nı okudum ve kabul ediyorum.");
+                wrap: word-wrap;
+                horizontal-stretch: 1;
+                font-size: 15px;
+                color: Tema.muted;
+                TouchArea { clicked => { root.terms = !root.terms; } }
+            }
+        }
+    }
+    if root.registering: VerticalLayout {
+        Text {
+            text: Tr.t("Kişisel verilerinin nasıl işlendiği (sunucu Türkiye'de, İstanbul'da) Gizlilik Politikası ve KVKK Aydınlatma Metni'nde anlatılır.");
+            wrap: word-wrap;
+            font-size: 14px;
+            color: Tema.muted;
+            TouchArea { mouse-cursor: pointer; clicked => { Live.open-legal("gizlilik.php"); } }
+        }
+    }
+    if !Live.configured: Text {
+        text: Tr.t("Sunucu ayarlı değil: sunucu.txt bulunamadı.");
+        wrap: word-wrap;
+        font-size: 15px;
+        color: Tema.warm;
+    }
+    HorizontalLayout {
+        padding-top: 20px;
+        spacing: 12px;
+        alignment: start;
+        TextButton {
+            kind: "primary";
+            large: true;
+            disabled: Live.waiting;
+            text: Live.waiting ? Tr.t("Bekle…") : (root.registering ? Tr.t("Kayıt ol") : Tr.t("Giriş yap"));
+            clicked => { root.submit(); }
+        }
+        VerticalLayout {
+            alignment: center;
+            TextButton {
+                kind: "quiet";
+                text: root.registering ? Tr.t("Hesabım var, giriş yap") : Tr.t("Hesabım yok, kayıt ol");
+                clicked => { root.registering = !root.registering; }
+            }
+        }
+    }
+}
+
+// The greeting: a new text (another hour, language or name) fades in over the old one, a long name shrinks it to fit
+component Greeting inherits Rectangle {
+    property <string> wanted: Live.greeting;
+    property <string> shown-text;
+    property <float> strength: 1;
+    property <bool> swapping;
+    animate strength { duration: Tema.d(220ms); }
+    changed wanted => {
+        if root.shown-text == "" || Tema.reduced {
+            root.shown-text = root.wanted;
+        } else if root.shown-text != root.wanted {
+            root.strength = 0;
+            root.swapping = true;
+        }
+    }
+    init => { root.shown-text = root.wanted; }
+    Timer {
+        interval: 240ms;
+        running: root.swapping;
+        triggered => {
+            root.swapping = false;
+            root.shown-text = root.wanted;
+            root.strength = 1;
+        }
+    }
+    height: 48px;
+    probe := Text {
+        visible: false;
+        text: root.shown-text;
+        font-family: Tema.display;
+        font-size: 38px;
+        font-weight: 600;
+        letter-spacing: -0.76px;
+    }
+    Text {
+        width: parent.width;
+        height: parent.height;
+        opacity: root.strength;
+        text: root.shown-text;
+        overflow: elide;
+        vertical-alignment: center;
+        font-family: Tema.display;
+        font-size: probe.preferred-width > root.width - 4px ? max(22px, 38px * ((root.width - 4px) / probe.preferred-width)) : 38px;
+        font-weight: 600;
+        letter-spacing: -0.02 * self.font-size;
+        color: Tema.text;
+    }
+}
+
+// A console's menu: "⋯" or a right click on its row
+component ConsoleMenu inherits PopCard {
+    width: 240px;
+    height: menu-column.preferred-height;
+    TouchArea { }
+    menu-column := VerticalLayout {
+        width: parent.width;
+        padding: 6px;
+        Rectangle {
+            height: 30px;
+            Text {
+                x: 10px;
+                width: parent.width - 20px;
+                height: parent.height;
+                text: Live.menu-title;
+                overflow: elide;
+                vertical-alignment: center;
+                font-size: Tema.meta-size;
+                font-weight: 500;
+                color: Tema.faint;
+            }
+        }
+        for a in Live.menu-items: Rectangle {
+            height: 36px;
+            border-radius: Tema.radius-control;
+            opacity: a.disabled ? 0.45 : 1;
+            background: item.pressed ? Tema.fill-down : (item.has-hover ? Tema.fill-hover : transparent);
+            Text {
+                x: 10px;
+                width: parent.width - 20px;
+                height: parent.height;
+                text: a.text;
+                overflow: elide;
+                vertical-alignment: center;
+                font-family: Tema.body;
+                font-size: 14px;
+                color: a.tone;
+            }
+            item := TouchArea {
+                enabled: !a.disabled;
+                mouse-cursor: pointer;
+                clicked => { Live.menu-open = false; Live.action(a.id); }
+            }
+        }
+    }
+}
+
+export component HomePage inherits Rectangle {
+    callback settings();
+    callback quit();
+    callback video-test();
+    background: Tema.bg;
+
+    // 0 closes, 1 the notifications, 2 the history (main.rs --home-shots)
+    public function show-popover(which: int) {
+        top-bar.notes-open = which == 1;
+        top-bar.history-open = which == 2;
+        if which == 1 { Live.notifications-opened(); }
+        if which == 2 { Live.history-opened(); }
+    }
+    property <bool> notes-shown: top-bar.notes-open && Live.signed-in;
+    property <bool> history-shown: top-bar.history-open && Live.signed-in;
+
+    // OvioraHome.qml VRise: topBar d0, signInColumn d2, consoleScroll d2, friendScroll d4
+    Rise {
+        x: 56px;
+        y: 24px;
+        width: parent.width - 96px;
+        height: 48px;
+        page: "home";
+        d: 0;
+        top-bar := TopBar {
+            width: parent.width;
+            height: parent.height;
+            settings => { root.settings(); }
+            quit => { root.quit(); }
+            video-test => { root.video-test(); }
+        }
+    }
+
+    if !Live.signed-in: Rise {
+        width: min(parent.width - 96px, 460px);
+        height: sign-in.preferred-height;
+        x: (parent.width - self.width) / 2;
+        y: max(24px + 48px + 16px, (parent.height - self.height) / 2);
+        page: "home";
+        d: 2;
+        sign-in := SignIn {
+            width: parent.width;
+            height: parent.height;
+        }
+    }
+
+    if Live.signed-in: HorizontalLayout {
+        x: 56px;
+        y: 24px + 48px + 32px;
+        width: parent.width - 96px;
+        height: parent.height - self.y - 8px;
+        spacing: 64px;
+
+        // The greeting, then the PS5s to connect to; the pieces rise in one after another
+        Rectangle {
+            // A wide window (full screen): the consoles keep their 1040 px, the friends stay against the right edge
+            horizontal-stretch: 1;
+            consoles := Flickable {
+                x: 0px;
+                width: min(parent.width, 1040px) - 16px;
+                content-height: console-column.preferred-height;
+                console-column := VerticalLayout {
+                    width: consoles.width;
+                    Rise {
+                        height: 48px;
+                        page: "home";
+                        d: 1;
+                        Greeting { width: parent.width; }
+                    }
+                    Rectangle { height: 24px; }
+                    Rise {
+                        height: 30px;
+                        page: "home";
+                        d: 2;
+                        Text {
+                            width: parent.width;
+                            height: parent.height;
+                            text: Tr.t("Konsollarım");
+                            vertical-alignment: center;
+                            font-family: Tema.display;
+                            font-size: Tema.section-size;
+                            font-weight: 600;
+                            letter-spacing: -0.48px;
+                            color: Tema.text;
+                        }
+                    }
+                    Rectangle { height: 16px; }
+                    Rise {
+                        height: psn-part.preferred-height;
+                        page: "home";
+                        d: 3;
+                        psn-part := VerticalLayout {
+                            width: consoles.width;
+                            HorizontalLayout {
+                                padding-bottom: 4px;
+                                SectionLabel {
+                                    text: Tr.t("PSN üzerinden");
+                                    info: Tr.t("İnternet üzerinden bağlanır; PS5 evde, sen başka yerde olsan da olur");
+                                }
+                                Rectangle { horizontal-stretch: 1; }
+                                if Live.psn-can-add: TextButton { kind: "quiet"; text: Tr.t("PSN hesabı ekle"); disabled: Live.busy; near => { Live.action("psn-warm"); } clicked => { Live.action("psn-add"); } }
+                                if Live.psn-linked: TextButton { kind: "quiet"; text: Tr.t("PS5 listemi yenile"); disabled: Live.busy; clicked => { Live.refresh-consoles(); } }
+                            }
+                            // Own PS5 not added yet
+                            if Live.loaded && !Live.psn-linked: VerticalLayout {
+                                padding-top: 8px;
+                                padding-bottom: 8px;
+                                spacing: 8px;
+                                Text {
+                                    text: Tr.t("Kendi PS5'ini ekle");
+                                    font-family: Tema.display;
+                                    font-size: Tema.lead-size;
+                                    font-weight: 600;
+                                    color: Tema.text;
+                                }
+                                Text {
+                                    max-width: 640px;
+                                    wrap: word-wrap;
+                                    text: Tr.t("PSN hesabınla bir kez giriş yap; PS5'lerin buraya gelir. Sonra sağdan arkadaşlarına açabilirsin. Giriş bilgin sunucuda şifreli durur, sadece senin izin verdiğin arkadaşa bağlandığı süre için geçici giriş verilir.");
+                                    font-size: 15px;
+                                    color: Tema.muted;
+                                }
+                                HorizontalLayout {
+                                    padding-top: 8px;
+                                    alignment: start;
+                                    TextButton {
+                                        kind: "primary";
+                                        disabled: Live.busy;
+                                        text: Live.busy ? Tr.t("Bağlanıyor…") : Tr.t("PSN hesabını bağla");
+                                        near => { Live.action("psn-warm"); }
+                                        clicked => { Live.action("psn-add"); }
+                                    }
+                                }
+                            }
+                            if Live.loaded && Live.psn-linked && Live.psn.length == 0: EmptyNote {
+                                text: Tr.t("PSN hesabında PS5 bulunamadı. PS5'te Ayarlar › Sistem › Uzaktan Oynama açık olmalı; sonra \"PS5 listemi yenile\".");
+                            }
+                            for e in Live.psn: VerticalLayout {
+                                if !e.card: ConsoleRow {
+                                    name: e.name;
+                                    note: e.note;
+                                    state-text: e.state-text;
+                                    light: e.light;
+                                    tone: e.tone;
+                                    actions: e.actions;
+                                    action(id) => { Live.action(id); }
+                                    menu: e.menu;
+                                    open-menu(m, x, y) => { Live.open-menu(m, x, y); }
+                                }
+                                if e.card: Ps5Card {
+                                    title: e.name;
+                                    state-text: e.state-text;
+                                    light: e.light;
+                                    tone: e.tone;
+                                    rows: e.rows;
+                                    actions: e.actions;
+                                    action(id) => { Live.action(id); }
+                                    open-menu(m, x, y) => { Live.open-menu(m, x, y); }
+                                }
+                            }
+                        }
+                    }
+                    Rise {
+                        height: lan-part.preferred-height;
+                        page: "home";
+                        d: 4;
+                        lan-part := VerticalLayout {
+                            width: consoles.width;
+                            HorizontalLayout {
+                                padding-top: 32px;
+                                padding-bottom: 4px;
+                                spacing: 4px;
+                                SectionLabel {
+                                    text: Tr.t("Bu ağda");
+                                    info: Tr.t("Bu bilgisayarla aynı ağdaki PS5'lere doğrudan bağlanır; daha hızlıdır, PSN gerekmez");
+                                }
+                                Rectangle { horizontal-stretch: 1; }
+                                TextButton {
+                                    kind: "quiet";
+                                    text: Live.lan-search ? Tr.t("Ağda aramayı kapat") : Tr.t("Ağda aramayı aç");
+                                    clicked => { Live.set-lan-search(!Live.lan-search); }
+                                }
+                                TextButton { kind: "quiet"; text: Tr.t("Konsol ekle"); clicked => { Live.action("lan-add"); } }
+                            }
+                            if Live.lan-count == 0: EmptyNote {
+                                text: Live.lan-search
+                                    ? Tr.t("Bu ağda PS5 bulunamadı. PS5 açık ya da dinlenme modunda ve bu bilgisayarla aynı ağda olmalı; bulunamazsa IP adresiyle ekleyebilirsin.")
+                                    : Tr.t("Ağda arama kapalı. Açınca bu ağdaki PS5'ler burada görünür.");
+                            }
+                            for r in Live.lan: ConsoleRow {
+                                name: r.name;
+                                note: r.note;
+                                state-text: r.state-text;
+                                light: r.light;
+                                tone: r.tone;
+                                actions: r.actions;
+                                action(id) => { Live.action(id); }
+                                menu: r.menu;
+                                open-menu(m, x, y) => { Live.open-menu(m, x, y); }
+                            }
+                        }
+                    }
+                    Rectangle { height: 24px; }
+                }
+            }
+            ScrollLane {
+                x: parent.width - 16px;
+                height: parent.height;
+                viewport-height: consoles.content-height;
+                viewport-y: consoles.content-y;
+            }
+        }
+
+        // Friends and sharing: a quiet column, no box
+        Rise {
+            width: 360px;
+            page: "home";
+            d: 4;
+            friends-flick := Flickable {
+                width: parent.width - 16px;
+                content-height: friend-column.preferred-height;
+                friend-column := VerticalLayout {
+                    width: friends-flick.width;
+                    // Requests to me: first, where they are seen without scrolling
+                    if Live.incoming.length > 0: HorizontalLayout {
+                        padding-top: 16px;
+                        padding-bottom: 8px;
+                        SectionLabel { text: Tr.t("Gelen istek"); }
+                    }
+                    for name in Live.incoming: HorizontalLayout {
+                        spacing: 12px;
+                        VerticalLayout {
+                            alignment: center;
+                            Avatar { who: name; initials: Live.initials-of(name); }
+                        }
+                        Text { text: name; horizontal-stretch: 1; overflow: elide; vertical-alignment: center; font-size: 16px; font-weight: 500; color: Tema.text; }
+                        VerticalLayout {
+                            alignment: center;
+                            TextButton { kind: "quiet"; tone: Tema.accent-text; fixed-height: 32px; text: Tr.t("Kabul et"); clicked => { Live.action("friend-accept:" + name); } }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            TextButton { kind: "quiet"; fixed-height: 32px; text: Tr.t("Reddet"); clicked => { Live.action("friend-reject:" + name); } }
+                        }
+                    }
+                    if Live.incoming.length > 0: Rectangle { height: 12px; }
+                    HorizontalLayout {
+                        padding-top: 16px;
+                        SectionLabel {
+                            text: Tr.t("Gruplar");
+                            info: Tr.t("Arkadaşlarınla bir grup kur; grupta herkes uçtan uca şifreli olarak birlikte yazışır. Grubu kuran kişi yönetir, herkes istediğinde ayrılabilir.");
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                        TextButton { kind: "quiet"; text: Tr.t("Grup kur"); disabled: !Live.groups-can-add; clicked => { Live.action("group-create"); } }
+                    }
+                    if Live.groups.length == 0: EmptyNote { text: Tr.t("Henüz bir grubun yok"); }
+                    for g in Live.groups: VerticalLayout {
+                        HorizontalLayout {
+                            padding-top: 8px;
+                            padding-bottom: 4px;
+                            spacing: 12px;
+                            VerticalLayout {
+                                alignment: center;
+                                Avatar { initials: g.initials; square: true; ring: g.playing ? Tema.ok : Tema.line; }
+                            }
+                            VerticalLayout {
+                                spacing: 2px;
+                                alignment: center;
+                                horizontal-stretch: 1;
+                                Text { text: g.name; overflow: elide; font-size: 16px; font-weight: 500; color: Tema.text; }
+                                Text { text: Tr.t(g.summary); wrap: word-wrap; font-size: 13px; color: g.playing ? Tema.ok : Tema.muted; }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                TextButton {
+                                    kind: "quiet";
+                                    fixed-height: 32px;
+                                    tone: g.unread > 0 ? Tema.accent-text : Tema.muted;
+                                    text: g.unread > 0 ? Tr.t1("Mesaj (%1)", g.unread) : Tr.t("Mesaj");
+                                    clicked => { Live.action("group-chat:" + g.id); }
+                                }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                TextButton { kind: "quiet"; fixed-height: 32px; text: Tr.t("Üyeler"); clicked => { Live.action("group-open:" + g.id); } }
+                            }
+                        }
+                        Rectangle { height: 12px; }
+                        Rectangle { height: 1px; background: Tema.line; }
+                    }
+                    HorizontalLayout {
+                        padding-top: 28px;
+                        SectionLabel {
+                            text: Tr.t("Arkadaşlar");
+                            info: Tr.t("Arkadaşının Oviora kullanıcı adını yaz ve ekle; o kabul edince birbirinize PS5'lerinizi açabilirsiniz.");
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                        TextButton { kind: "quiet"; text: Tr.t("Davet et"); clicked => { Live.action("invite"); } }
+                    }
+                    HorizontalLayout {
+                        padding-top: 12px;
+                        padding-bottom: 8px;
+                        spacing: 8px;
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            height: 40px;
+                            border-radius: 8px;
+                            background: field.has-focus ? Tema.fill-hover : Tema.fill;
+                            animate background { duration: Tema.d(Tema.fast); }
+                            border-width: field.has-focus ? 1px : 0px;
+                            border-color: Tema.focus;
+                            field := TextInput {
+                                x: 16px;
+                                width: parent.width - 32px;
+                                height: parent.height;
+                                vertical-alignment: center;
+                                font-size: 15px;
+                                color: Tema.text;
+                                selection-background-color: Tema.accent;
+                                selection-foreground-color: Tema.ink-on-accent;
+                                single-line: true;
+                                accepted => { if self.text != "" { Live.add-friend(self.text); self.text = ""; } }
+                            }
+                            if field.text == "": Text {
+                                x: 16px;
+                                text: Tr.t("Kullanıcı adıyla ekle");
+                                font-size: 15px;
+                                color: Tema.faint;
+                            }
+                        }
+                        TextButton { text: Tr.t("Ekle"); disabled: field.text == ""; clicked => { Live.add-friend(field.text); field.text = ""; } }
+                    }
+                    if Live.loaded && Live.friends.length == 0 && Live.incoming.length == 0 && Live.outgoing.length == 0: EmptyNote {
+                        text: Tr.t("Henüz arkadaşın yok");
+                    }
+                    for f in Live.friends: VerticalLayout {
+                        HorizontalLayout {
+                            padding-top: 8px;
+                            padding-bottom: 4px;
+                            spacing: 12px;
+                            VerticalLayout {
+                                alignment: center;
+                                Avatar { who: f.name; initials: f.initials; presence-shown: true; online: f.online; }
+                            }
+                            Text {
+                                text: f.name;
+                                horizontal-stretch: 1;
+                                overflow: elide;
+                                vertical-alignment: center;
+                                font-size: 16px;
+                                font-weight: 500;
+                                color: Tema.text;
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                TextButton {
+                                    kind: "quiet";
+                                    fixed-height: 32px;
+                                    tone: f.unread > 0 ? Tema.accent-text : Tema.muted;
+                                    text: f.unread > 0 ? Tr.t1("Mesaj (%1)", f.unread) : Tr.t("Mesaj");
+                                    clicked => { Live.action("chat:" + f.name); }
+                                }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                TextButton { kind: "quiet"; fixed-height: 32px; text: Tr.t("Kaldır"); clicked => { Live.action("friend-remove:" + f.name); } }
+                            }
+                        }
+                        HorizontalLayout {
+                            padding-left: 44px;
+                            padding-top: 2px;
+                            padding-bottom: 4px;
+                            Text {
+                                text: Tr.t(f.presence);
+                                wrap: word-wrap;
+                                font-size: 13px;
+                                color: f.playing ? Tema.ok : Tema.muted;
+                            }
+                        }
+                        if f.share-shown: HorizontalLayout {
+                            padding-left: 44px;
+                            spacing: 8px;
+                            Text {
+                                text: Tr.t(f.share-summary);
+                                horizontal-stretch: 1;
+                                overflow: elide;
+                                vertical-alignment: center;
+                                font-size: 13px;
+                                color: Tema.muted;
+                            }
+                            TextButton { kind: "quiet"; fixed-height: 28px; text: Tr.t("PS5 paylaş"); clicked => { Live.action("share:" + f.name); } }
+                        }
+                        if f.shares != "": HorizontalLayout {
+                            padding-left: 44px;
+                            padding-top: 2px;
+                            Text {
+                                text: Tr.t1("Seninle paylaşıyor: %1", f.shares);
+                                wrap: word-wrap;
+                                font-size: 13px;
+                                color: Tema.muted;
+                            }
+                        }
+                        Rectangle { height: 12px; }
+                        Rectangle { height: 1px; background: Tema.line; }
+                    }
+                    // My requests still waiting
+                    if Live.outgoing.length > 0: HorizontalLayout {
+                        padding-top: 28px;
+                        padding-bottom: 4px;
+                        SectionLabel { text: Tr.t("Gönderdiğin istek"); }
+                    }
+                    for name in Live.outgoing: HorizontalLayout {
+                        spacing: 12px;
+                        Text { text: Tr.t1("%1, kabul etmesi bekleniyor", name); horizontal-stretch: 1; overflow: elide; vertical-alignment: center; font-size: 15px; color: Tema.muted; }
+                        VerticalLayout {
+                            alignment: center;
+                            TextButton { kind: "quiet"; fixed-height: 32px; text: Tr.t("Geri al"); clicked => { Live.action("friend-cancel:" + name); } }
+                        }
+                    }
+                    Rectangle { height: 24px; }
+                }
+            }
+            ScrollLane {
+                x: parent.width - 16px;
+                height: parent.height;
+                viewport-height: friends-flick.content-height;
+                viewport-y: friends-flick.content-y;
+            }
+        }
+    }
+
+    // Popovers under the top bar: a click outside closes them (VMenu / Popup fade + 6 px drop)
+    if root.notes-shown || root.history-shown: TouchArea {
+        clicked => {
+            top-bar.notes-open = false;
+            top-bar.history-open = false;
+        }
+    }
+    // A console's menu: a click elsewhere or Esc closes it
+    if Live.menu-open: TouchArea {
+        clicked => { Live.menu-open = false; }
+        scroll-event(e) => { Live.menu-open = false; reject }
+    }
+    if Live.menu-open: FocusScope {
+        width: 0px;
+        height: 0px;
+        init => { self.focus(); }
+        key-pressed(e) => {
+            if e.text == Key.Escape {
+                Live.menu-open = false;
+                return accept;
+            }
+            reject
+        }
+    }
+    console-menu := ConsoleMenu {
+        property <length> wish-x: Live.menu-x - root.absolute-position.x;
+        property <length> wish-y: Live.menu-y - root.absolute-position.y;
+        visible: self.opacity > 0.01;
+        opacity: Live.menu-open ? 1 : 0;
+        x: max(8px, min(self.wish-x, root.width - self.width - 8px));
+        y: max(8px, min(self.wish-y, root.height - self.height - 8px)) + (Live.menu-open ? 0px : -6px);
+        animate opacity { duration: Tema.d(Tema.fade); }
+    }
+    PopCard {
+        visible: self.opacity > 0.01;
+        opacity: root.notes-shown ? 1 : 0;
+        x: parent.width - 40px - self.width;
+        y: 24px + 48px + 8px + (root.notes-shown ? 0px : -6px);
+        width: 380px;
+        height: notes-flick.y + notes-flick.height + 16px;
+        animate opacity { duration: Tema.d(Tema.fade); }
+        animate y { duration: Tema.d(Tema.enter); easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+        TouchArea { }
+        notes-head := VerticalLayout {
+            x: 16px;
+            y: 16px;
+            width: parent.width - 32px;
+            height: self.preferred-height;
+            spacing: 8px;
+            Text { text: Tr.t("Bildirimler"); font-size: Tema.label-size; font-weight: 500; color: Tema.muted; }
+            if Live.notifications.length == 0: Text { text: Tr.t("Henüz bildirim yok"); wrap: word-wrap; font-size: 15px; color: Tema.muted; }
+        }
+        notes-flick := Flickable {
+            x: 16px;
+            y: notes-head.y + notes-head.height;
+            width: parent.width - 32px;
+            height: min(notes-list.preferred-height, 420px);
+            content-height: notes-list.preferred-height;
+            notes-list := VerticalLayout {
+                width: notes-flick.width;
+                height: self.preferred-height;
+                for n in Live.notifications: VerticalLayout {
+                    padding-top: 8px;
+                    padding-bottom: 8px;
+                    spacing: 2px;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Text { text: n.title; horizontal-stretch: 1; overflow: elide; font-size: 15px; font-weight: 500; color: Tema.text; }
+                        Text { text: n.time; font-size: 12px; color: Tema.faint; }
+                    }
+                    Text { text: n.text; wrap: word-wrap; font-size: 13px; color: Tema.muted; }
+                }
+            }
+        }
+    }
+    PopCard {
+        visible: self.opacity > 0.01;
+        opacity: root.history-shown ? 1 : 0;
+        x: parent.width - 40px - self.width;
+        y: 24px + 48px + 8px + (root.history-shown ? 0px : -6px);
+        width: 420px;
+        height: hist-foot.y + hist-foot.height + 16px;
+        animate opacity { duration: Tema.d(Tema.fade); }
+        animate y { duration: Tema.d(Tema.enter); easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+        TouchArea { }
+        hist-head := VerticalLayout {
+            x: 16px;
+            y: 16px;
+            width: parent.width - 32px;
+            height: self.preferred-height;
+            Text { text: Tr.t("Oturum geçmişim"); font-size: Tema.label-size; font-weight: 500; color: Tema.muted; }
+            VerticalLayout {
+                padding-bottom: 8px;
+                Text {
+                    text: Tr.t("Arkadaşlarının PS5'lerinde oynadıkların ve senin PS5'inde oynayanlar, son 180 gün");
+                    wrap: word-wrap;
+                    font-size: 12px;
+                    color: Tema.faint;
+                }
+            }
+            if !Live.history-loading && Live.history.length == 0: Text { text: Tr.t("Henüz bir oturum yok"); wrap: word-wrap; font-size: 15px; color: Tema.muted; }
+        }
+        hist-flick := Flickable {
+            x: 16px;
+            y: hist-head.y + hist-head.height;
+            width: parent.width - 32px;
+            height: min(hist-list.preferred-height, 440px);
+            content-height: hist-list.preferred-height;
+            // The next page comes when the end of the list is reached
+            changed content-y => {
+                if Live.history-more && !Live.history-loading && self.content-y <= self.height - self.content-height + 4px {
+                    Live.history-next();
+                }
+            }
+            hist-list := VerticalLayout {
+                width: hist-flick.width;
+                height: self.preferred-height;
+                for h in Live.history: VerticalLayout {
+                    padding-top: 8px;
+                    padding-bottom: 8px;
+                    spacing: 2px;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Text { text: h.title; horizontal-stretch: 1; overflow: elide; font-size: 15px; font-weight: 500; color: Tema.text; }
+                        Text { text: h.length; font-size: 13px; color: h.live ? Tema.ok : Tema.muted; }
+                    }
+                    Text { text: h.meta; overflow: elide; font-size: 12px; color: Tema.faint; }
+                }
+            }
+        }
+        hist-foot := VerticalLayout {
+            x: 16px;
+            y: hist-flick.y + hist-flick.height;
+            width: parent.width - 32px;
+            height: self.preferred-height;
+            if Live.history-loading: VerticalLayout {
+                padding-top: 8px;
+                Text { text: Tr.t("Yükleniyor…"); font-size: 13px; color: Tema.faint; }
+            }
+        }
+    }
+}
+
+// A dialog over everything (failures from the server, confirmations): DialogHost.qml's plain card
+export component DialogLayer inherits Modal {
+    card := Rectangle {
+        width: min(parent.width - 48px, 480px);
+        height: dlg-col.preferred-height + 48px;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2 + (1 - root.t) * 8px;
+        opacity: root.strength;
+        border-radius: Tema.radius-panel;
+        background: Tema.surface;
+        dlg-col := VerticalLayout {
+            x: 24px;
+            y: 24px;
+            width: parent.width - 48px;
+            height: self.preferred-height;
+            spacing: 12px;
+            Text { text: Tr.t(Live.dialog-title); wrap: word-wrap; font-family: Tema.display; font-size: Tema.head-size; font-weight: 600; color: Tema.text; }
+            Text { text: Tr.t(Live.dialog-text); wrap: word-wrap; font-size: 15px; color: Tema.muted; }
+            HorizontalLayout {
+                padding-top: 12px;
+                spacing: 8px;
+                alignment: end;
+                if Live.dialog-confirm != "": TextButton { kind: "quiet"; text: Tr.t("Vazgeç"); clicked => { Live.dialog-done(false); } }
+                TextButton {
+                    kind: "primary";
+                    text: Live.dialog-confirm != "" ? Tr.t(Live.dialog-confirm) : Tr.t("Tamam");
+                    clicked => { Live.dialog-done(Live.dialog-confirm != ""); }
+                }
+            }
+        }
+    }
+}
+
+// A toast at the top right, under the header, where the stream's cards come too (notifications, small
+// confirmations): comes down 10 px and fades in, and goes the same way
+export component ToastChip inherits Rectangle {
+    in property <bool> leaving;
+    property <float> stays: root.leaving ? 0 : 1;
+    animate stays { duration: Tema.d(170ms); }
+    property <duration> born;
+    property <bool> entering;
+    init => {
+        if !Tema.reduced {
+            root.born = Sahne.start();
+            root.entering = true;
+        }
+    }
+    property <float> t: !root.entering || Tema.reduced ? 1 : Sahne.ease(clamp((Sahne.now - root.born) / 220ms, 0, 1));
+    property <float> fade-t: !root.entering || Tema.reduced ? 1 : clamp((Sahne.now - root.born) / 160ms, 0, 1);
+    Timer {
+        interval: 240ms;
+        running: root.entering;
+        triggered => {
+            if Sahne.now - root.born >= 220ms {
+                root.entering = false;
+            }
+        }
+    }
+    width: min(380px, toast-col.preferred-width + 32px);
+    height: toast-col.preferred-height + 24px;
+    Rectangle {
+        y: -(1 - root.t * root.stays) * 10px;
+        width: parent.width;
+        height: parent.height;
+        opacity: root.fade-t * root.stays;
+        border-radius: Tema.radius-control;
+        background: Tema.raised;
+        toast-col := VerticalLayout {
+            x: 16px;
+            y: 12px;
+            width: parent.width - 32px;
+            height: self.preferred-height;
+            spacing: 2px;
+            Text { text: Live.toast-title; wrap: word-wrap; font-size: 15px; font-weight: 500; color: Tema.text; }
+            if Live.toast-text != "": Text { text: Live.toast-text; wrap: word-wrap; font-size: 13px; color: Tema.muted; }
+        }
+    }
+}

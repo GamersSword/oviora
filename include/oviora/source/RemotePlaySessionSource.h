@@ -39,7 +39,10 @@ public:
     Link link() const {std::lock_guard lock(mutex_);return link_;}
     remoteplay::ControllerFeedback takeFeedback();
     remoteplay::SessionInbox::Snapshot sessionSnapshot() const;
+    // Frames nobody saw because the engine was late for them
     uint64_t skipped() const;
+    // 60 -> 30: the engine leaves out every second frame anyway, so one missed frame in a row costs nothing
+    void everySecond(bool on) {std::lock_guard lock(mutex_);everySecond_=on;missedRun_=0;}
     struct Rates {uint64_t received=0,decoded=0,ingressDropped=0;double receivedFps=0,decodedFps=0;bool ready=false;};
     Rates rates() const;
     struct RecoveryStatus {bool active=false;unsigned attempts=0;std::wstring message;};
@@ -79,6 +82,9 @@ private:
     std::deque<std::vector<std::int16_t>> micBlocks_;
     Link link_;
     uint64_t skipped_=0;
+    bool everySecond_=false;
+    unsigned missedRun_=0;
+    void missedLocked() {if(!everySecond_||++missedRun_%2==0)++skipped_;}
     Rates rates_;
     RecoveryStatus recovery_;
     uint64_t publishedSequence_=0;

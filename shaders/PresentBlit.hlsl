@@ -15,7 +15,7 @@ cbuffer PresentBlitConstants : register(b0)
     // encode. See oviora/engine/HdrOutputTuning.h for the contract; every field is
     // a no-op at its default (lift 0, mid 203, start 0, cap 0).
     float4 curve0;  // x=shadow lift EV, y=shadow range nits, z=mid-gray nits, w=highlight start nits
-    float4 curve1;  // x=roll-off scale nits, y=peak cap nits (0 = off), z=ambient bars strength (0 = black bars), w=subtitle rows (+16: the frame is PQ)
+    float4 curve1;  // x=roll-off scale nits, y=peak cap nits (0 = off), z=ambient bars: strength 0..1 + 2 * spread in thousandths (0 = black bars), w=subtitle rows (+16: the frame is PQ)
     float4 cover[4]; // Custom: the game's subtitle rows (normalized frame x0,y0,x1,y1) filled from the picture around them
 };
 
@@ -106,33 +106,36 @@ float4 FineSample(float2 uv)
     return clamp(result,min(min(a,b),min(c,d)),max(max(a,b),max(c,d)));
 }
 
-// Custom: ambient bars. A bar pixel takes the picture's edge next to it: a wide window just inside the edge (7x7 taps,
-// 18 % of the picture across, centred 9 % inside), so the light follows the picture along the edge and changes softly.
-// dist: how far outside the picture (picture heights); pos: the screen pixel. The window grows with the distance,
-// so the light near the picture follows its edge and further out melts into a soft glow. The taps lie on a Vogel
-// spiral turned by its own angle in every pixel: neighbouring pixels never share a sample pattern, so the game's
-// horizontal detail cannot line up into streaks (a fixed grid did); what is left is fine noise the dither hides.
-float4 AmbientSample(float2 uv,uint rotation,float dist,float2 pos)
+// Custom: ambient bars. A bar pixel takes the light of the picture's edge next to it. Every pixel mixes the same fixed
+// points of the picture (28 along the edge x 4 rows into it, each row shifted against the others) and only the weights
+// follow the pixel, smoothly: the light is a smooth function of the place on the screen, with no grain and no streaks.
+// (Taps turned by an angle of their own in every pixel left a dotted texture on dark and flat pictures.)
+// dist: how far outside the picture (picture heights). Near the picture the light follows its edge; further out the
+// weights widen and it melts into a soft glow.
+float4 AmbientSample(float2 uv,uint rotation,float dist)
 {
     const float2 edge=clamp(uv,0.0,1.0);
     const float2 inward=-sign(uv-edge);
-    const float grow=saturate(dist*2.5);
-    const float2 along=abs(inward.x)>0?float2(0,1):float2(1,0);
-    // Across the edge: from 14 % to 40 % of the picture; along it: from 14 % to 80 %
-    const float spanIn=lerp(0.14,0.40,grow),spanAlong=lerp(0.14,0.80,grow);
-    const float2 center=clamp(edge+inward*spanIn*0.5,0.0,1.0);
-    const float turn=6.2831853*frac(52.9829189*frac(dot(pos,float2(0.06711056,0.00583715))));
+    const bool side=abs(inward.x)>0;
+    const float at=side?edge.y:edge.x;
+    const float grow=smoothstep(0.0,0.6,dist);
+    // Widths of the two bells: along the edge at least twice the points' distance, so they never show one by one
+    const float sigmaAlong=lerp(0.075,0.24,grow),sigmaIn=lerp(0.07,0.18,grow);
     float4 sum=0;float total=0;
-    [unroll]for(int i=0;i<64;++i){
-        const float r=sqrt((i+0.5)/64.0);
-        const float a=i*2.39996323+turn;
-        const float2 d=float2(cos(a),sin(a))*r;
-        const float w=exp(-2.0*r*r);
-        const float2 p=center+along*d.x*spanAlong*0.5+inward*d.y*spanIn*0.5;
-        sum+=w*sourceTex.SampleLevel(linearClamp,PresentationSourceUv(clamp(p,0.0,1.0),rotation),0);
-        total+=w;
+    [loop]for(int j=0;j<4;++j){
+        const float depth=0.02+j*0.085;
+        const float wIn=exp(-0.5*depth*depth/(sigmaIn*sigmaIn));
+        [loop]for(int i=0;i<28;++i){
+            const float y=(i+0.125+0.25*((j*2)%4+(j>>1)))/28.0;
+            const float d=(y-at)/sigmaAlong;
+            const float w=wIn*exp(-0.5*d*d);
+            const float in01=(inward.x+inward.y)>0?depth:1.0-depth;
+            const float2 q=side?float2(in01,y):float2(y,in01);
+            sum+=w*sourceTex.SampleLevel(linearClamp,PresentationSourceUv(q,rotation),0);
+            total+=w;
+        }
     }
-    return sum/total;
+    return sum/max(total,1e-6);
 }
 
 // Custom: translated subtitles. Only the game's letters are removed, the picture around them stays sharp: inside a
@@ -300,12 +303,20 @@ float4 psMain(VSOut input) : SV_Target
             // Dimmer away from the picture (distance in picture heights, so both bar kinds fade alike)
             const float2 outside=(uv-clamp(uv,0.0,1.0))*float2(srcDims.x/max(srcDims.y,1.0),1.0);
             ambientDist=length(outside);
-            ambient=curve1.z*exp(-ambientDist*3.0);
+            const float spread=floor(curve1.z*0.5)/1000.0;
+            ambient=(curve1.z-2.0*floor(curve1.z*0.5))*exp(-ambientDist*3.0);
+            // On its way on or off: the light reaches this far out of the picture, with a wide soft front
+            if(spread<0.9995){
+                const float2 bars=max(0.5*(dstDims.xy/(srcDims.xy*fit)-1.0),0.0)*float2(srcDims.x/max(srcDims.y,1.0),1.0);
+                const float reach=max(length(bars),1e-3),front=reach*0.65;
+                ambient*=1.0-smoothstep(0.0,1.0,(ambientDist-spread*(reach+front)+front)/front);
+                if(ambient<=0)return float4(0,0,0,1);
+            }
         }
     }
     float4 color;
     float covered=0;
-    if(ambient>0)color=AmbientSample(uv,(flags>>6)&3,ambientDist,input.pos.xy);
+    if(ambient>0)color=AmbientSample(uv,(flags>>6)&3,ambientDist);
     else{
         const uint rotation=(flags>>6)&3;
         uv=PresentationSourceUv(uv,rotation);

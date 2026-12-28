@@ -1,0 +1,281 @@
+// diyalog: the screen while a stream connects (ConnectingView.qml): the console's name, the stage as a line
+// and a progress bar, the stage's detail, a cancel that asks twice (İptal or Esc; live after 1.5 s, the second
+// press within 3 s). src/connecting.rs copies the engine report's status (src/stream.rs writes it) into this
+// global; the stage comes from the status text.
+import { Tema, Tr } from "theme.slint";
+import { TextButton, OvioraMark } from "widgets.slint";
+import { Live } from "live.slint";
+import { Sahne } from "motion.slint";
+import { KeyCap } from "settings-controls.slint";
+
+export global Baglanti {
+    // Shown over the picture's place until the first frame
+    in property <bool> shown;
+    in property <string> console;
+    // The engine's status line ("PS5'e bağlanılıyor…", "Oturum açılıyor…", ...) and whether it is a failure
+    in property <string> status;
+    in property <bool> failed;
+    // 0..1 for the stage, -1 when unknown (an indeterminate bar)
+    in property <float> progress: -1;
+    in property <string> detail;
+    // The first press of İptal / Esc arms, the second cancels (src/connecting.rs keeps the timing)
+    in property <bool> cancel-armed;
+    in property <bool> cancel-allowed;
+    // Connected: the game runs behind the scene for some seconds, blurred, then the words fade and it is there
+    in property <bool> holding;
+    in property <bool> leaving;
+    in property <image> still;
+    in property <bool> still-shown;
+    // A tip at the bottom: its keys, what they do (src/connecting.rs changes it every few seconds)
+    in property <[string]> tip-keys;
+    in property <string> tip-text;
+    in property <bool> tip-shown;
+    callback press-cancel();
+    callback back();
+    // The failure card: the same PS5 again, a problem report from the settings, the Discord server
+    callback again();
+    callback report();
+    callback discord();
+}
+
+component SmallLink inherits Text {
+    callback clicked <=> ta.clicked;
+    font-size: Tema.small-size;
+    color: ta.has-hover ? Tema.text : Tema.muted;
+    ta := TouchArea { mouse-cursor: pointer; }
+}
+
+export component ConnectingView inherits Rectangle {
+    // No ground of its own: the page that was there fades out under it (app.slint)
+    TouchArea { }
+    Image {
+        x: 0px;
+        y: 0px;
+        width: 100%;
+        height: 100%;
+        source: Baglanti.still;
+        image-fit: fill;
+        opacity: Baglanti.still-shown ? 1 : 0;
+        animate opacity { duration: Tema.reduced ? 0ms : 700ms; easing: ease-out; }
+    }
+    property <float> words: Baglanti.leaving ? 0 : 1;
+    animate words { duration: Tema.reduced ? 0ms : 280ms; easing: ease-in; }
+    property <float> cancel-t: Baglanti.holding ? 0 : 1;
+    animate cancel-t { duration: Tema.reduced ? 0ms : 220ms; easing: ease-out; }
+
+    // OvioraAnimasyon.qml scale factor and 400 ms entrance from the dark
+    property <float> k: max(0.75, min(self.width / 1100px, self.height / 760px, 1.25));
+    property <duration> born;
+    property <bool> entering;
+    property <float> enter-t: !root.entering || Tema.reduced ? 1 : Sahne.ease(clamp((Sahne.now - root.born) / 400ms, 0, 1));
+    Timer {
+        interval: 440ms;
+        running: root.entering;
+        triggered => {
+            if Sahne.now - root.born >= 400ms {
+                root.entering = false;
+            }
+        }
+    }
+
+    // Status & detail line swap (OvioraAnimasyon.qml lineSwap): old line fades up over 140 ms (InCubic),
+    // swaps text, then the new line rises in over 220 ms (ease-out)
+    property <string> target-status: Baglanti.holding ? (Baglanti.console != "" ? Tr.t1("%1 ile bağlantı kuruldu", Baglanti.console) : Tr.t("PS5 ile bağlantı kuruldu"))
+        : Baglanti.failed ? Tr.t("Bağlanılamadı")
+        : Baglanti.status != "" ? Tr.t(Baglanti.status)
+        : Baglanti.console != "" ? Tr.t1("%1 ile bağlantı kuruluyor…", Baglanti.console) : Tr.t("PS5'e bağlanılıyor…");
+    property <string> target-detail: Baglanti.holding ? "" : Baglanti.failed ? Tr.t(Baglanti.status)
+        : Baglanti.cancel-armed ? Tr.t("Bağlantıyı iptal etmek için bir kez daha bas.")
+        : Tr.t(Baglanti.detail);
+    property <string> shown-status;
+    property <string> shown-detail;
+    // 0 idle, 1 fading out & up (140 ms), 2 rising in (220 ms)
+    property <int> swap-phase: 0;
+    property <duration> swap-at;
+    property <float> out-p: root.swap-phase == 1 ? clamp((Sahne.now - root.swap-at) / 140ms, 0, 1) : 0;
+    property <float> in-p: root.swap-phase == 2 ? Sahne.ease(clamp((Sahne.now - root.swap-at) / 220ms, 0, 1)) : 1;
+    property <float> line-t: root.swap-phase == 1 ? 1 - root.out-p * root.out-p * root.out-p
+        : root.swap-phase == 2 ? root.in-p : 1;
+    property <length> line-dy: root.swap-phase == 1 ? -8px * root.out-p * root.out-p * root.out-p
+        : root.swap-phase == 2 ? (1 - root.in-p) * 8px : 0px;
+    // Indeterminate hairline runner (OvioraAnimasyon.qml: 1300 ms InOut sweep + 120 ms pause)
+    property <float> run-raw: !Baglanti.failed && Baglanti.progress < 0 && !Tema.reduced
+        ? clamp(mod(animation-tick() / 1ms, 1420) / 1300, 0, 1) : 0;
+    property <float> run-ease: (1 - cos(root.run-raw * 180deg)) / 2;
+
+    function begin-swap() {
+        if Tema.reduced {
+            root.shown-status = root.target-status;
+            root.shown-detail = root.target-detail;
+            root.swap-phase = 0;
+            return;
+        }
+        if root.swap-phase == 1 {
+            return;
+        }
+        root.swap-at = Sahne.start();
+        root.swap-phase = 1;
+    }
+    init => {
+        if !Tema.reduced {
+            root.born = Sahne.start();
+            root.entering = true;
+        }
+        root.shown-status = root.target-status;
+        root.shown-detail = root.target-detail;
+    }
+    changed target-status => { root.begin-swap(); }
+    changed target-detail => { root.begin-swap(); }
+    Timer {
+        interval: 140ms;
+        running: root.swap-phase == 1;
+        triggered => {
+            root.shown-status = root.target-status;
+            root.shown-detail = root.target-detail;
+            root.swap-at = Sahne.start();
+            root.swap-phase = 2;
+        }
+    }
+    Timer {
+        interval: 230ms;
+        running: root.swap-phase == 2;
+        triggered => {
+            root.swap-phase = 0;
+            if root.shown-status != root.target-status || root.shown-detail != root.target-detail {
+                root.begin-swap();
+            }
+        }
+    }
+
+    VerticalLayout {
+        alignment: center;
+        spacing: 18px;
+        padding: 32px;
+        opacity: root.words;
+
+        // Logo grows out of the dark (0.94 -> 1.0 over 400 ms) with its amber arc travelling around the ring
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: 88px * root.k;
+                height: self.width;
+                OvioraMark {
+                    width: parent.width * (0.94 + 0.06 * root.enter-t);
+                    height: self.width;
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    travelling: !Baglanti.failed;
+                    opacity: min(1, root.enter-t * 1.6);
+                }
+            }
+        }
+
+        // Status line: rises on entrance, swaps smoothly when the stage changes
+        Rectangle {
+            height: st-txt.preferred-height;
+            st-txt := Text {
+                width: parent.width;
+                y: (1 - root.enter-t) * 18px * root.k + root.line-dy;
+                opacity: max(0, min(1, root.enter-t * 1.4 - 0.35)) * root.line-t;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+                font-family: Tema.display;
+                font-size: 24px * root.k;
+                font-weight: 600;
+                color: Baglanti.failed ? Tema.danger : Tema.text;
+                animate color { duration: Tema.d(200ms); }
+                text: root.shown-status;
+            }
+        }
+
+        // Thin hairline progress bar (OvioraAnimasyon.qml: 280 px x 3 px)
+        if !Baglanti.failed: HorizontalLayout {
+            alignment: center;
+            bar := Rectangle {
+                width: 280px * root.k;
+                height: 3px;
+                border-radius: 1.5px;
+                background: Tema.line;
+                opacity: max(0, min(1, root.enter-t * 1.4 - 0.45));
+                clip: true;
+                Rectangle {
+                    height: parent.height;
+                    border-radius: 1.5px;
+                    background: Tema.accent;
+                    width: Baglanti.progress >= 0 ? parent.width * clamp(Baglanti.progress, 0, 1) : parent.width * 0.28;
+                    x: Baglanti.progress >= 0 || Tema.reduced ? 0px
+                        : -self.width + (parent.width + self.width) * root.run-ease;
+                    // Told every 200 ms: straight from one to the next
+                    animate width { duration: Tema.d(260ms); easing: linear; }
+                }
+            }
+        }
+
+        // Detail / failure reason / cancel-armed hint
+        if root.shown-detail != "": Rectangle {
+            height: det-txt.preferred-height;
+            det-txt := Text {
+                width: parent.width;
+                y: (1 - root.enter-t) * 22px * root.k + root.line-dy * 0.75;
+                opacity: max(0, min(1, root.enter-t * 1.4 - 0.5)) * root.line-t;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+                font-size: Baglanti.failed ? Tema.body-size : Tema.small-size;
+                color: Tema.muted;
+                text: root.shown-detail;
+            }
+        }
+
+        HorizontalLayout {
+            alignment: center;
+            padding-top: 8px;
+            spacing: 8px;
+            opacity: max(0, min(1, root.enter-t * 1.4 - 0.5)) * root.cancel-t;
+            if Baglanti.failed: TextButton { kind: "primary"; text: Tr.t("Yeniden bağlan"); clicked => { Baglanti.again(); } }
+            if Baglanti.failed: TextButton { text: Tr.t("Ana sayfaya dön"); clicked => { Baglanti.back(); } }
+            if !Baglanti.failed: TextButton {
+                kind: Baglanti.cancel-armed ? "primary" : "secondary";
+                text: Tr.t("İptal");
+                disabled: !Baglanti.cancel-allowed;
+                clicked => { Baglanti.press-cancel(); }
+            }
+        }
+        // When it keeps failing: smaller, under the two that matter
+        if Baglanti.failed: HorizontalLayout {
+            alignment: center;
+            spacing: 20px;
+            opacity: max(0, min(1, root.enter-t * 1.4 - 0.5));
+            if Live.signed-in: SmallLink { text: Tr.t("Sorun bildir"); clicked => { Baglanti.report(); } }
+            SmallLink { text: Tr.t("Discord'da sor"); clicked => { Baglanti.discord(); } }
+        }
+    }
+
+    tip := Rectangle {
+        x: 32px;
+        width: parent.width - 64px;
+        height: 40px;
+        y: parent.height - self.height - 32px * root.k + (1 - self.opacity) * 6px;
+        opacity: Baglanti.tip-shown ? 1 : 0;
+        animate opacity { duration: Tema.reduced ? 0ms : 260ms; easing: ease-in-out; }
+        visible: self.opacity > 0.01;
+        HorizontalLayout {
+            alignment: center;
+            spacing: 12px;
+            for k[i] in Baglanti.tip-keys: HorizontalLayout {
+                spacing: 12px;
+                if i > 0: Text { text: "+"; vertical-alignment: center; font-size: 14px; color: Tema.faint; }
+                VerticalLayout {
+                    alignment: center;
+                    KeyCap { text: k; }
+                }
+            }
+            Text {
+                text: Baglanti.tip-text;
+                vertical-alignment: center;
+                font-size: 15px;
+                color: Tema.muted;
+                overflow: elide;
+            }
+        }
+    }
+}

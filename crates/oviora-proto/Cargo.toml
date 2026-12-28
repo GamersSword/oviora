@@ -1,0 +1,33 @@
+[package]
+name = "oviora-proto"
+description = "Pure Rust PS4/PS5 Remote Play protocol: discovery, registration, crypto, session, ctrl, senkusha, takion, FEC and stream connection"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[features]
+default = []
+# Thin async UDP discovery client built on tokio.
+tokio-udp = ["dep:tokio"]
+
+[dependencies]
+aes = "0.9.4"
+base64 = "0.23.1"
+cipher = "0.5.2"
+getrandom = "0.4.4"
+ghash = "0.6.0"
+hmac = "0.13.0"
+k256 = { version = "0.14.0", default-features = false, features = ["arithmetic", "ecdh", "alloc"] }
+prost = "0.14.6"
+sha2 = "0.11.3"
+tokio = { version = "1", features = ["net", "time"], optional = true }
+zeroize = { version = "1.9.2", features = ["derive"] }
+
+[build-dependencies]
+prost-build = "0.14.6"
+
+[dev-dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt", "macros", "net", "time"] }

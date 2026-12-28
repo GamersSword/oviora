@@ -1,0 +1,1525 @@
+// Oviora's stream menu (Ctrl+O), ported from qml/Oviora/StreamMenu.qml: a drawer the full height of the window
+// on the right (or left: Prefs "streamMenuSide"), as a game's pause menu. The list leads to its sections inside
+// the same drawer: Ayarlar (Görüntü, Ses ve mikrofon, Altyazı, Klavye ve fare, İstatistikler, Menü konumu),
+// Telefonda altyazı, Mesajlar. Esc goes back a section, then closes. The drawer stands over the native picture as
+// frosted glass (src/glass.rs).
+// Persistent choices go through the Prefs global (settings.rs); the live stream state and every action that
+// reaches the engine or the session come from src/stream_menu.rs through StreamMenuState.
+import { Tema, Tr } from "theme.slint";
+import { LightBar, KonsolSimge, Avatar } from "widgets.slint";
+import { Live } from "live.slint";
+import { Prefs } from "settings-bridge.slint";
+import { Sahne } from "motion.slint";
+import { Modal, Presence } from "modal.slint";
+import { ValueSlider, PillButton } from "settings-controls.slint";
+import { KeysPage } from "settings-pages.slint";
+import { ProPanel, ProState } from "pro.slint";
+import { ProSeg, ProSwitch } from "pro-controls.slint";
+import { ChatPage, Sohbet } from "chat.slint";
+import { Kisayol, ShortcutList } from "shortcuts.slint";
+
+export struct MenuSubLine {
+    tr: string,
+    en: string,
+}
+
+// A game's settings in words (src/game.rs)
+export struct GameLine {
+    area: string,
+    picture: string,
+    mouse: string,
+}
+
+export struct SavedGame {
+    id: string,
+    name: string,
+    running: bool,
+    line: GameLine,
+}
+
+// The state the menu shows and the actions it asks for (bound by src/stream_menu.rs)
+export global StreamMenuState {
+    in-out property <bool> open;
+    // "game": the list; "settings", "picture", "subs", "subsphone", "keys", "chat"
+    in-out property <string> section: "game";
+    // Görüntü: 0 the quick choices, 1 the engine's own settings; stays as it was left
+    in-out property <int> picture-tab;
+
+    // The console and the connection
+    in property <string> stream-title: "PS5";
+    in property <bool> has-source;
+    in property <bool> connected;
+    in property <int> battery: -1;
+    in property <bool> charging;
+
+    // Live numbers of the PS5 stream (QML streamStats)
+    in property <bool> stats-shown;
+    in property <string> live-resolution;
+    in property <string> live-fps;
+    in property <string> live-mbps;
+    in property <float> packet-loss;
+    in property <int> skipped-frames;
+    in property <float> rtt-ms;
+    in property <bool> internet;
+    // The last 60 seconds: the received Mbps as SVG path commands on a 590 x 56 grid, loss seconds as 0..1 x
+    in property <string> graph-path;
+    in property <int> graph-samples;
+    in property <[float]> loss-marks;
+    // What to do about the stutters of the last seconds: 0 nothing, 1 packets are lost (a lower rate), 2 the
+    // graphics card is late (`advice-detail`: which setting to lower)
+    in property <int> advice;
+    in property <string> advice-detail;
+    // "Kaliteyi düşür ve yeniden bağlan" needs a session that can reconnect at once
+    in property <bool> can-reconnect;
+    // Sharing 2.0 time left (-1: none), the running game's profile
+    in property <int> seconds-left: -1;
+    in property <string> game-name;
+    in property <bool> game-saved;
+    in property <GameLine> game-now;
+    in property <[SavedGame]> saved-games;
+    in property <int> unread;
+    in property <bool> mic-on;
+    // Where the screenshots go; whether that was chosen
+    in property <string> shots-path;
+    in property <bool> shots-changed;
+
+    // The picture (Görüntü)
+    in property <int> aspect-mode;
+    in property <float> view-zoom: 1;
+    in property <bool> sr;
+    in property <bool> nr;
+    in property <int> sr-quality: 3;
+    in property <bool> dual-sr;
+    in property <bool> sr3-available: true;
+    in property <bool> sr4-available: true;
+    in property <bool> nr-available: true;
+    in property <string> sr3-reason;
+    in property <string> sr4-reason;
+    in property <string> nr-reason;
+
+    // Subtitles
+    in property <bool> sub-available: true;
+    in property <[MenuSubLine]> sub-history;
+    in property <string> phone-code;
+    in property <string> phone-url;
+    in property <image> phone-qr;
+    in property <int> phone-clients;
+    in property <bool> phone-running;
+    in property <string> phone-error;
+
+    callback close-menu();
+    callback disconnect();
+    callback screenshot();
+    callback rest();
+    callback reconnect-lower(string, int);
+    callback more-time();
+    callback save-game();
+    // The gear of that row opened: its lists are read now
+    callback show-games();
+    callback forget-game(string);
+    callback toggle-mic();
+    callback toggle-mute();
+    // "pick", "open", "reset"
+    callback shots-folder(string);
+    callback set-aspect(int);
+    callback set-zoom(float);
+    callback apply-preset(string);
+    callback select-region();
+    callback open-chat();
+    // Mesajlar: a friend's (name) or a group's (id) conversation (src/chat.rs)
+    callback open-peer(string);
+    callback open-group(int);
+    callback phone-start(bool);
+    callback phone-refresh();
+
+    public pure function preset() -> string {
+        if !self.sr && !self.nr { return "standard"; }
+        if self.sr && !self.nr && self.sr-quality == 3 && !self.dual-sr { return "high"; }
+        if self.sr && self.nr && self.sr-quality == 3 && !self.dual-sr { return "highSharp"; }
+        if self.sr && self.nr && self.sr-quality == 4 && !self.dual-sr { return "sharpest"; }
+        return "custom";
+    }
+    public pure function preset-name() -> string {
+        let p = self.preset();
+        if p == "standard" { return Tr.t("Standart"); }
+        if p == "high" { return Tr.t("Yüksek"); }
+        if p == "highSharp" { return Tr.t("Yüksek + keskin"); }
+        if p == "sharpest" { return Tr.t("En keskin"); }
+        return Tr.t("Özel");
+    }
+}
+
+// The old Oviora's outline icons (1.8 px on a 24 grid), the same paths as StreamMenu.qml's ikonPaths
+global Glyph {
+    public pure function of(n: string) -> string {
+        if n == "camera" { return "M4 7.5h3l1.5 -2.5h7l1.5 2.5h3a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-10a1 1 0 0 1 1 -1z M12 9.5a3.6 3.6 0 1 1 0 7.2a3.6 3.6 0 1 1 0 -7.2z"; }
+        if n == "mic" { return "M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1 -6 0v-5a3 3 0 0 1 3 -3z M18.5 11a6.5 6.5 0 0 1 -13 0 M12 17.5v3.5 M9 21h6"; }
+        if n == "mic-off" { return "M15 10.5v-4.5a3 3 0 0 0 -5.8 -1.1 M9 9v2a3 3 0 0 0 4.9 2.3 M18.5 11a6.5 6.5 0 0 1 -0.7 2.9 M15.9 16.2a6.5 6.5 0 0 1 -10.4 -5.2 M12 17.5v3.5 M9 21h6 M4 4l16 16"; }
+        if n == "fit" { return "M3.5 8v-2.5a2 2 0 0 1 2 -2h2.5 M16 3.5h2.5a2 2 0 0 1 2 2v2.5 M20.5 16v2.5a2 2 0 0 1 -2 2h-2.5 M8 20.5h-2.5a2 2 0 0 1 -2 -2v-2.5 M8.5 8.5h7a1 1 0 0 1 1 1v5a1 1 0 0 1 -1 1h-7a1 1 0 0 1 -1 -1v-5a1 1 0 0 1 1 -1z"; }
+        if n == "stats" { return "M3.5 20.5h17 M7 17v-6 M12 17v-12 M17 17v-9"; }
+        if n == "display" { return "M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-9a2 2 0 0 1 2 -2z M8 21h8 M12 17v4"; }
+        if n == "image" { return "M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2z M3.5 16.5l4.5 -4.5l5.5 5.5 M13 15l3 -3l4.5 4.5 M15.5 6.8a1.7 1.7 0 1 1 0 3.4a1.7 1.7 0 1 1 0 -3.4z"; }
+        if n == "sleep" { return "M20 14.6a8.2 8.2 0 1 1 -10.6 -10.6a6.6 6.6 0 0 0 10.6 10.6z"; }
+        if n == "close" { return "M6 6l12 12 M18 6l-12 12"; }
+        if n == "clock" { return "M12 3.5a8.5 8.5 0 1 1 0 17a8.5 8.5 0 1 1 0 -17z M12 7.5v5l3.5 2"; }
+        if n == "volume" { return "M4 9.5h3l5 -4.5v14l-5 -4.5h-3a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1z M15.5 9a4 4 0 0 1 0 6 M18.5 6a8 8 0 0 1 0 12"; }
+        if n == "volume-off" { return "M4 9.5h3l5 -4.5v14l-5 -4.5h-3a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1z M16 9.5l5 5 M21 9.5l-5 5"; }
+        if n == "chevron-left" { return "M15 5.5l-6.5 6.5l6.5 6.5"; }
+        if n == "chevron-right" { return "M9 5.5l6.5 6.5l-6.5 6.5"; }
+        if n == "play" { return "M8 5.5v13l10.5 -6.5z"; }
+        if n == "command" { return "M9 6a3 3 0 1 0 -3 3h12a3 3 0 1 0 -3 -3v12a3 3 0 1 0 3 -3h-12a3 3 0 1 0 3 3z"; }
+        if n == "keyboard" { return "M4 6.5h16a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1 -1.5 1.5h-16a1.5 1.5 0 0 1 -1.5 -1.5v-8a1.5 1.5 0 0 1 1.5 -1.5z M7 10h0.01 M10.5 10h0.01 M14 10h0.01 M17.5 10h0.01 M7.5 14h9"; }
+        if n == "subtitles" { return "M4 5.5h16a1.5 1.5 0 0 1 1.5 1.5v10a1.5 1.5 0 0 1 -1.5 1.5h-16a1.5 1.5 0 0 1 -1.5 -1.5v-10a1.5 1.5 0 0 1 1.5 -1.5z M6.5 14.5h5 M13.5 14.5h4 M6.5 11h3 M11.5 11h6"; }
+        if n == "chat" { return "M5 4.5h14a2 2 0 0 1 2 2v9a2 2 0 0 1 -2 2h-8l-4.5 3.5v-3.5h-1.5a2 2 0 0 1 -2 -2v-9a2 2 0 0 1 2 -2z M8.5 11h0.01 M12 11h0.01 M15.5 11h0.01"; }
+        if n == "gear" { return "M12 9a3 3 0 1 1 0 6a3 3 0 1 1 0 -6z M19.4 13.5l1.6 1.2l-1.9 3.3l-1.9 -0.8a7.5 7.5 0 0 1 -2.6 1.5l-0.3 2h-3.8l-0.3 -2a7.5 7.5 0 0 1 -2.6 -1.5l-1.9 0.8l-1.9 -3.3l1.6 -1.2a7.6 7.6 0 0 1 0 -3l-1.6 -1.2l1.9 -3.3l1.9 0.8a7.5 7.5 0 0 1 2.6 -1.5l0.3 -2h3.8l0.3 2a7.5 7.5 0 0 1 2.6 1.5l1.9 -0.8l1.9 3.3l-1.6 1.2a7.6 7.6 0 0 1 0 3z"; }
+        if n == "trash" { return "M4.5 7h15 M9.5 7v-1.5a1 1 0 0 1 1 -1h3a1 1 0 0 1 1 1v1.5 M6.5 7l0.8 11.6a1 1 0 0 0 1 0.9h7.4a1 1 0 0 0 1 -0.9l0.8 -11.6 M10.2 10.8v5 M13.8 10.8v5"; }
+        if n == "sliders" { return "M4 7h9 M17 7h3 M15 5v4 M4 17h3 M11 17h9 M9 15v4"; }
+        return "";
+    }
+}
+
+component Ikon inherits Path {
+    in property <string> name;
+    in property <color> tone: Tema.text;
+    width: 22px;
+    height: 22px;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    fill: transparent;
+    stroke: tone;
+    stroke-width: 1.8px;
+    stroke-line-cap: round;
+    commands: Glyph.of(name);
+}
+
+// A row of the list: icon, label (a second line under it), its current value on the right, a count badge, a chevron
+// when it opens a section
+component DrawerItem inherits Rectangle {
+    in property <string> text;
+    in property <string> glyph;
+    in property <string> value;
+    in property <string> detail;
+    in property <color> detail-tone: Tema.faint;
+    in property <int> badge;
+    in property <bool> opens;
+    in property <bool> enabled: true;
+    in property <color> tone: Tema.text;
+    // The gear at the end shows this row's own settings under it (Fold)
+    in property <bool> gear;
+    in-out property <bool> gear-open;
+    callback clicked;
+    height: root.detail == "" ? 48px : max(58px, words.preferred-height + 18px);
+    border-radius: 10px;
+    background: !root.enabled ? transparent : (ta.pressed ? Tema.line : (ta.has-hover || fs.has-focus ? Tema.surface2 : transparent));
+    border-width: fs.has-focus ? 1px : 0px;
+    border-color: Tema.focus;
+    HorizontalLayout {
+        // The gear stays: its settings can be reached meanwhile
+        opacity: root.enabled ? 1 : 0.45;
+        padding-left: 12px;
+        padding-right: root.gear ? 48px : 12px;
+        spacing: 14px;
+        VerticalLayout {
+            alignment: center;
+            Ikon { name: root.glyph; tone: root.tone; }
+        }
+        words := VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            spacing: 1px;
+            Text { text: root.text; font-size: Tema.body-size; font-weight: 500; color: root.tone; overflow: elide; }
+            if root.detail != "": Text { text: root.detail; font-size: 12px; color: root.detail-tone; wrap: word-wrap; }
+        }
+        if root.badge > 0: VerticalLayout {
+            alignment: center;
+            Rectangle {
+                height: 20px;
+                min-width: 20px;
+                border-radius: 10px;
+                background: Tema.accent;
+                HorizontalLayout {
+                    padding-left: 6px;
+                    padding-right: 6px;
+                    Text { text: root.badge > 99 ? "99+" : root.badge; font-size: Tema.meta-size; font-weight: 600; color: Tema.ink-on-accent; vertical-alignment: center; horizontal-alignment: center; }
+                }
+            }
+        }
+        Text { text: root.value; vertical-alignment: center; font-size: Tema.small-size; color: Tema.muted; }
+        if root.opens: VerticalLayout {
+            alignment: center;
+            Ikon { name: "chevron-right"; tone: Tema.faint; width: 18px; height: 18px; }
+        }
+    }
+    fs := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " || (root.opens && event.text == Key.RightArrow) {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    if root.gear: Rectangle {
+        x: parent.width - self.width - 6px;
+        width: 34px;
+        height: 34px;
+        y: (parent.height - self.height) / 2;
+        border-radius: 17px;
+        background: root.gear-open ? Tema.accent-soft : (gta.pressed ? Tema.fill-down : (gta.has-hover ? Tema.fill-hover : transparent));
+        animate background { duration: Tema.d(Tema.fast); }
+        accessible-role: button;
+        accessible-label: Tr.t1("%1 ayarları", root.text);
+        Ikon { name: "gear"; width: 18px; height: 18px; tone: root.gear-open ? Tema.accent-text : (gta.has-hover ? Tema.text : Tema.muted); }
+        gta := TouchArea { mouse-cursor: pointer; clicked => { root.gear-open = !root.gear-open; } }
+    }
+}
+
+// What a row's gear shows: opens and closes under it
+component Fold inherits Rectangle {
+    in property <bool> open;
+    property <float> t: root.open ? 1 : 0;
+    animate t { duration: Tema.d(220ms); easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+    height: inside.preferred-height * root.t;
+    opacity: root.t;
+    clip: true;
+    if root.t > 0.001: Rectangle { border-radius: 10px; background: Tema.fill.with-alpha(0.35); }
+    inside := VerticalLayout {
+        width: parent.width;
+        height: self.preferred-height;
+        visible: root.t > 0.001;
+        @children
+    }
+}
+
+// The volume: the speaker turns the sound off and back to where it was, the slider beside it
+component SoundRow inherits Rectangle {
+    in property <float> volume;
+    height: 48px;
+    Rectangle {
+        x: 4px;
+        width: 38px;
+        height: 38px;
+        y: (parent.height - self.height) / 2;
+        border-radius: 19px;
+        background: speaker.pressed ? Tema.line : speaker.has-hover ? Tema.surface2 : transparent;
+        Ikon { name: root.volume > 0 ? "volume" : "volume-off"; tone: root.volume > 0 ? Tema.text : Tema.danger; }
+        speaker := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { StreamMenuState.toggle-mute(); }
+        }
+    }
+    ValueSlider {
+        x: 38px;
+        width: parent.width - 46px;
+        y: (parent.height - self.height) / 2;
+        minimum: 0;
+        maximum: 1;
+        step: 0.01;
+        value: root.volume;
+        value-width: 48px;
+        value-text: Tr.pct(round(root.volume * 100));
+        moved(v) => { Prefs.set-float("volume", v); }
+    }
+}
+
+// A choice pill (Görünüm, Kalite, Menü konumu)
+component MenuPill inherits Rectangle {
+    in property <string> text;
+    in property <bool> selected;
+    in property <bool> danger;
+    in property <bool> enabled: true;
+    // Why it is not available (QML's tooltip): shown as the hover hint
+    in property <string> note;
+    callback clicked;
+    height: 36px;
+    min-width: label.preferred-width + 32px;
+    border-radius: 18px;
+    background: root.selected ? Tema.accent.with-alpha(0.32) : root.danger ? Tema.danger.with-alpha(ta.has-hover ? 0.42 : 0.28) : (ta.has-hover && root.enabled ? Tema.fill-hover : Tema.fill);
+    animate background { duration: Tema.d(Tema.fast); }
+    opacity: root.enabled ? 1 : 0.45;
+    label := Text {
+        text: root.text;
+        font-size: Tema.small-size;
+        font-weight: 500;
+        color: root.selected ? Tema.accent-text : Tema.text;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component GroupLabel inherits Text {
+    font-size: Tema.small-size;
+    font-weight: 600;
+    color: Tema.muted;
+}
+
+component Caption inherits Text {
+    font-size: 11px;
+    color: Tema.faint;
+    wrap: word-wrap;
+}
+
+// A game's settings: what each is, and its value
+component GameWord inherits HorizontalLayout {
+    in property <string> name;
+    in property <string> value;
+    spacing: 10px;
+    Text { width: 104px; text: root.name; font-size: 12px; color: Tema.faint; wrap: word-wrap; }
+    Text { horizontal-stretch: 1; text: root.value; font-size: 12px; color: Tema.text; wrap: word-wrap; }
+}
+
+component GameWords inherits VerticalLayout {
+    in property <GameLine> line;
+    spacing: 4px;
+    GameWord { name: Tr.t("Altyazı alanı"); value: root.line.area; }
+    GameWord { name: Tr.t("Görüntü ayarları"); value: root.line.picture; }
+    GameWord { name: Tr.t("Fareyle nişan alma"); value: root.line.mouse; }
+}
+
+// How the statistics show and where (the mouse can drag them anywhere else, ui/stats.slint)
+component StatsPlace inherits VerticalLayout {
+    property <string> view: Prefs.get-str(Prefs.rev, "statsView", "full");
+    property <float> at-x: Prefs.get-float(Prefs.rev, "statsX", 0);
+    property <float> at-y: Prefs.get-float(Prefs.rev, "statsY", 0);
+    function place(x: float, y: float) {
+        Prefs.set-float("statsX", x);
+        Prefs.set-float("statsY", y);
+    }
+    padding: 14px;
+    spacing: 8px;
+    GroupLabel { text: Tr.t("Görünüm"); }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        MenuPill { text: Tr.t("Ayrıntılı"); selected: root.view == "full"; clicked => { Prefs.set-str("statsView", "full"); } }
+        MenuPill { text: Tr.t("Kısa"); selected: root.view != "full"; clicked => { Prefs.set-str("statsView", "strip"); } }
+    }
+    Rectangle { height: 4px; }
+    GroupLabel { text: Tr.t("Konum"); }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        MenuPill { text: Tr.t("Sol üst"); selected: root.at-x == 0 && root.at-y == 0; clicked => { root.place(0, 0); } }
+        MenuPill { text: Tr.t("Sağ üst"); selected: root.at-x == 1 && root.at-y == 0; clicked => { root.place(1, 0); } }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        MenuPill { text: Tr.t("Sol alt"); selected: root.at-x == 0 && root.at-y == 1; clicked => { root.place(0, 1); } }
+        MenuPill { text: Tr.t("Sağ alt"); selected: root.at-x == 1 && root.at-y == 1; clicked => { root.place(1, 1); } }
+    }
+    Caption { text: Tr.t("Paneli fareyle sürükleyerek istediğin yere de taşıyabilirsin"); }
+}
+
+// One live number: the value over its label
+component StatChip inherits VerticalLayout {
+    in property <string> value;
+    in property <string> label;
+    in property <color> tone: Tema.text;
+    horizontal-stretch: 1;
+    spacing: 0px;
+    Text { text: root.value; font-family: Tema.display; font-size: Tema.lead-size; font-weight: 600; color: root.tone; overflow: elide; }
+    Text { text: root.label; font-size: 11px; color: Tema.faint; wrap: word-wrap; }
+}
+
+// A section's head: back to where it came from, then its title
+component SectionHeader inherits VerticalLayout {
+    vertical-stretch: 0;
+    in property <string> title;
+    in property <string> back-text: "Menü";
+    callback back();
+    spacing: 8px;
+    HorizontalLayout {
+        alignment: start;
+        Rectangle {
+            height: 32px;
+            width: back-row.preferred-width + 20px;
+            border-radius: 16px;
+            background: bta.has-hover ? Tema.surface2 : transparent;
+            back-row := HorizontalLayout {
+                x: 6px;
+                spacing: 4px;
+                VerticalLayout {
+                    alignment: center;
+                    Ikon { name: "chevron-left"; tone: Tema.muted; width: 18px; height: 18px; }
+                }
+                Text { text: root.back-text; vertical-alignment: center; font-size: Tema.small-size; color: Tema.muted; }
+            }
+            bta := TouchArea { mouse-cursor: pointer; clicked => { root.back(); } }
+        }
+    }
+    Text { text: root.title; font-family: Tema.display; font-size: 22px; font-weight: 600; color: Tema.text; }
+}
+
+// One conversation in Mesajlar: avatar, name, its line (presence or the group), unread count
+component ChatEntry inherits Rectangle {
+    in property <string> name;
+    in property <string> initials;
+    in property <string> line;
+    in property <int> unread;
+    in property <bool> square;
+    in property <bool> presence-shown;
+    in property <bool> online;
+    callback clicked;
+    height: 60px;
+    border-radius: 12px;
+    background: ta.pressed ? Tema.line : (ta.has-hover ? Tema.surface2 : transparent);
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            Avatar {
+                width: 38px;
+                height: 38px;
+                who: root.square ? "" : root.name;
+                initials: root.initials;
+                square: root.square;
+                presence-shown: root.presence-shown;
+                online: root.online;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            spacing: 2px;
+            Text { text: root.name; font-size: 15px; font-weight: 600; color: Tema.text; overflow: elide; }
+            if root.line != "": Text {
+                text: root.line;
+                font-size: 13px;
+                font-weight: root.unread > 0 ? 600 : 400;
+                color: root.unread > 0 ? Tema.text : Tema.muted;
+                overflow: elide;
+            }
+        }
+        if root.unread > 0: VerticalLayout {
+            alignment: center;
+            Rectangle {
+                height: 20px;
+                min-width: 20px;
+                border-radius: 10px;
+                background: Tema.accent;
+                HorizontalLayout {
+                    padding-left: 6px;
+                    padding-right: 6px;
+                    Text { text: root.unread > 99 ? "99+" : root.unread; font-size: Tema.meta-size; font-weight: 600; color: Tema.ink-on-accent; vertical-alignment: center; horizontal-alignment: center; }
+                }
+            }
+        }
+    }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+// The drawer
+export component StreamMenu inherits Rectangle {
+    // The window's size (the drawer's width follows it, as StreamMenu.qml's)
+    in property <length> owner-width;
+    in property <bool> fullscreen;
+    // Over the game: the ground is glass. src/glass.rs knows it by exactly this colour (GROUND)
+    in property <bool> glass;
+    callback request-fullscreen();
+
+    property <string> section: StreamMenuState.section;
+    property <bool> on-left: Prefs.get-str(Prefs.rev, "streamMenuSide", "right") == "left";
+    // The saved game that is about to be taken out: "Emin misin?"
+    property <string> forget-ask;
+    property <bool> banner-on: Prefs.get-str(Prefs.rev, "banner", "on") != "off";
+    property <string> banner-corner: Prefs.get-str(Prefs.rev, "bannerCorner", "tr");
+    property <float> volume: Prefs.get-float(Prefs.rev, "volume", 1.0);
+    property <bool> km: Prefs.get-bool(Prefs.rev, "keyboardMouse", true);
+    property <bool> stats-on: Prefs.get-bool(Prefs.rev, "showStreamStats", false);
+    property <bool> sub-on: Prefs.get-bool(Prefs.rev, "sub.enabled", false);
+    property <bool> sub-cover: Prefs.get-bool(Prefs.rev, "sub.coverOriginal", true);
+    property <bool> sub-source: Prefs.get-bool(Prefs.rev, "sub.showSource", false);
+    property <float> sub-font: Prefs.get-float(Prefs.rev, "sub.fontRel", 1.0);
+    property <int> requested-mbps: Prefs.get-int(Prefs.rev, StreamMenuState.internet ? "ps5.playing.remoteBitrateMbps" : "ps5.playing.bitrateMbps", 0);
+    property <int> lower-mbps: max(2, round(requested-mbps * 0.6));
+
+    // Narrow for the list and the small sections, wider for messages and the picture, widest for the keys
+    width: min(owner-width, section == "keys" ? max(560px, min(980px, round(owner-width * 0.72 / 1px) * 1px))
+        : (section == "picture" || section == "chat") ? max(340px, min(480px, owner-width - 40px))
+        : max(320px, min(420px, owner-width - 40px)));
+    // Over the game it has its final size at once: src/menu_glass.rs moves the glass copy from one section to the next
+    animate width { duration: root.glass ? 0ms : Tema.d(260ms); easing: cubic-bezier(0.33, 1, 0.68, 1); }
+    background: root.glass ? #16151C : Tema.surface;
+    clip: true;
+
+    // A section coming in slides 28 px from the side it is reached from and fades in (StreamMenu.qml panelFx, 260 ms)
+    property <string> last-section: "game";
+    property <int> panel-dir: 1;
+    property <duration> panel-at;
+    property <bool> panel-moving;
+    property <float> panel-t: !root.panel-moving || root.glass || Tema.reduced ? 1 : Sahne.ease(clamp((Sahne.now - root.panel-at) / 260ms, 0, 1));
+    function depth(name: string) -> int {
+        if name == "game" { return 0; }
+        if root.parent-of(name) == "game" { return 1; }
+        if root.parent-of(name) == "settings" { return 2; }
+        return 3;
+    }
+    changed section => {
+        root.panel-dir = root.depth(root.section) >= root.depth(root.last-section) ? 1 : -1;
+        root.last-section = root.section;
+        if !root.glass {
+            root.panel-at = Sahne.start();
+            root.panel-moving = true;
+        }
+    }
+    Timer {
+        interval: 300ms;
+        running: root.panel-moving;
+        triggered => {
+            if Sahne.now - root.panel-at >= 260ms {
+                root.panel-moving = false;
+            }
+        }
+    }
+
+    public function parent-of(name: string) -> string {
+        if name == "subsphone" { return "subs"; }
+        if name == "picture" || name == "subs" || name == "keys" || name == "shortcuts" { return "settings"; }
+        return "game";
+    }
+    function back-name(name: string) -> string {
+        let p = root.parent-of(name);
+        if p == "settings" { return Tr.t("Ayarlar"); }
+        if p == "subs" { return Tr.t("Altyazı"); }
+        return Tr.t("Menü");
+    }
+    function go(name: string) {
+        StreamMenuState.section = name;
+        fs.focus();
+    }
+    public function go-back() {
+        // From a conversation to the list first
+        if root.section == "chat" && Sohbet.open {
+            Sohbet.close();
+            fs.focus();
+            return;
+        }
+        root.go(root.parent-of(root.section));
+    }
+    // Esc: confirm dialog first, then back a section, then closed
+    public function escape() {
+        if Prefs.confirm-open {
+            Prefs.confirm-done(false);
+        } else if root.section == "game" {
+            StreamMenuState.close-menu();
+        } else {
+            root.go-back();
+        }
+    }
+    public function take-focus() {
+        fs.focus();
+    }
+
+    // Which section is drawn here, for the glass copy (src/glass.rs SECTIONS); nobody sees these two corners
+    pure function mark-of(name: string) -> int {
+        return name == "game" ? 1 : name == "settings" ? 2 : name == "chat" ? 3 : name == "shortcuts" ? 4
+            : name == "picture" ? 5 : name == "subs" ? 6 : name == "keys" ? 7 : name == "subsphone" ? 8 : 0;
+    }
+    if root.glass: Rectangle { x: 0px; y: 0px; width: 3px; height: 2px; background: rgb(root.mark-of(root.section) * 20, 0, 160); }
+    if root.glass: Rectangle { x: root.width - 3px; y: 0px; width: 3px; height: 2px; background: rgb(root.mark-of(root.section) * 20, 0, 160); }
+
+    fs := FocusScope {
+        x: (1 - root.panel-t) * 28px * root.panel-dir;
+        opacity: root.panel-t;
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                root.escape();
+                return accept;
+            }
+            if event.text == Key.LeftArrow && root.section != "game" && !Sohbet.open {
+                root.go-back();
+                return accept;
+            }
+            reject
+        }
+
+        // ── The list ──
+        if root.section == "game": VerticalLayout {
+            above := Flickable {
+                vertical-stretch: 1;
+                content-height: max(list.preferred-height, self.height);
+                list := VerticalLayout {
+                    width: parent.width;
+                    height: max(self.preferred-height, parent.height);
+                    padding: 24px;
+                    padding-bottom: 8px;
+                    alignment: start;
+                    spacing: 2px;
+
+                    // The console and the connection: the menu's head, with the PS5's light bar
+                    HorizontalLayout {
+                        padding-top: 8px;
+                        spacing: 16px;
+                        LightBar {
+                            width: 4px;
+                            height: 40px;
+                            state: !StreamMenuState.has-source && !StreamMenuState.connected ? "off" : (StreamMenuState.connected ? "playing" : "on");
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            KonsolSimge {
+                                width: 60px;
+                                tone: !StreamMenuState.has-source && !StreamMenuState.connected ? Tema.faint : (StreamMenuState.connected ? Tema.ok : Tema.warm);
+                            }
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 0px;
+                            Text { text: StreamMenuState.stream-title; font-family: Tema.display; font-weight: 600; font-size: 20px; color: Tema.text; overflow: elide; }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                Text {
+                                    text: !StreamMenuState.has-source && !StreamMenuState.connected ? Tr.t("Bağlantı yok") : (StreamMenuState.connected ? Tr.t("Bağlı") : Tr.t("Bağlanıyor…"));
+                                    font-size: Tema.small-size;
+                                    color: Tema.muted;
+                                }
+                                if StreamMenuState.battery >= 0: Text {
+                                    text: "· " + (StreamMenuState.charging ? Tr.t1("Kumanda %%1, şarj oluyor", StreamMenuState.battery) : Tr.t1("Kumanda %%1", StreamMenuState.battery));
+                                    font-size: Tema.small-size;
+                                    color: StreamMenuState.battery <= 15 && !StreamMenuState.charging ? Tema.danger : Tema.muted;
+                                }
+                                Rectangle { horizontal-stretch: 1; }
+                            }
+                        }
+                    }
+
+                    // The live numbers under the console
+                    if StreamMenuState.stats-shown: HorizontalLayout {
+                        padding-top: 12px;
+                        spacing: 10px;
+                        if StreamMenuState.live-resolution != "": StatChip {
+                            value: StreamMenuState.live-resolution;
+                            label: StreamMenuState.live-fps != "" ? StreamMenuState.live-fps + " fps" : "";
+                        }
+                        StatChip { value: StreamMenuState.live-mbps; label: "Mbps"; }
+                        StatChip {
+                            value: Tr.pct(round(StreamMenuState.packet-loss * 1000) / 10);
+                            label: Tr.t("paket kaybı");
+                            tone: StreamMenuState.packet-loss > 0.01 ? Tema.danger : Tema.text;
+                        }
+                        StatChip {
+                            value: StreamMenuState.skipped-frames;
+                            label: Tr.t("atlanan kare");
+                            // In the last minute, as the graph under it
+                            tone: StreamMenuState.skipped-frames > 0 ? Tema.warm : Tema.text;
+                        }
+                        if StreamMenuState.rtt-ms > 0: StatChip {
+                            value: StreamMenuState.rtt-ms < 1 ? "<1" : StreamMenuState.rtt-ms < 10 ? "" + round(StreamMenuState.rtt-ms * 10) / 10 : "" + round(StreamMenuState.rtt-ms);
+                            label: Tr.t("ms gecikme (PS5)");
+                            tone: StreamMenuState.rtt-ms > 80 ? Tema.danger : Tema.text;
+                        }
+                    }
+                    // The last 60 seconds: received Mbps as a line, seconds with packet loss as red marks under it
+                    if StreamMenuState.stats-shown && StreamMenuState.graph-samples > 1: VerticalLayout {
+                        padding-top: 12px;
+                        spacing: 4px;
+                        Rectangle {
+                            height: 56px;
+                            Rectangle { y: parent.height - 6px; height: 1px; background: Tema.line; }
+                            for x in StreamMenuState.loss-marks: Rectangle {
+                                x: parent.width * x - 2px;
+                                y: parent.height - 4px;
+                                width: 4px;
+                                height: 4px;
+                                background: Tema.danger;
+                            }
+                            Path {
+                                width: parent.width;
+                                height: parent.height;
+                                viewbox-width: 590;
+                                viewbox-height: 56;
+                                fill: transparent;
+                                stroke: Tema.accent;
+                                stroke-width: 2px;
+                                commands: StreamMenuState.graph-path;
+                            }
+                        }
+                        Caption { text: Tr.t("Son 60 saniye · kırmızı: paket kaybı"); }
+                    }
+                    Rectangle { height: 16px; }
+
+                    DrawerItem { text: Tr.t("Oyuna dön"); glyph: "play"; value: "Esc"; clicked => { StreamMenuState.close-menu(); } }
+                    DrawerItem {
+                        text: Tr.t("Mesajlar");
+                        glyph: "chat";
+                        badge: StreamMenuState.unread;
+                        opens: true;
+                        clicked => { root.go("chat"); StreamMenuState.open-chat(); }
+                    }
+                    // Sharing 2.0: on a friend's PS5 with a time limit, the time left; a click asks the owner for more
+                    if StreamMenuState.seconds-left >= 0: DrawerItem {
+                        text: Tr.t("Ek süre iste");
+                        glyph: "clock";
+                        value: StreamMenuState.seconds-left >= 3600
+                            ? Tr.t2("%1 sa %2 dk kaldı", floor(StreamMenuState.seconds-left / 3600), floor(mod(StreamMenuState.seconds-left, 3600) / 60))
+                            : Tr.t1("%1 dk kaldı", max(1, ceil(StreamMenuState.seconds-left / 60)));
+                        tone: StreamMenuState.seconds-left < 300 ? Tema.warm : Tema.text;
+                        clicked => { StreamMenuState.more-time(); }
+                    }
+                    // Per-game profile: the subtitle area, the picture settings and the mouse aim for the running game
+                    per-game := DrawerItem {
+                        text: StreamMenuState.game-saved ? Tr.t("Bu oyunun ayarlarını güncelle") : Tr.t("Bu oyun için kaydet");
+                        glyph: "sliders";
+                        detail: StreamMenuState.game-name != "" ? StreamMenuState.game-name : Tr.t("Şu anda açık bir oyun görünmüyor");
+                        enabled: StreamMenuState.game-name != "";
+                        gear: true;
+                        clicked => { StreamMenuState.save-game(); }
+                        changed gear-open => {
+                            root.forget-ask = "";
+                            if self.gear-open { StreamMenuState.show-games(); }
+                        }
+                    }
+                    Fold {
+                        open: per-game.gear-open;
+                        VerticalLayout {
+                            padding: 14px;
+                            spacing: 14px;
+                            HorizontalLayout {
+                                spacing: 12px;
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    alignment: center;
+                                    spacing: 2px;
+                                    Text { text: Tr.t("Değişiklik olursa sor"); font-size: Tema.small-size; font-weight: 600; color: Tema.text; wrap: word-wrap; }
+                                    Caption { text: Tr.t("Oyun kapanınca, değiştirdiğin ayarların o oyun için kaydedilip kaydedilmeyeceği sorulur"); }
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    ProSwitch {
+                                        checked: Prefs.get-bool(Prefs.rev, "gameAskSave", true);
+                                        toggled(on) => { Prefs.set-bool("gameAskSave", on); }
+                                    }
+                                }
+                            }
+                            VerticalLayout {
+                                spacing: 6px;
+                                GroupLabel { text: Tr.t("Şu anki ayarlar"); }
+                                GameWords { line: StreamMenuState.game-now; }
+                            }
+                            VerticalLayout {
+                                spacing: 8px;
+                                GroupLabel { text: Tr.t("Ayarı kayıtlı oyunlar"); }
+                                // Comes softly once the last one is taken out
+                                Rectangle {
+                                    property <float> t: StreamMenuState.saved-games.length == 0 ? 1 : 0;
+                                    animate t { duration: Tema.d(220ms); easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+                                    height: none.preferred-height * self.t;
+                                    opacity: self.t;
+                                    clip: true;
+                                    none := Caption { y: 0px; width: parent.width; text: Tr.t("Henüz ayarı kaydedilmiş oyun yok"); }
+                                }
+                                VerticalLayout {
+                                for g in StreamMenuState.saved-games: Rectangle {
+                                    // Taken out: it fades and closes, the ones under it move up (src/game.rs renews the
+                                    // list after that). Its gap to the next one is a part of it
+                                    property <bool> leaving;
+                                    property <float> stays: self.leaving ? 0 : 1;
+                                    animate stays { duration: Tema.d(260ms); easing: ease-in-out; }
+                                    property <float> asks: root.forget-ask == g.id || self.leaving ? 1 : 0;
+                                    animate asks { duration: Tema.d(200ms); easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+                                    // The question takes the place of the words, so it is seen where they were
+                                    property <length> body: words.preferred-height + (sure.preferred-height - words.preferred-height) * self.asks;
+                                    height: (saved.preferred-height + self.body + 20px) * self.stays;
+                                    opacity: self.stays;
+                                    clip: true;
+                                    Rectangle {
+                                        y: 0px;
+                                        height: saved.preferred-height + parent.body + 12px;
+                                        border-radius: 10px;
+                                        background: Tema.fill.with-alpha(0.5);
+                                    }
+                                    // One after the other, never both at once
+                                    words := GameWords {
+                                        x: 12px;
+                                        y: saved.preferred-height;
+                                        width: parent.width - 24px;
+                                        height: self.preferred-height;
+                                        line: g.line;
+                                        opacity: max(0, 1 - 2 * parent.asks);
+                                        visible: self.opacity > 0.01;
+                                    }
+                                    sure := VerticalLayout {
+                                        x: 12px;
+                                        y: saved.preferred-height;
+                                        width: parent.width - 24px;
+                                        height: self.preferred-height;
+                                        opacity: max(0, 2 * parent.asks - 1);
+                                        visible: self.opacity > 0.01;
+                                        spacing: 8px;
+                                        Text { text: Tr.t("Emin misin? Bu oyunun kayıtlı ayarları silinecek."); font-size: Tema.small-size; color: Tema.text; wrap: word-wrap; }
+                                        HorizontalLayout {
+                                            alignment: end;
+                                            spacing: 8px;
+                                            MenuPill { text: Tr.t("Vazgeç"); clicked => { root.forget-ask = ""; } }
+                                            MenuPill {
+                                                text: Tr.t("Sil");
+                                                danger: true;
+                                                enabled: !leaving;
+                                                clicked => {
+                                                    leaving = true;
+                                                    root.forget-ask = "";
+                                                    StreamMenuState.forget-game(g.id);
+                                                }
+                                            }
+                                        }
+                                    }
+                                    saved := VerticalLayout {
+                                        y: 0px;
+                                        width: parent.width;
+                                        height: self.preferred-height;
+                                        padding: 12px;
+                                        padding-bottom: 6px;
+                                        HorizontalLayout {
+                                            spacing: 8px;
+                                            Text { horizontal-stretch: 1; text: g.name; font-size: Tema.small-size; font-weight: 600; color: Tema.text; overflow: elide; vertical-alignment: center; }
+                                            if g.running: Text { text: Tr.t("şu an açık"); font-size: 11px; color: Tema.accent-text; vertical-alignment: center; }
+                                            Rectangle {
+                                                width: 30px;
+                                                height: 30px;
+                                                border-radius: 8px;
+                                                property <bool> asked: root.forget-ask == g.id;
+                                                background: self.asked ? Tema.danger.with-alpha(0.2) : gone.has-hover ? Tema.fill-hover : Tema.fill;
+                                                animate background { duration: Tema.d(Tema.fast); }
+                                                accessible-role: button;
+                                                accessible-label: Tr.t("Kaldır");
+                                                Ikon { name: "trash"; width: 17px; height: 17px; stroke-width: 1.5px; tone: gone.has-hover || parent.asked ? Tema.danger : Tema.muted; }
+                                                gone := TouchArea {
+                                                    mouse-cursor: pointer;
+                                                    clicked => { root.forget-ask = root.forget-ask == g.id ? "" : g.id; }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                }
+                            }
+                        }
+                    }
+                    SoundRow { volume: root.volume; }
+                    // The microphone to the PS5
+                    DrawerItem {
+                        text: Tr.t("Mikrofon");
+                        glyph: StreamMenuState.mic-on ? "mic" : "mic-off";
+                        value: StreamMenuState.mic-on ? Tr.t("Açık") : Tr.t("Kapalı");
+                        enabled: StreamMenuState.stats-shown;
+                        clicked => { StreamMenuState.toggle-mic(); }
+                    }
+                    shot := DrawerItem {
+                        text: Tr.t("Ekran görüntüsü");
+                        glyph: "camera";
+                        value: Kisayol.shot;
+                        enabled: StreamMenuState.has-source;
+                        gear: true;
+                        clicked => { StreamMenuState.screenshot(); }
+                    }
+                    Fold {
+                        open: shot.gear-open;
+                        VerticalLayout {
+                            padding: 14px;
+                            spacing: 10px;
+                            GroupLabel { text: Tr.t("Kaydedildiği klasör"); }
+                            Text { text: StreamMenuState.shots-path; font-size: Tema.small-size; color: Tema.text; wrap: char-wrap; }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                alignment: start;
+                                MenuPill { text: Tr.t("Klasör seç"); clicked => { StreamMenuState.shots-folder("pick"); } }
+                                MenuPill { text: Tr.t("Klasörü aç"); clicked => { StreamMenuState.shots-folder("open"); } }
+                            }
+                            if StreamMenuState.shots-changed: HorizontalLayout {
+                                alignment: start;
+                                MenuPill { text: Tr.t("Varsayılana dön"); clicked => { StreamMenuState.shots-folder("reset"); } }
+                            }
+                        }
+                    }
+                    // Kenar ambiyansı on/off (the strength is in Görüntü): the black side bars glow with the picture's edge
+                    if StreamMenuState.stats-shown: DrawerItem {
+                        text: Tr.t("Kenar ambiyansı");
+                        glyph: "display";
+                        detail: Tr.t("Geniş ekranda siyah boşlukları oyunun renkleriyle aydınlatır");
+                        value: Prefs.get-bool(Prefs.rev, "ambientBarsOn", false) ? Tr.t("Açık") : Tr.t("Kapalı");
+                        clicked => { Prefs.set-bool("ambientBarsOn", !Prefs.get-bool(Prefs.rev, "ambientBarsOn", false)); }
+                    }
+                    DrawerItem { text: Tr.t("Ayarlar"); glyph: "sliders"; opens: true; clicked => { root.go("settings"); } }
+                    DrawerItem {
+                        text: root.fullscreen ? Tr.t("Pencereye dön") : Tr.t("Tam ekran");
+                        glyph: "fit";
+                        value: Kisayol.fullscreen;
+                        clicked => { root.request-fullscreen(); }
+                    }
+                    // Stutters: what helps depends on where they come from. Last in the list, so nothing moves under the
+                    // pointer when it comes. Lost packets: a lower rate, and the same PS5 again at once
+                    if StreamMenuState.stats-shown && StreamMenuState.advice == 1 && root.requested-mbps > 2 && StreamMenuState.can-reconnect: DrawerItem {
+                        text: Tr.t("Kaliteyi düşür ve yeniden bağlan");
+                        glyph: "sliders";
+                        detail: Tr.t2("Bağlantı yetişmiyor: %1 yerine %2 Mbps dene", root.requested-mbps, root.lower-mbps);
+                        tone: Tema.warm;
+                        clicked => {
+                            StreamMenuState.close-menu();
+                            StreamMenuState.reconnect-lower(StreamMenuState.internet ? "remoteBitrateMbps" : "bitrateMbps", root.lower-mbps);
+                        }
+                    }
+                    if StreamMenuState.stats-shown && StreamMenuState.advice == 2: DrawerItem {
+                        text: Tr.t("Ekran kartı yetişmiyor");
+                        glyph: "sliders";
+                        detail: StreamMenuState.advice-detail;
+                        tone: Tema.warm;
+                        opens: true;
+                        clicked => {
+                            StreamMenuState.picture-tab = 1;
+                            ProState.tab-picked(0);
+                            root.go("picture");
+                        }
+                    }
+                }
+            }
+            // How to leave stays in sight, however long the list is
+            Rectangle {
+                height: 1px;
+                background: above.content-height > above.height + 1px ? Tema.line : transparent;
+            }
+            VerticalLayout {
+                padding: 24px;
+                padding-top: 8px;
+                spacing: 2px;
+                DrawerItem {
+                    text: Tr.t("Dinlenmeye al");
+                    glyph: "sleep";
+                    tone: Tema.warm;
+                    enabled: StreamMenuState.stats-shown;
+                    clicked => {
+                        StreamMenuState.close-menu();
+                        StreamMenuState.rest();
+                    }
+                }
+                DrawerItem { text: Tr.t("Bağlantıyı kes"); glyph: "close"; tone: Tema.danger; clicked => { StreamMenuState.disconnect(); } }
+            }
+        }
+
+        // ── Ayarlar: how the menu itself is ──
+        if root.section == "settings": Flickable {
+            content-height: max(settings-col.preferred-height, self.height);
+            settings-col := VerticalLayout {
+                width: parent.width;
+                padding: 24px;
+                spacing: 2px;
+                alignment: start;
+                SectionHeader { title: Tr.t("Ayarlar"); back-text: Tr.t("Menü"); back => { root.go-back(); } }
+                Rectangle { height: 20px; }
+                DrawerItem { text: Tr.t("Görüntü"); glyph: "image"; opens: true; value: StreamMenuState.preset-name(); clicked => { root.go("picture"); } }
+                if StreamMenuState.sub-available: DrawerItem {
+                    text: Tr.t("Altyazı");
+                    glyph: "subtitles";
+                    opens: true;
+                    value: root.sub-on ? Tr.t("Açık") : Tr.t("Kapalı");
+                    clicked => { root.go("subs"); }
+                }
+                DrawerItem { text: Tr.t("Klavye ve fare"); glyph: "keyboard"; opens: true; value: root.km ? Tr.t("Açık") : Tr.t("Kapalı"); clicked => { root.go("keys"); } }
+                DrawerItem { text: Tr.t("Kısayollar"); glyph: "command"; opens: true; value: Kisayol.any-changed ? Tr.t("Değiştirildi") : ""; clicked => { root.go("shortcuts"); } }
+                Rectangle { height: 14px; }
+                HorizontalLayout { padding-left: 12px; GroupLabel { text: Tr.t("Ekranda"); } }
+                Rectangle { height: 4px; }
+                // The statistics over the picture; the gear: how they show and where
+                stats-row := DrawerItem {
+                    text: Tr.t("İstatistikler");
+                    glyph: "stats";
+                    value: root.stats-on ? Tr.t("Açık") : Tr.t("Kapalı");
+                    gear: true;
+                    clicked => { Prefs.set-bool("showStreamStats", !root.stats-on); }
+                }
+                Fold { open: stats-row.gear-open; StatsPlace { } }
+                // The Oviora banner in a corner of the picture (preferences.banner "on"/"off", unset = on;
+                // bannerCorner tl/tr/bl/br, unset = tr; drawn by Claude's video/stream layer)
+                banner-row := DrawerItem {
+                    text: Tr.t("Oviora banner'ı");
+                    glyph: "image";
+                    value: root.banner-on ? Tr.t("Açık") : Tr.t("Kapalı");
+                    gear: true;
+                    clicked => { Prefs.set-str("banner", root.banner-on ? "off" : "on"); }
+                }
+                Fold {
+                    open: banner-row.gear-open;
+                    VerticalLayout {
+                        padding: 14px;
+                        spacing: 8px;
+                        GroupLabel { text: Tr.t("Konum"); }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            alignment: start;
+                            MenuPill { text: Tr.t("Sol üst"); selected: root.banner-corner == "tl"; clicked => { Prefs.set-str("bannerCorner", "tl"); } }
+                            MenuPill { text: Tr.t("Sağ üst"); selected: root.banner-corner == "tr"; clicked => { Prefs.set-str("bannerCorner", "tr"); } }
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            alignment: start;
+                            MenuPill { text: Tr.t("Sol alt"); selected: root.banner-corner == "bl"; clicked => { Prefs.set-str("bannerCorner", "bl"); } }
+                            MenuPill { text: Tr.t("Sağ alt"); selected: root.banner-corner == "br"; clicked => { Prefs.set-str("bannerCorner", "br"); } }
+                        }
+                    }
+                }
+                side-row := DrawerItem {
+                    text: Tr.t("Menü konumu");
+                    glyph: "fit";
+                    value: root.on-left ? Tr.t("Sol") : Tr.t("Sağ");
+                    gear: true;
+                    clicked => { side-row.gear-open = !side-row.gear-open; }
+                }
+                Fold {
+                    open: side-row.gear-open;
+                    VerticalLayout {
+                        padding: 14px;
+                        spacing: 8px;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            alignment: start;
+                            MenuPill { text: Tr.t("Sol"); selected: root.on-left; clicked => { Prefs.set-str("streamMenuSide", "left"); } }
+                            MenuPill { text: Tr.t("Sağ"); selected: !root.on-left; clicked => { Prefs.set-str("streamMenuSide", "right"); } }
+                        }
+                        Caption { text: Tr.t("Menü, oyun ekranının bu kenarından açılır"); }
+                    }
+                }
+            }
+        }
+
+        // ── Kısayollar: every key of the stream, changed by pressing another ──
+        if root.section == "shortcuts": Flickable {
+            content-height: max(shortcuts-col.preferred-height, self.height);
+            shortcuts-col := VerticalLayout {
+                width: parent.width;
+                padding: 24px;
+                spacing: 2px;
+                alignment: start;
+                SectionHeader { title: Tr.t("Kısayollar"); back-text: Tr.t("Ayarlar"); back => { root.go-back(); } }
+                Text { text: Tr.t("Bir kısayolu değiştirmek için tuşuna tıkla, sonra klavyede yenisine bas."); font-size: Tema.small-size; color: Tema.muted; wrap: word-wrap; }
+                Rectangle { height: 14px; }
+                ShortcutList { }
+                Rectangle { height: 14px; }
+                HorizontalLayout {
+                    padding-left: 12px;
+                    alignment: start;
+                    MenuPill { text: Tr.t("Tümünü varsayılana döndür"); enabled: Kisayol.any-changed; clicked => { Kisayol.reset-all(); } }
+                }
+            }
+        }
+
+        // ── Altyazı (the same values as Ayarlar › Altyazı) ──
+        if root.section == "subs": VerticalLayout {
+            padding: 24px;
+            spacing: 2px;
+            alignment: start;
+            SectionHeader { title: Tr.t("Altyazı"); back-text: Tr.t("Ayarlar"); back => { root.go-back(); } }
+            Rectangle { height: 20px; }
+            DrawerItem { text: Tr.t("Altyazı"); glyph: "subtitles"; value: root.sub-on ? Tr.t("Açık") : Tr.t("Kapalı"); clicked => { Prefs.set-bool("sub.enabled", !root.sub-on); } }
+            DrawerItem {
+                text: Tr.t("Bölge seç");
+                glyph: "fit";
+                enabled: StreamMenuState.connected;
+                clicked => {
+                    StreamMenuState.close-menu();
+                    StreamMenuState.select-region();
+                }
+            }
+            DrawerItem { text: Tr.t("İngilizcesini kapat"); glyph: "image"; value: root.sub-cover ? Tr.t("Açık") : Tr.t("Kapalı"); clicked => { Prefs.set-bool("sub.coverOriginal", !root.sub-cover); } }
+            DrawerItem { text: Tr.t("İngilizcesini de göster"); glyph: "subtitles"; value: root.sub-source ? Tr.t("Açık") : Tr.t("Kapalı"); clicked => { Prefs.set-bool("sub.showSource", !root.sub-source); } }
+            // The translated line on a phone beside the screen
+            DrawerItem {
+                text: Tr.t("Telefonda göster");
+                glyph: "display";
+                opens: true;
+                badge: StreamMenuState.phone-clients;
+                value: StreamMenuState.phone-running && StreamMenuState.phone-clients == 0 ? Tr.t("Açık") : "";
+                clicked => { root.go("subsphone"); StreamMenuState.phone-start(true); }
+            }
+            Rectangle { height: 20px; }
+            GroupLabel { text: Tr.t("Yazı boyutu"); }
+            ValueSlider {
+                minimum: 0.5;
+                maximum: 2;
+                step: 0.1;
+                value: root.sub-font;
+                value-width: 56px;
+                value-text: Tr.pct(round(root.sub-font * 100));
+                moved(v) => { Prefs.set-float("sub.fontRel", v); }
+            }
+            // The last lines of this stream: a missed line read again
+            if StreamMenuState.sub-history.length > 0: Text {
+                text: Tr.t("Son satırlar");
+                font-size: 13px;
+                font-weight: 500;
+                color: Tema.muted;
+            }
+            if StreamMenuState.sub-history.length > 0: Flickable {
+                vertical-stretch: 1;
+                min-height: 80px;
+                content-height: hist.preferred-height;
+                hist := VerticalLayout {
+                    width: parent.width;
+                    spacing: 2px;
+                    for line in StreamMenuState.sub-history: Rectangle {
+                        VerticalLayout {
+                            padding: 8px;
+                            spacing: 2px;
+                            Text { text: line.tr; wrap: word-wrap; font-size: 14px; color: Tema.text; }
+                            Text { text: line.en; wrap: word-wrap; font-size: 12px; color: Tema.faint; }
+                        }
+                    }
+                }
+            }
+            if StreamMenuState.sub-history.length == 0: Rectangle { vertical-stretch: 1; }
+        }
+
+        // ── Telefonda altyazı: the page's code; the phone gets every line the moment it changes ──
+        if root.section == "subsphone": VerticalLayout {
+            padding: 24px;
+            spacing: 12px;
+            alignment: start;
+            SectionHeader { title: Tr.t("Telefonda altyazı"); back-text: Tr.t("Altyazı"); back => { root.go-back(); } }
+            Text {
+                text: Tr.t("Telefondaki Oviora uygulamasında Altyazı ekranı'nı aç: bu bilgisayarı kendisi bulur, aşağıdaki kodu bir kez gir. Uygulaması olmayan bir telefonda QR kodu kamerayla okut. Telefon ile bu bilgisayar aynı ev ağında olmalı.");
+                wrap: word-wrap;
+                font-size: Tema.small-size;
+                color: Tema.muted;
+            }
+            if StreamMenuState.phone-running: HorizontalLayout {
+                spacing: 20px;
+                alignment: start;
+                Image {
+                    width: 148px;
+                    height: 148px;
+                    source: StreamMenuState.phone-qr;
+                    image-fit: contain;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 4px;
+                    GroupLabel { text: Tr.t("Eşleştirme kodu"); }
+                    Text {
+                        text: StreamMenuState.phone-code;
+                        font-family: Tema.display;
+                        font-size: 32px;
+                        font-weight: 600;
+                        letter-spacing: 4px;
+                        color: Tema.text;
+                    }
+                }
+            }
+            if StreamMenuState.phone-running: Text {
+                text: StreamMenuState.phone-clients > 0 ? Tr.t1("%1 telefon bağlı", StreamMenuState.phone-clients) : Tr.t("Telefon bekleniyor");
+                font-size: Tema.small-size;
+                color: StreamMenuState.phone-clients > 0 ? Tema.ok : Tema.muted;
+            }
+            if StreamMenuState.phone-error != "": Text { text: StreamMenuState.phone-error; wrap: word-wrap; font-size: Tema.small-size; color: Tema.danger; }
+            Caption { text: Tr.t("Windows izin sorarsa \"İzin ver\" de. Telefonun ekranı kararıyorsa sayfadaki \"Başlat\"a bas ya da ekran zaman aşımını uzat."); }
+            DrawerItem { text: Tr.t("Kodu yenile"); glyph: "subtitles"; clicked => { StreamMenuState.phone-refresh(); } }
+            DrawerItem {
+                text: StreamMenuState.phone-running ? Tr.t("Paylaşımı kapat") : Tr.t("Paylaşımı aç");
+                glyph: StreamMenuState.phone-running ? "close" : "display";
+                clicked => { StreamMenuState.phone-start(!StreamMenuState.phone-running); }
+            }
+        }
+
+        // ── Görüntü: the view and the quality presets, the engine's own settings (ProPanel) below them ──
+        if root.section == "picture": pic-flick := Flickable {
+            content-height: pic.preferred-height;
+            // Where the page stands
+            Rectangle {
+                visible: pic-flick.content-height > pic-flick.height + 1px;
+                x: pic-flick.width - 6px;
+                y: -pic-flick.content-y + 4px + (pic-flick.height - 8px) * (-pic-flick.content-y / pic-flick.content-height);
+                width: 3px;
+                height: (pic-flick.height - 8px) * (pic-flick.height / pic-flick.content-height);
+                border-radius: 1.5px;
+                background: Tema.line-strong;
+            }
+            pic := VerticalLayout {
+                width: parent.width;
+                padding-top: 24px;
+                padding-bottom: 24px;
+                spacing: 8px;
+                VerticalLayout {
+                    padding-left: 24px;
+                    padding-right: 24px;
+                    spacing: 8px;
+                    SectionHeader { title: Tr.t("Görüntü"); back-text: Tr.t("Ayarlar"); back => { root.go-back(); } }
+                    ProSeg {
+                        model: [Tr.t("Hızlı"), Tr.t("Gelişmiş")];
+                        current-index: StreamMenuState.picture-tab;
+                        activated(i) => { StreamMenuState.picture-tab = i; }
+                    }
+                }
+                if StreamMenuState.picture-tab == 0: quick := VerticalLayout {
+                    property <duration> born;
+                    property <float> t: Tema.reduced ? 1 : Sahne.ease(clamp((Sahne.now - self.born) / 220ms, 0, 1));
+                    init => {
+                        self.born = Sahne.start();
+                        pic-flick.content-y = 0px;
+                        ProState.refresh();
+                    }
+                    opacity: self.t;
+                    padding-left: 24px;
+                    padding-right: 24px;
+                    padding-top: 8px;
+                    spacing: 8px;
+                    GroupLabel { text: Tr.t("Görünüm"); }
+                    // The picture's fit: aspect mode 0 fit, 2 fill and crop, 3 stretch
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        MenuPill { text: Tr.t("Normal"); selected: StreamMenuState.aspect-mode == 0; clicked => { StreamMenuState.set-aspect(0); } }
+                        MenuPill { text: Tr.t("Yakınlaştır"); selected: StreamMenuState.aspect-mode == 2; clicked => { StreamMenuState.set-aspect(self.selected ? 0 : 2); } }
+                        MenuPill { text: Tr.t("Uzat"); selected: StreamMenuState.aspect-mode == 3; clicked => { StreamMenuState.set-aspect(self.selected ? 0 : 3); } }
+                    }
+                    if StreamMenuState.aspect-mode == 2: HorizontalLayout {
+                        spacing: 12px;
+                        GroupLabel { text: Tr.t("Yakınlık"); vertical-alignment: center; }
+                        ValueSlider {
+                            horizontal-stretch: 1;
+                            minimum: 1.0;
+                            maximum: 5.0;
+                            step: 0.05;
+                            value: StreamMenuState.view-zoom;
+                            value-width: 112px;
+                            value-text: StreamMenuState.view-zoom <= 1.001 ? Tr.t("Siyah bant yok") : round(StreamMenuState.view-zoom * 100) / 100 + "×";
+                            moved(v) => { StreamMenuState.set-zoom(v); }
+                        }
+                    }
+                    Rectangle { height: 8px; }
+                    GroupLabel { text: Tr.t("Kalite"); }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        MenuPill { text: Tr.t("Standart"); selected: StreamMenuState.preset() == "standard"; clicked => { StreamMenuState.apply-preset("standard"); } }
+                        MenuPill {
+                            text: Tr.t("Yüksek");
+                            selected: StreamMenuState.preset() == "high";
+                            enabled: StreamMenuState.sr3-available;
+                            note: StreamMenuState.sr3-reason;
+                            clicked => { StreamMenuState.apply-preset("high"); }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        MenuPill {
+                            text: Tr.t("Yüksek + keskin");
+                            selected: StreamMenuState.preset() == "highSharp";
+                            enabled: StreamMenuState.sr3-available && StreamMenuState.nr-available;
+                            note: !StreamMenuState.sr3-available ? StreamMenuState.sr3-reason : StreamMenuState.nr-reason;
+                            clicked => { StreamMenuState.apply-preset("highSharp"); }
+                        }
+                        MenuPill {
+                            text: Tr.t("En keskin");
+                            selected: StreamMenuState.preset() == "sharpest";
+                            enabled: StreamMenuState.sr4-available && StreamMenuState.nr-available;
+                            note: !StreamMenuState.sr4-available ? StreamMenuState.sr4-reason : StreamMenuState.nr-reason;
+                            clicked => { StreamMenuState.apply-preset("sharpest"); }
+                        }
+                        MenuPill { text: Tr.t("Özel"); selected: StreamMenuState.preset() == "custom"; clicked => { StreamMenuState.picture-tab = 1; ProState.tab-picked(0); } }
+                    }
+                    // Why a preset is not available (QML's tooltip on the pill)
+                    if !StreamMenuState.sr3-available || !StreamMenuState.sr4-available || !StreamMenuState.nr-available: Caption {
+                        text: !StreamMenuState.sr3-available ? StreamMenuState.sr3-reason : (!StreamMenuState.sr4-available ? StreamMenuState.sr4-reason : StreamMenuState.nr-reason);
+                    }
+                    Rectangle { height: 8px; }
+                    GroupLabel { text: Tr.t("Akıcılık"); }
+                    // Frame generation without the way through the engine's own page
+                    Rectangle {
+                        background: Tema.surface2;
+                        border-radius: Tema.radius-card;
+                        HorizontalLayout {
+                            padding: 14px;
+                            spacing: 12px;
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: center;
+                                spacing: 2px;
+                                Text { text: Tr.t("Kare üretimi"); font-size: 15px; font-weight: 600; color: Tema.text; }
+                                Text { text: ProState.fg-line; font-size: Tema.meta-size; color: Tema.muted; wrap: word-wrap; }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                ProSwitch {
+                                    checked: ProState.fg-on;
+                                    toggled(on) => { ProState.card-switched("fg", on); }
+                                }
+                            }
+                        }
+                    }
+                    if ProState.notice != "" && ProState.notice-warn: Text {
+                        text: ProState.notice;
+                        font-size: Tema.meta-size;
+                        color: Tema.warm;
+                        wrap: word-wrap;
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        MenuPill {
+                            text: Tr.t("Yöntem ve çarpan");
+                            clicked => { StreamMenuState.picture-tab = 1; ProState.tab-picked(1); }
+                        }
+                    }
+                    Timer {
+                        interval: 500ms;
+                        running: true;
+                        triggered => { ProState.poll(); }
+                    }
+                }
+                // The engine's own settings, one by one (ui/pro.slint)
+                if StreamMenuState.picture-tab == 1: VerticalLayout {
+                    init => { pic-flick.content-y = 0px; }
+                    padding-left: 16px;
+                    padding-right: 16px;
+                    spacing: 4px;
+                    HorizontalLayout {
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        Text {
+                            text: Tr.t("Her işlem ekran kartını daha çok çalıştırır; emin değilsen Hızlı sekmesini kullan.");
+                            wrap: word-wrap;
+                            font-size: Tema.meta-size;
+                            color: Tema.muted;
+                        }
+                    }
+                    pro-panel := ProPanel {
+                        height: self.preferred-height;
+                    }
+                }
+            }
+        }
+
+        // ── Klavye ve fare: Ayarlar > Tuşlar over the picture ──
+        if root.section == "keys": Flickable {
+            content-height: keys-col.preferred-height;
+            keys-col := VerticalLayout {
+                width: parent.width;
+                padding: 24px;
+                spacing: 16px;
+                SectionHeader { title: Tr.t("Klavye ve fare"); back-text: Tr.t("Ayarlar"); back => { root.go-back(); } }
+                DrawerItem {
+                    text: Tr.t("Klavye ve fareyle oyna");
+                    glyph: "keyboard";
+                    value: root.km ? Tr.t("Açık") : Tr.t("Kapalı");
+                    clicked => { Prefs.set-bool("keyboardMouse", !root.km); }
+                }
+                KeysPage { refocus => { fs.focus(); } }
+            }
+        }
+
+        // ── Mesajlar: groups and friends (the platform service's lists); a row opens its conversation ──
+        if root.section == "chat" && Sohbet.open: ChatPage { }
+        if root.section == "chat" && !Sohbet.open: VerticalLayout {
+            padding: 24px;
+            spacing: 12px;
+            SectionHeader { title: Tr.t("Mesajlar"); back-text: Tr.t("Menü"); back => { root.go-back(); } }
+            if Live.friends.length == 0 && Live.groups.length == 0: VerticalLayout {
+                vertical-stretch: 1;
+                alignment: center;
+                spacing: 8px;
+                Text {
+                    text: Live.signed-in ? Tr.t("Henüz arkadaşın yok") : Tr.t("Mesajlar için giriş yap");
+                    horizontal-alignment: center;
+                    wrap: word-wrap;
+                    font-family: Tema.display;
+                    font-size: 20px;
+                    font-weight: 600;
+                    color: Tema.text;
+                }
+                Text {
+                    text: Live.signed-in
+                        ? Tr.t("Arkadaşlarını ana ekrandan ekleyebilirsin; sonra oyundan çıkmadan buradan yazışırsınız")
+                        : Tr.t("Ana ekranda Oviora hesabına giriş yaptığında arkadaşlarınla oyundan çıkmadan buradan yazışabilirsin");
+                    horizontal-alignment: center;
+                    wrap: word-wrap;
+                    font-size: 14px;
+                    color: Tema.muted;
+                }
+            }
+            if Live.friends.length > 0 || Live.groups.length > 0: Flickable {
+                vertical-stretch: 1;
+                content-height: people.preferred-height;
+                people := VerticalLayout {
+                    width: parent.width;
+                    spacing: 2px;
+                    if Live.groups.length > 0: GroupLabel { text: Tr.t("Gruplar"); }
+                    for g in Live.groups: ChatEntry {
+                        name: g.name;
+                        initials: g.initials;
+                        line: g.summary;
+                        unread: g.unread;
+                        square: true;
+                        clicked => {
+                            StreamMenuState.open-group(g.id);
+                        }
+                    }
+                    if Live.friends.length > 0: GroupLabel { text: Tr.t("Arkadaşlar"); }
+                    for f in Live.friends: ChatEntry {
+                        name: f.name;
+                        initials: f.initials;
+                        line: f.presence;
+                        unread: f.unread;
+                        presence-shown: true;
+                        online: f.online;
+                        clicked => {
+                            StreamMenuState.open-peer(f.name);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Confirm overlay inside the drawer (e.g. KeysPage reset while streaming)
+    kconf-p := Presence { want: Prefs.confirm-open; }
+    if kconf-p.shown: kconf := Modal {
+        leaving: kconf-p.leaving;
+        dim: 0.55;
+        dismissed => { Prefs.confirm-done(false); }
+        Rectangle {
+            opacity: kconf.strength;
+            width: min(460px, parent.width - 48px);
+            height: kconf-col.preferred-height;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2 + (1 - kconf.t) * 8px;
+            border-radius: Tema.radius-panel;
+            background: Tema.surface;
+            TouchArea { }
+            kconf-col := VerticalLayout {
+                padding: 24px;
+                spacing: 16px;
+                Text {
+                    text: Prefs.confirm-title;
+                    wrap: word-wrap;
+                    font-family: Tema.display;
+                    font-size: 20px;
+                    font-weight: 600;
+                    color: Tema.text;
+                }
+                Text {
+                    text: Prefs.confirm-text;
+                    wrap: word-wrap;
+                    font-size: Tema.body-size;
+                    color: Tema.muted;
+                }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 8px;
+                    PillButton { text: Tr.t("Vazgeç"); clicked => { Prefs.confirm-done(false); } }
+                    PillButton { kind: "primary"; text: Tr.t("Evet"); clicked => { Prefs.confirm-done(true); } }
+                }
+            }
+        }
+    }
+}

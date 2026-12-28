@@ -1,0 +1,104 @@
+// Oviora's look in one place: a port of qml/Oviora/Tema.qml ("Mürekkep moru"). Every screen takes its
+// colours, faces, sizes and corners from here.
+import "../../../qml/Oviora/fonts/Figtree.ttf";
+import "../../../qml/Oviora/fonts/BricolageGrotesque.ttf";
+
+export global Tema {
+    // Colours: one ink ramp, one action colour, amber only for "PS5 resting"
+    out property <color> bg: #0E0D12;
+    out property <color> surface: #15141B;
+    out property <color> surface2: #1C1A24;
+    // No outlines: what stands on something is told by its tone. A card over the page (and the snow), a control on it
+    // (a button, a field, a switch that is off), and what floats over both (menus, lists, tips)
+    out property <color> card: #17161E;
+    out property <color> fill: #242230;
+    out property <color> fill-hover: #2E2B3C;
+    out property <color> fill-down: #1F1D29;
+    out property <color> raised: #211F2B;
+    // The soft light round a field that has the keys
+    out property <color> focus: #7B5CFFA6;
+    // The PS5 is on
+    out property <color> live: #3D9BFF;
+    out property <color> line: #23212D;
+    out property <color> line-strong: #353142;
+    out property <color> text: #F1EEF6;
+    out property <color> muted: #A29DB0;
+    out property <color> faint: #878196;
+    out property <color> accent: #7B5CFF;
+    out property <color> accent-hover: #8C71FF;
+    out property <color> accent-down: #6A4AF0;
+    out property <color> accent-text: #B79BFF;
+    out property <color> ink-on-accent: #FFFFFF;
+    out property <color> accent-soft: #7B5CFF29;
+    // Over the game (ui/glass.slint): the notices, and the statistics, which the game shows through more
+    out property <color> glass: #111016E6;
+    out property <color> glass-thin: #111016A8;
+    out property <color> warm: #FFB86B;
+    out property <color> ok: #6FDDA4;
+    out property <color> danger: #FF6B6B;
+
+    // Type: Bricolage Grotesque 600 for headings, Figtree 400/500 for the rest
+    out property <string> display: "Bricolage Grotesque";
+    out property <string> body: "Figtree";
+    out property <length> title-size: 32px;
+    out property <length> section-size: 24px;
+    out property <length> head-size: 20px;
+    out property <length> lead-size: 17px;
+    out property <length> body-size: 15px;
+    out property <length> small-size: 13px;
+    out property <length> meta-size: 12px;
+    out property <length> label-size: 13px;
+
+    // Shape
+    out property <length> radius-control: 8px;
+    out property <length> radius-card: 10px;
+    out property <length> radius-panel: 14px;
+
+    // Motion; reduced: endless animations stop and durations collapse to 0 (Theme.qml's reduced / d())
+    in-out property <bool> reduced;
+    out property <duration> fast: 150ms;
+    out property <duration> fade: 160ms;
+    out property <duration> enter: 220ms;
+    public pure function d(ms: duration) -> duration {
+        return self.reduced ? 0ms : ms;
+    }
+
+    // The light bar's colour: blue on and free, amber resting, violet playing, grey off or out of reach
+    public pure function light-color(state: string) -> color {
+        if state == "on" { return self.live; }
+        if state == "rest" { return self.warm; }
+        if state == "playing" { return self.live; }
+        return self.faint.with-alpha(0.6);
+    }
+}
+
+// Interface translations (i18n/catalog.json via src/i18n.rs). Reading `self.rev` makes every
+// `Tr.t(...)` binding re-evaluate live when the language changes.
+export global Tr {
+    in property <int> rev;
+    in property <string> lang: "tr";
+    pure callback lookup(int, string) -> string;
+    pure callback lookup-ctx(int, string, string) -> string;
+    pure callback lookup1(int, string, string) -> string;
+    pure callback lookup2(int, string, string, string) -> string;
+    public pure function t(s: string) -> string {
+        let r = self.lookup(self.rev, s);
+        return r != "" ? r : s;
+    }
+    public pure function t-ctx(s: string, ctx: string) -> string {
+        let r = self.lookup-ctx(self.rev, s, ctx);
+        return r != "" ? r : s;
+    }
+    // "%45", "45%", "45 %": as the language writes it
+    public pure function pct(number: float) -> string {
+        return self.lang == "tr" ? "%" + number : self.lang == "de" ? number + "\u{a0}%" : number + "%";
+    }
+    public pure function t1(s: string, a: string) -> string {
+        let r = self.lookup1(self.rev, s, a);
+        return r != "" ? r : s;
+    }
+    public pure function t2(s: string, a: string, b: string) -> string {
+        let r = self.lookup2(self.rev, s, a, b);
+        return r != "" ? r : s;
+    }
+}

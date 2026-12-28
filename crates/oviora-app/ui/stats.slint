@@ -1,0 +1,197 @@
+// İstatistikler over the picture (Ctrl+O → Ayarlar, Ses ve ağ): the C++ app's grouped panel (StreamSession.cpp
+// tickStatsOverlay) in two columns, or one short strip. In a corner, or wherever the mouse drags it to.
+import { BrandBanner } from "banner.slint";
+import { Tema, Tr } from "theme.slint";
+
+export struct StatRow {
+    label: string,
+    value: string,
+    // 0 plain, 1 good, 2 watch, 3 bad, 4 off / not measured
+    tone: int,
+}
+export struct StatGroup {
+    title: string,
+    rows: [StatRow],
+}
+
+export global Istatistik {
+    in property <[StatGroup]> left;
+    in property <[StatGroup]> right;
+    // The short strip
+    in property <[StatRow]> strip;
+    // The last 60 seconds of the picture's rate, SVG path commands on a 512 x 40 grid
+    in property <string> graph;
+    in property <string> graph-text;
+    pure public function tone(t: int) -> color {
+        return t == 1 ? Tema.ok : t == 2 ? Tema.warm : t == 3 ? Tema.danger : t == 4 ? Tema.faint : Tema.text;
+    }
+}
+
+component Column inherits VerticalLayout {
+    in property <[StatGroup]> groups;
+    spacing: 12px;
+    alignment: start;
+    for g in root.groups: VerticalLayout {
+        spacing: 3px;
+        Text {
+            text: g.title;
+            font-size: Tema.meta-size;
+            font-weight: 600;
+            color: Tema.accent-text;
+        }
+        Rectangle { height: 1px; background: #FFFFFF1C; }
+        for r in g.rows: HorizontalLayout {
+            spacing: 10px;
+            Text {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                text: r.label;
+                font-size: Tema.meta-size;
+                color: Tema.muted;
+                overflow: elide;
+            }
+            Text {
+                text: r.value;
+                font-size: Tema.meta-size;
+                font-weight: 600;
+                color: Istatistik.tone(r.tone);
+                horizontal-alignment: right;
+            }
+        }
+    }
+}
+
+export component StreamStatsOverlay inherits Rectangle {
+    // The room it may stand in
+    in property <length> room-x;
+    in property <length> room-w;
+    in property <length> room-h;
+    in property <length> room-y;
+    out property <bool> filled: Istatistik.strip.length > 0;
+    in property <string> view: "full";
+    // 0..1 of the free room (0 / 1 = at that edge)
+    in property <float> at-x;
+    in property <float> at-y;
+    callback placed(float, float);
+    // The Oviora banner in the same corner is the panel's heading
+    in property <bool> heads;
+    property <length> head: root.heads ? 32px : 0px;
+    animate head { duration: Tema.reduced ? 0ms : 360ms; easing: ease-in-out; }
+    // The heading's side; it stays while the heading goes
+    property <int> head-side: !root.heads ? -1 : root.at-x == 0 ? 0 : 1;
+    property <bool> head-left;
+    init => { root.head-left = root.head-side == 0; }
+    changed head-side => { if root.head-side >= 0 { root.head-left = root.head-side == 0; } }
+    // Whole panel only where it fits
+    property <length> full-w: 540px;
+    property <length> full-h: panel.preferred-height + root.head;
+    property <bool> full: root.view == "full"
+        && root.room-w >= root.full-w + 32px && root.room-h >= root.full-h + 32px;
+    out property <bool> dragging;
+    property <float> drag-x;
+    property <float> drag-y;
+    property <length> free-w: max(1px, root.room-w - root.width - 32px);
+    property <length> free-h: max(1px, root.room-h - root.height - 32px);
+    // Close to an edge: at the edge
+    pure function snap(v: float) -> float {
+        return v < 0.03 ? 0 : v > 0.97 ? 1 : v;
+    }
+    x: root.room-x + 16px + root.free-w * (root.dragging ? root.drag-x : root.at-x);
+    y: root.room-y + 16px + root.free-h * (root.dragging ? root.drag-y : root.at-y);
+    width: root.full ? root.full-w : strip.preferred-width;
+    height: root.full ? root.full-h : strip.preferred-height + root.head;
+    border-radius: 10px;
+    // No frame: over the picture it read as a grey line. Under the mouse the panel lights up a little instead
+    background: ta.has-hover || root.dragging ? #1D1B27C8 : Tema.glass-thin;
+    animate background { duration: Tema.d(160ms); }
+    clip: true;
+
+    // Under the heading
+    Rectangle {
+        x: 14px;
+        y: root.head + 5px;
+        width: parent.width - 28px;
+        height: 1px;
+        background: #ffffff.with-alpha(0.11 * root.head / 32px);
+    }
+    // Read from the room there is: it comes once its room is open and is gone before the room closes, so it never
+    // stands on the numbers
+    BrandBanner {
+        join: 1;
+        opacity: clamp((root.head / 32px - 0.72) / 0.28, 0, 1);
+        visible: self.opacity > 0.01;
+        x: root.head-left ? 4px : root.width - self.width - 4px;
+        y: 5px;
+    }
+    panel := VerticalLayout {
+        visible: root.full;
+        x: 0px;
+        y: root.head;
+        width: root.full-w;
+        height: self.preferred-height;
+        padding: 14px;
+        spacing: 12px;
+        HorizontalLayout {
+            spacing: 24px;
+            Column { width: 244px; groups: Istatistik.left; }
+            Column { width: 244px; groups: Istatistik.right; }
+        }
+        VerticalLayout {
+            spacing: 5px;
+            Rectangle {
+                height: 40px;
+                border-radius: 6px;
+                background: #FFFFFF0F;
+                clip: true;
+                Path {
+                    width: parent.width;
+                    height: parent.height;
+                    viewbox-width: 512;
+                    viewbox-height: 40;
+                    fill: transparent;
+                    stroke: Tema.accent;
+                    stroke-width: 1.5px;
+                    commands: Istatistik.graph;
+                }
+            }
+            Text { text: Istatistik.graph-text; font-size: 11px; color: Tema.faint; }
+        }
+    }
+    strip := HorizontalLayout {
+        visible: !root.full;
+        x: 0px;
+        y: root.head;
+        width: self.preferred-width;
+        height: self.preferred-height;
+        padding-left: 14px;
+        padding-right: 14px;
+        padding-top: 8px;
+        padding-bottom: 8px;
+        spacing: 16px;
+        for r in Istatistik.strip: HorizontalLayout {
+            spacing: 5px;
+            Text { text: r.label; font-size: Tema.meta-size; color: Tema.muted; }
+            Text { text: r.value; font-size: Tema.meta-size; font-weight: 600; color: Istatistik.tone(r.tone); }
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: root.dragging ? grabbing : grab;
+        pointer-event(e) => {
+            if e.button == PointerEventButton.left && e.kind == PointerEventKind.down {
+                root.drag-x = root.at-x;
+                root.drag-y = root.at-y;
+                root.dragging = true;
+            } else if root.dragging && (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) {
+                root.placed(root.snap(root.drag-x), root.snap(root.drag-y));
+                root.dragging = false;
+            }
+        }
+        // The panel moves under the pointer, so each step is the way since the press point
+        moved => {
+            if root.dragging {
+                root.drag-x = clamp(root.drag-x + (self.mouse-x - self.pressed-x) / root.free-w, 0, 1);
+                root.drag-y = clamp(root.drag-y + (self.mouse-y - self.pressed-y) / root.free-h, 0, 1);
+            }
+        }
+    }
+}

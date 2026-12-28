@@ -1,0 +1,542 @@
+// Oviora's main window: the home, the settings, the chat and the stream page, whose picture is a native child
+// window the engine draws outside Slint (main.rs). The stream menu over it is a "cover": its rectangle is exported so
+// main.rs can cut it out of the child's region (the Qt app's syncVideoCovers); the rest over it is ui/glass.slint.
+import { Tema, Tr } from "theme.slint";
+import { HomePage, DialogLayer, ToastChip } from "home.slint";
+import { Live } from "live.slint";
+// The stream's notices about its line and its summary (src/notices.rs)
+import { YayinNotu, SummaryCard } from "notices.slint";
+export { YayinNotu }
+// The cards over the pages and the picture (src/cards.rs)
+import { Kartlar, Cover, AskCard, SaveCard } from "cards.slint";
+export { Kartlar, Cover }
+import { Kumanda } from "pad.slint";
+export { Kumanda }
+import { SettingsPage, Prefs } from "settings.slint";
+import { Snow } from "snow.slint";
+export { Profil } from "profile-bridge.slint";
+// Hareket: the page entrances and the opening (ui/motion.slint)
+import { Sahne, Rise, Delik, LeavingEffect } from "motion.slint";
+import { Presence } from "modal.slint";
+import { OvioraMark, TipLayer } from "widgets.slint";
+export { Sahne, Delik }
+export { Ipucu } from "widgets.slint";
+// ctrl-o: the stream menu (Ctrl+O) and the statistics over the picture
+import { StreamMenu, StreamMenuState, GameLine, SavedGame } from "stream-menu.slint";
+import { Istatistik, StatRow, StatGroup } from "stats.slint";
+export { Istatistik, StatRow, StatGroup }
+// What stands over the game: a scene of its own in layered windows (src/glass.rs)
+export { GlassLayer } from "glass.slint";
+
+export { Tema, Tr, Live, Prefs }
+// ctrl-o: bound by src/stream_menu.rs
+export { StreamMenuState, GameLine, SavedGame }
+import { Kisayol, ShortcutRow } from "shortcuts.slint";
+export { Kisayol, ShortcutRow }
+// diyalog: the chat page, the connecting screen and the remaining dialogs (src/chat.rs, src/pair.rs, src/dialogs.rs)
+import { ChatPopup, Sohbet, ChatRow } from "chat.slint";
+import { ConnectingView, Baglanti } from "connecting.slint";
+import { DialogStack, Diyalog, Ps5SourceItem, PairAccountChip } from "dialogs.slint";
+import { HomeDialogStack, HomeDialogs, ShareConsoleRow, ShareGameRow, GroupPickRow, GroupMemberRow, GroupCandidateRow } from "home-dialogs.slint";
+export { Sohbet, ChatRow, Baglanti, Diyalog, Ps5SourceItem, PairAccountChip, HomeDialogs, ShareConsoleRow, ShareGameRow, GroupPickRow, GroupMemberRow, GroupCandidateRow }
+// pro: the Pro panel's state (src/pro.rs) and its own test window (--pro-shots)
+import { ProState, ProTestWindow } from "pro.slint";
+export { ProState, ProTestWindow }
+// paket: the update chip and "Bu sürümde" (src/update.rs)
+import { Guncelleme, UpdateChip, WhatsNewLayer } from "update.slint";
+export { Guncelleme }
+
+export component AppWindow inherits Window {
+    title: "Oviora";
+    icon: @image-url("../../../assets/oviora-pencere-ikon.png");
+    preferred-width: 1280px;
+    preferred-height: 720px;
+    min-width: 720px;
+    min-height: 260px;
+    background: Tema.bg;
+    default-font-family: Tema.body;
+    default-font-size: Tema.body-size;
+
+    in-out property <string> page: "home";
+    // The opening scene (Main.qml splash): main.rs turns it off for test and direct-play runs
+    in-out property <bool> splash-on: true;
+    // The page on screen and the one sinking out (Main.qml shownPage / leavingPage): the old page fades and
+    // sinks for 220 ms, the new one comes in 150 ms after with its items rising (ui/motion.slint)
+    property <string> shown-page: "home";
+    property <string> leaving-page;
+    property <duration> leave-at;
+    property <float> leave-t: root.leaving-page == "" ? 1 : Sahne.ease(clamp((Sahne.now - root.leave-at) / 220ms, 0, 1));
+    in property <string> stream-title: "Salon PS5";
+    // Kış modu (src/snow.rs)
+    out property <bool> snow-on: Prefs.winter && !Tema.reduced && root.page != "stream";
+    in property <image> snow-picture;
+    // Set by main.rs after it changed the window (F11): the picture covers the monitor
+    in-out property <bool> fullscreen;
+    in-out property <bool> overlay-open;
+
+    // The native picture's rectangle (logical px, window-relative) and the covers over it
+    // A dialog during a stream (the PS5's keyboard, its login PIN, a confirmation): the native video window
+    // would cover it, so it steps aside while the dialog is open (the stream goes on)
+    // (nor while the leaving effect plays: Slint draws that one)
+    // A question over the live game is the glass scene's: the game stays in sight behind it
+    out property <bool> video-visible: page == "stream" && !Delik.shown && !Diyalog.keyboard-open && (glass-live || !Diyalog.confirm-open);
+    out property <length> video-x: video.absolute-position.x;
+    out property <length> video-y: video.absolute-position.y;
+    out property <length> video-w: video.width;
+    out property <length> video-h: video.height;
+    // Nothing to click over the picture: the keys, the mouse and the pad belong to the game (src/stream_page.rs)
+    out property <bool> keys-allowed: video-visible && !overlay-open && !Baglanti.shown && !Diyalog.confirm-open;
+    // ctrl-o: the drawer over the native picture, where it stands on its way in and out (src/glass.rs shows it there,
+    // see-through; `smenu-at`: where it is drawn meanwhile, under the picture)
+    out property <bool> smenu-shown: smenu.visible;
+    out property <length> smenu-x: smenu.rest-x + smenu.away;
+    out property <length> smenu-at: smenu.absolute-position.x;
+    out property <length> smenu-y: smenu.absolute-position.y;
+    out property <length> smenu-w: smenu.width;
+    out property <length> smenu-h: smenu.height;
+    // src/glass.rs shows what stands over the game (the friend's ask too)
+    in property <bool> glass-live;
+
+    callback geometry-changed();
+    callback toggle-overlay();
+    callback toggle-fullscreen();
+    callback quit-app();
+    // Esc on a card over the stream: put away without either answer (src/stream_page.rs)
+    callback dismiss-confirm();
+    // altyazi: keyboard shortcuts and Esc cancel during region selection
+    callback subtitle-key(string, bool) -> bool;
+    callback cancel-subtitle-select() -> bool;
+    callback test-popover(int);
+    test-popover(which) => { home.show-popover(which); }
+    // The settings page, at a section ("" keeps the last one); main.rs --settings-shots
+    public function open-settings(section: string) {
+        root.page = "settings";
+        settings.open();
+        if section != "" {
+            settings.show-section(section);
+        }
+    }
+
+    // A shortcut of the stream was pressed (src/shortcuts.rs)
+    public function shortcut(id: string) {
+        if root.page != "stream" { return; }
+        if id == "menu" {
+            root.toggle-overlay();
+        } else if id == "chat" {
+            // Messages straight away while playing (Main.qml)
+            if Baglanti.shown { return; }
+            if root.overlay-open && StreamMenuState.section == "chat" {
+                root.toggle-overlay();
+            } else {
+                if !root.overlay-open { root.toggle-overlay(); }
+                StreamMenuState.section = "chat";
+                StreamMenuState.open-chat();
+            }
+        } else if id == "fullscreen" {
+            root.toggle-fullscreen();
+        } else if id == "shot" {
+            if StreamMenuState.has-source { StreamMenuState.screenshot(); }
+        } else {
+            root.subtitle-key(id == "sub" ? "t" : id == "region" ? "b" : id == "area" ? "r" : "d", false);
+        }
+    }
+
+    // Hareket: the items of `p` rise in from now on
+    function enter(p: string) {
+        Sahne.page = p;
+        Sahne.at = Sahne.start();
+        Sahne.moving = true;
+    }
+    changed page => {
+        let prev = root.shown-page;
+        if prev == root.page {
+            return;
+        }
+        // "Oyna": the page fades under the connecting scene, whose ground is the window's own
+        if root.page == "stream" && Baglanti.shown && !Tema.reduced && prev != "" {
+            root.leaving-page = prev;
+            root.leave-at = Sahne.start();
+            root.shown-page = root.page;
+            root.enter(root.page);
+            return;
+        }
+        // To and from the picture at once (the native window follows the page); the home still rises after a stream
+        if Tema.reduced || prev == "stream" || root.page == "stream" || prev == "" {
+            root.leaving-page = "";
+            root.shown-page = root.page;
+            root.enter(root.page);
+            return;
+        }
+        root.leaving-page = prev;
+        root.leave-at = Sahne.start();
+        root.shown-page = "";
+        show-timer.running = true;
+    }
+    // The shared clock of the timed motions (ui/motion.slint): only its readers that move repaint
+    Timer {
+        interval: 16ms;
+        running: Sahne.now < Sahne.until;
+        triggered => { Sahne.now = Sahne.clock(); }
+    }
+    show-timer := Timer {
+        interval: 150ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            root.shown-page = root.page;
+            root.enter(root.page);
+        }
+    }
+    // The leaving page is gone after its 220 ms; the rising stops once the longest entrance is over
+    Timer {
+        interval: 240ms;
+        running: root.leaving-page != "";
+        triggered => {
+            if Sahne.now - root.leave-at >= 220ms {
+                root.leaving-page = "";
+            }
+        }
+    }
+    Timer {
+        interval: 700ms;
+        running: Sahne.moving;
+        triggered => {
+            if Sahne.now - Sahne.at >= 650ms {
+                Sahne.moving = false;
+            }
+        }
+    }
+
+    // The conversation had the keys
+    property <bool> chat-open: Sohbet.open;
+    changed chat-open => {
+        if !root.chat-open && !root.overlay-open {
+            keys.focus();
+        }
+    }
+    changed video-visible => { root.geometry-changed(); }
+    changed video-x => { root.geometry-changed(); }
+    changed video-y => { root.geometry-changed(); }
+    changed video-w => { root.geometry-changed(); }
+    changed video-h => { root.geometry-changed(); }
+    // ctrl-o: the cut-out follows the drawer
+    changed smenu-shown => { root.geometry-changed(); }
+    changed smenu-x => { root.geometry-changed(); }
+    changed smenu-w => { root.geometry-changed(); }
+    changed smenu-h => { root.geometry-changed(); }
+    // ctrl-o: the drawer takes the keys while it is open, the window gets them back after
+    // The drawer's way in and out, stepped by its own timer: a long frame (the first drawing of the menu) holds the
+    // slide for that time instead of skipping it, which made the first opening jump
+    property <float> menu-slide;
+    property <float> slide-from;
+    property <float> slide-p: 1;
+    property <duration> slide-last;
+    Timer {
+        interval: 8ms;
+        running: root.slide-p < 1;
+        triggered => {
+            root.slide-p = Tema.reduced ? 1 : min(1, root.slide-p + min(Sahne.clock() - root.slide-last, 34ms) / 300ms);
+            root.slide-last = Sahne.clock();
+            root.menu-slide = root.slide-from + ((root.overlay-open ? 1 : 0) - root.slide-from) * (1 - pow(1 - root.slide-p, 4));
+        }
+    }
+    // Behind the connecting scene the drawer is drawn once, unseen: its texts and icons are ready for the first Ctrl+O
+    property <bool> menu-warming;
+    property <bool> menu-warmed;
+    Timer {
+        interval: root.menu-warming ? 150ms : 1200ms;
+        running: Baglanti.holding && !root.menu-warmed;
+        triggered => {
+            if root.menu-warming {
+                root.menu-warming = false;
+                root.menu-warmed = true;
+            } else {
+                root.menu-warming = true;
+            }
+        }
+    }
+    changed overlay-open => {
+        StreamMenuState.open = root.overlay-open;
+        root.slide-from = root.menu-slide;
+        root.slide-last = Sahne.clock();
+        root.slide-p = 0;
+        if root.overlay-open {
+            smenu.take-focus();
+        } else {
+            StreamMenuState.section = "game";
+            keys.focus();
+        }
+    }
+
+    forward-focus: keys;
+    keys := FocusScope {
+        key-pressed(event) => {
+            // The shortcuts that can be changed come through `shortcut` (src/shortcuts.rs); these stay as they are.
+            // altyazi: the frame of the read area moves with these while it is shown
+            if (event.modifiers.control && root.page == "stream") {
+                if (event.text == Key.LeftArrow) { if root.subtitle-key("left", event.modifiers.shift) { return accept; } }
+                if (event.text == Key.RightArrow) { if root.subtitle-key("right", event.modifiers.shift) { return accept; } }
+                if (event.text == Key.UpArrow) { if root.subtitle-key("up", event.modifiers.shift) { return accept; } }
+                if (event.text == Key.DownArrow) { if root.subtitle-key("down", event.modifiers.shift) { return accept; } }
+                if (event.text == Key.PageUp) { if root.subtitle-key("pgup", event.modifiers.shift) { return accept; } }
+                if (event.text == Key.PageDown) { if root.subtitle-key("pgdn", event.modifiers.shift) { return accept; } }
+                if (event.text == "+" || event.text == "=") { if root.subtitle-key("+", event.modifiers.shift) { return accept; } }
+                if (event.text == "-") { if root.subtitle-key("-", event.modifiers.shift) { return accept; } }
+            }
+            if event.modifiers.alt && event.text == Key.Return {
+                if root.page == "stream" { root.toggle-fullscreen(); }
+                return accept;
+            }
+            if event.text == Key.Escape {
+                // altyazi: Esc cancels Ctrl+B region selection before anything else
+                if root.page == "stream" && root.cancel-subtitle-select() { return accept; }
+                // ctrl-o: Esc closes the stream menu first
+                if root.overlay-open { root.toggle-overlay(); return accept; }
+                // diyalog: Esc closes the topmost dialog first (a pairing in progress stays), then on the connecting
+                // screen arms / fires its cancel as İptal does (src/connecting.rs)
+                if Diyalog.confirm-open { root.dismiss-confirm(); return accept; }
+                if Diyalog.keyboard-open { Diyalog.keyboard-done(false, ""); return accept; }
+                if root.page != "stream" && Diyalog.pair-open { if !Diyalog.pair-busy { Diyalog.pair-close(); } return accept; }
+                if root.page != "stream" && Diyalog.source-open { Diyalog.source-done(false); return accept; }
+                if root.page == "stream" && Baglanti.shown { if Baglanti.failed { Baglanti.back(); } else { Baglanti.press-cancel(); } return accept; }
+                // diyalog: Esc closes the conversation (src/chat.rs)
+                if root.page != "stream" && Sohbet.open { Sohbet.close(); return accept; }
+                if root.page == "settings" {
+                    if Prefs.confirm-open { Prefs.confirm-done(false); return accept; }
+                    if Prefs.report-open { if !Prefs.report-sending { Prefs.report-open = false; } return accept; }
+                    if Prefs.delete-open { if !Prefs.delete-sending { Prefs.delete-open = false; } return accept; }
+                    if Prefs.pad-map-open { Prefs.pad-map-open = false; return accept; }
+                    root.page = "home";
+                    return accept;
+                }
+                if root.fullscreen { root.toggle-fullscreen(); return accept; }
+            }
+            reject
+        }
+
+        // Kış modu: the snow behind the home and the settings, never over a stream
+        if root.snow-picture.width > 0: Snow {
+            x: 0px;
+            y: 0px;
+            width: 100%;
+            height: 100%;
+            source: root.snow-picture;
+        }
+
+        home := HomePage {
+            visible: root.shown-page == "home" || root.leaving-page == "home";
+            opacity: root.leaving-page == "home" ? 1 - root.leave-t : 1;
+            y: root.leaving-page == "home" ? 8px * root.leave-t : 0px;
+            background: transparent;
+            settings => { root.open-settings(""); }
+            quit => { root.quit-app(); }
+        }
+
+        settings := SettingsPage {
+            visible: root.shown-page == "settings" || root.leaving-page == "settings";
+            opacity: root.leaving-page == "settings" ? 1 - root.leave-t : 1;
+            y: root.leaving-page == "settings" ? 8px * root.leave-t : 0px;
+            close => {
+                root.page = "home";
+                keys.focus();
+            }
+        }
+
+        // The stream page: the native picture over the whole window
+        Rectangle {
+            visible: root.page == "stream";
+            // Black belongs to the picture; while it connects the window's ground shows, never a black window
+            background: Baglanti.shown ? transparent : #000000;
+
+            // Geometry proxy for the native window: Slint draws nothing here that shows
+            video := Rectangle {
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: parent.height;
+                background: Baglanti.shown ? transparent : #000000;
+                // diyalog: until the first frame the native picture is hidden, so this shows in its place
+                if Baglanti.shown: ConnectingView {
+                    width: parent.width;
+                    height: parent.height;
+                }
+            }
+
+            // ctrl-o: the stream menu, the full height of the window against its right (or left) edge
+            // Slides in from its edge and back out of it. Over the game it is drawn at rest under the picture, and
+            // its glass copy slides (src/glass.rs); without the glass it slides itself, cut out of the picture
+            smenu := StreamMenu {
+                property <float> slide: root.menu-slide;
+                property <bool> warming: root.menu-warming && self.slide <= 0.001;
+                property <bool> left: Prefs.get-str(Prefs.rev, "streamMenuSide", "right") == "left";
+                visible: self.slide > 0.001 || self.warming;
+                opacity: self.warming ? 0.01 : 1;
+                owner-width: parent.width;
+                fullscreen: root.fullscreen;
+                glass: root.glass-live;
+                property <length> rest-x: self.left ? 0px : parent.width - self.width;
+                property <length> away: (self.warming ? 0 : 1 - self.slide) * (self.width + 8px) * (self.left ? -1 : 1);
+                x: self.rest-x + (root.glass-live ? 0px : self.away);
+                y: 0px;
+                height: parent.height;
+                request-fullscreen => { root.toggle-fullscreen(); }
+            }
+        }
+
+        toast-p := Presence { want: Live.toast-shown && root.page != "stream"; }
+        if toast-p.shown && root.page != "stream": ToastChip {
+            leaving: toast-p.leaving;
+            x: parent.width - self.width - 40px;
+            // The question about a game's settings has the first place
+            y: 84px + (save-card.visible ? save-card.height + 12px : 0px);
+            animate y { duration: Tema.d(220ms); easing: cubic-bezier(0.33, 1, 0.68, 1); }
+        }
+        if YayinNotu.summary-shown && root.page != "stream": SummaryCard {
+            width: min(560px, parent.width - 48px);
+            x: (parent.width - self.width) / 2;
+            y: parent.height - self.height - 28px;
+        }
+        // diyalog: a conversation, a window over the page (during a stream it is in the stream menu)
+        chat-p := Presence { want: Sohbet.open && root.page != "stream"; }
+        if chat-p.shown && root.page != "stream": ChatPopup { leaving: chat-p.leaving; }
+        if root.page != "stream": HomeDialogStack { }
+        notice-p := Presence { want: Live.dialog-open && (root.page == "home" || root.page == "settings"); }
+        if notice-p.shown: DialogLayer { leaving: notice-p.leaving; }
+        // diyalog: pairing, confirmations, the PS5 keyboard and source (not over the picture: no cover cut-out)
+        if root.page != "stream" || Diyalog.keyboard-open || (Diyalog.confirm-open && !root.glass-live): DialogStack { }
+        // paket: the update downloading / waiting, bottom left (never over a stream); "Bu sürümde" once after an update
+        if Guncelleme.state != "" && (root.page == "home" || root.page == "settings"): UpdateChip {
+            x: 24px;
+            y: parent.height - self.height - 24px;
+        }
+        news-p := Presence { want: Guncelleme.whats-new-open && root.page != "stream"; }
+        if news-p.shown: WhatsNewLayer { leaving: news-p.leaving; }
+        // A friend's ask, on every page (over the game it is glass.slint's)
+        ask-card := AskCard {
+            // Comes and goes softly (Main.qml: opacity 220 ms, out-cubic); taken out once faded
+            opacity: (Kartlar.ask-shown && !root.glass-live) ? 1 : 0;
+            animate opacity { duration: Tema.reduced ? 0ms : 220ms; easing: cubic-bezier(0.33, 1, 0.68, 1); }
+            visible: self.opacity > 0.01;
+            width: min(380px, parent.width - 48px);
+            x: parent.width - self.width - 24px;
+            y: parent.height - self.height - 24px;
+        }
+
+        // "Son değişiklikler kaydedilsin mi?" once the stream is over (over the game it is glass.slint's)
+        save-card := SaveCard {
+            opacity: (Kartlar.save-shown && !root.glass-live && root.page != "stream") ? 1 : 0;
+            animate opacity { duration: Tema.reduced ? 0ms : 240ms; easing: cubic-bezier(0.33, 1, 0.68, 1); }
+            visible: self.opacity > 0.01;
+            // The page is as dark as the glass: the card would have no edge there
+            ground: Tema.raised.with-alpha(0.94);
+            width: min(460px, parent.width - 48px);
+            x: parent.width - self.width - 40px;
+            y: 84px - (1 - self.opacity) * 10px;
+        }
+
+        // The "?" explanations, over all of it
+        if root.page != "stream": TipLayer { width: 100%; height: 100%; }
+
+        // Bağlantıyı kes
+        if Delik.shown: LeavingEffect {
+            home-ready: root.shown-page == "home";
+            lifting => { root.enter(root.page); }
+        }
+
+        // The opening (Main.qml splash, OvioraAnimasyon showTitle): the mark grows out of the dark with its amber arc
+        // travelling, the word mark and "Açılıyor…" rise after it. It stays at least 1.2 s and until the home has
+        // what it shows (3 s at most), then fades out while the home rises in behind it.
+        if root.splash-on: splash := Rectangle {
+            property <bool> min-done;
+            property <bool> gone;
+            // When it came up: taken once (a binding to animation-tick() would follow the clock and never move)
+            property <duration> born;
+            init => { self.born = Sahne.start(); }
+            property <float> enter-t: Tema.reduced || self.gone ? 1 : Sahne.ease(clamp((Sahne.now - self.born) / 400ms, 0, 1));
+            property <float> k: max(0.75, min(self.width / 1100px, self.height / 760px, 1.25));
+            property <bool> home-ready: Live.loaded || !Live.configured || (!Live.signed-in && !Live.busy);
+            background: Tema.bg;
+            visible: self.opacity > 0.01;
+            opacity: self.gone ? 0 : 1;
+            animate opacity { duration: Tema.reduced ? 0ms : 520ms; easing: ease-in-out; }
+            function dismiss() {
+                if self.gone {
+                    return;
+                }
+                self.gone = true;
+                if root.page == "home" {
+                    root.enter("home");
+                }
+            }
+            changed home-ready => {
+                if self.home-ready && self.min-done {
+                    self.dismiss();
+                }
+            }
+            Timer {
+                interval: Tema.reduced ? 400ms : 1200ms;
+                running: !splash.min-done;
+                triggered => {
+                    splash.min-done = true;
+                    if splash.home-ready {
+                        splash.dismiss();
+                    }
+                }
+            }
+            Timer {
+                interval: Tema.reduced ? 1200ms : 3000ms;
+                running: !splash.gone;
+                triggered => { splash.dismiss(); }
+            }
+            // Gone: out of the tree once faded (no clicks taken, nothing drawn)
+            Timer {
+                interval: 600ms;
+                running: splash.gone;
+                triggered => { root.splash-on = false; }
+            }
+            // Takes the clicks while it is up
+            TouchArea { enabled: !splash.gone; }
+            VerticalLayout {
+                alignment: center;
+                spacing: 0px;
+                HorizontalLayout {
+                    alignment: center;
+                    OvioraMark {
+                        width: 104px * splash.k;
+                        height: self.width;
+                        travelling: !splash.gone;
+                        opacity: min(1, splash.enter-t * 1.6);
+                    }
+                }
+                Text {
+                    text: "Oviora";
+                    horizontal-alignment: center;
+                    font-family: Tema.display;
+                    font-size: 40px * splash.k;
+                    font-weight: 600;
+                    letter-spacing: -0.8px * splash.k;
+                    color: Tema.text;
+                    opacity: max(0, min(1, splash.enter-t * 1.4 - 0.25));
+                }
+                Text {
+                    text: Tr.t("Açılıyor…");
+                    horizontal-alignment: center;
+                    font-family: Tema.body;
+                    font-size: 17px * splash.k;
+                    color: Tema.muted;
+                    opacity: max(0, min(1, splash.enter-t * 1.4 - 0.35));
+                }
+                Rectangle { height: 40px * splash.k; }
+            }
+            // The developer's word mark, quiet, at the bottom
+            Image {
+                source: @image-url("../../../qml/Oviora/ayar/arfep-lettermark-light.svg");
+                height: 17px;
+                width: self.height * 512 / 192;
+                x: (parent.width - self.width) / 2;
+                y: parent.height - self.height - 12px;
+                opacity: 0.38;
+            }
+        }
+    }
+}

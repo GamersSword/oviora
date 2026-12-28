@@ -9,10 +9,12 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <chrono>
+#include <cmath>
 #include <memory>
 #include <mutex>
 namespace oviora::engine {
-namespace { std::atomic<int> g_ambientBars{0}; std::mutex g_coverLock; std::array<float,16> g_cover{}; int g_coverCount=0; }
+namespace { std::mutex g_coverLock; std::array<float,16> g_cover{}; int g_coverCount=0; }
 void setSubtitleCover(const float* rects,int count){
     count=rects?std::clamp(count,0,4):0;
     std::lock_guard lock(g_coverLock);
@@ -20,7 +22,59 @@ void setSubtitleCover(const float* rects,int count){
     if(count&&!logged){logged=true;oviora::log::info("present",std::format("subtitle cover: {} rows filled from the picture",count));}
     g_coverCount=count;g_cover.fill(0.0f);std::copy_n(rects?rects:g_cover.data(),count*4,g_cover.begin());
 }
-void setAmbientBars(int percent){g_ambientBars.store(std::clamp(percent,0,100),std::memory_order_relaxed);oviora::log::info("present",std::format("ambient bars strength={}%",std::clamp(percent,0,100)));}
+namespace {
+// Kenar ambiyansi on its way: how strong the light is and how far it has spread (0..1), both from what is on screen now
+struct AmbientMotion {
+    using Clock=std::chrono::steady_clock;
+    static constexpr float kSpread=1.0f,kDraw=0.75f,kStrength=0.3f;
+    float strengthFrom=0,strengthTo=0,spreadFrom=0,spreadTo=0;
+    bool fadeOnly=false;
+    Clock::time_point since{};
+    struct Now {float strength,spread;};
+    Now at(Clock::time_point t) const {
+        const float s=std::chrono::duration<float>(t-since).count();
+        // Going on it starts quickly and settles; going off it leaves gently
+        const bool on=spreadTo>spreadFrom;
+        const float p=std::clamp(s/(on?kSpread:kDraw),0.0f,1.0f);
+        const float e=on?1.0f-(1.0f-p)*(1.0f-p)*(1.0f-p):p*p*(3.0f-2.0f*p);
+        const float b=std::clamp(s/(fadeOnly?0.6f:kStrength),0.0f,1.0f);
+        return {strengthFrom+(strengthTo-strengthFrom)*b*b*(3.0f-2.0f*b),spreadFrom+(spreadTo-spreadFrom)*e};
+    }
+};
+std::mutex g_ambientLock; AmbientMotion g_ambient;
+// Both in one shader constant: the spread in thousandths, doubled, and the strength (up to 1) on top
+float ambientConstant(){
+    std::lock_guard lock(g_ambientLock);
+    const auto now=g_ambient.at(AmbientMotion::Clock::now());
+    if(now.strength<=0.001f||now.spread<=0.001f)return 0.0f;
+    return std::round(now.spread*1000.0f)*2.0f+std::min(now.strength,1.0f);
+}
+}
+void setAmbientBars(int percent,bool fadeOnly){
+    percent=std::clamp(percent,0,100);
+    {
+        std::lock_guard lock(g_ambientLock);
+        const auto t=AmbientMotion::Clock::now();
+        const auto now=g_ambient.at(t);
+        const bool on=percent>0,was=g_ambient.spreadTo>0&&g_ambient.strengthTo>0;
+        AmbientMotion next;
+        next.since=t;next.fadeOnly=fadeOnly;
+        next.strengthTo=float(percent)/100.0f;
+        if(fadeOnly){
+            next.strengthFrom=now.spread>0?now.strength:0.0f;
+            next.spreadFrom=next.spreadTo=1.0f;
+        }else if(on){
+            // It comes out of the picture with its full light; a new strength while it is on only changes the light
+            next.strengthFrom=was||now.spread>0.01f?now.strength:next.strengthTo;
+            next.spreadFrom=now.strength>0?now.spread:0.0f;next.spreadTo=1.0f;
+        }else{
+            next.strengthFrom=next.strengthTo=now.strength;
+            next.spreadFrom=now.spread;next.spreadTo=0.0f;
+        }
+        g_ambient=next;
+    }
+    oviora::log::info("present",std::format("ambient bars strength={}%",percent));
+}
 bool VideoPresenter::beginSourceInput(uint64_t stallUs){
     if(!reflexInputFrame_&&reflex_.active())reflexInputFrame_=reflex_.begin(stallUs);
     auto* xess=sink_.xess();if(!xess)return true;
@@ -327,7 +381,7 @@ bool VideoPresenter::present(gfx::D3D12DeviceContext& ctx,gfx::CommandSlotRing& 
         dims[13]=float(hdrCurve.peakCapNits);
     }
     // Custom: ambient bars (Görüntü → Kenar ambiyansı); the comparison passes below draw inside the picture only
-    dims[14]=float(g_ambientBars.load(std::memory_order_relaxed))/100.0f;
+    dims[14]=ambientConstant();
     // Custom: the translated subtitle's original rows (SubtitleCover.h)
     {std::lock_guard lock(g_coverLock);dims[15]=float(g_coverCount+(g_coverCount&&graph.hdr10Output()?16:0));std::copy(g_cover.begin(),g_cover.end(),dims+16);}
     list->SetGraphicsRoot32BitConstants(0,32,dims,0);

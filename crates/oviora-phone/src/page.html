@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000"><title>Oviora</title>
+<style>
+html,body{margin:0;height:100%;background:#000;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+#lines{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:1.2vh;text-align:center;padding:5vh 5vw;box-sizing:border-box}
+.l{font-weight:600;line-height:1.2;white-space:pre-line;text-shadow:0 2px 6px #000;transition:all .25s}
+#wait{color:#6f6a80;font-size:5vw;margin-top:30vh}
+#bar{position:fixed;left:0;right:0;bottom:0;display:flex;gap:10px;justify-content:center;align-items:center;padding:14px;background:linear-gradient(transparent,rgba(0,0,0,.85));transition:opacity .3s}
+#bar.off{opacity:0;pointer-events:none}
+button{background:#2a2734;color:#fff;border:0;border-radius:999px;padding:12px 20px;font-size:17px}
+#dot{width:10px;height:10px;border-radius:5px;background:#e5a13a;margin-right:6px}
+#dot.on{background:#3ecf8e}
+#start{position:fixed;inset:0;display:flex;flex-direction:column;gap:18px;align-items:center;justify-content:center;background:#000;font-size:18px;color:#bbb}
+#start button{background:#7b5cff;font-size:20px;padding:16px 34px}
+</style></head><body>
+<div id="lines"><div id="wait">%WAIT%</div></div>
+<div id="bar" class="off"><span id="dot"></span><button id="minus">A−</button><button id="plus">A+</button><button id="full">%FULL%</button></div>
+<div id="start"><div>Oviora</div><button id="go">%START%</button></div>
+<script>
+const K=new URLSearchParams(location.search).get('k')||'';
+const box=document.getElementById('lines'),bar=document.getElementById('bar'),dot=document.getElementById('dot');
+let size=parseFloat(localStorage.getItem('ovS')||'6');
+const hist=[];const KEEP=4;
+function render(){
+ if(!hist.length)return;box.textContent='';
+ hist.forEach((t,i)=>{const d=document.createElement('div');d.className='l';d.textContent=t;
+  const f=Math.max(0.35,1-i*0.22);d.style.fontSize=(size*f)+'vw';d.style.color=i?'rgba(200,198,210,'+Math.max(0.25,0.8-i*0.18)+')':'#fff';
+  box.appendChild(d)});
+}
+function setSize(){localStorage.setItem('ovS',size);render()}
+document.getElementById('minus').onclick=e=>{e.stopPropagation();size=Math.max(3,size-0.5);setSize();showBar()};
+document.getElementById('plus').onclick=e=>{e.stopPropagation();size=Math.min(14,size+0.5);setSize();showBar()};
+document.getElementById('full').onclick=e=>{e.stopPropagation();goFull()};
+let hideT=0;function showBar(){bar.classList.remove('off');clearTimeout(hideT);hideT=setTimeout(()=>bar.classList.add('off'),3000)}
+document.body.addEventListener('click',showBar);
+function goFull(){const d=document.documentElement;(d.requestFullscreen||d.webkitRequestFullscreen||function(){}).call(d)}
+let lock=null,keep=null;
+async function awake(){
+ try{if('wakeLock' in navigator){lock=await navigator.wakeLock.request('screen');return}}catch(e){}
+ if(keep)return;
+ try{const c=document.createElement('canvas');c.width=c.height=2;const g=c.getContext('2d');let i=0;
+  setInterval(()=>{g.fillStyle=(i++%2)?'#000':'#010101';g.fillRect(0,0,2,2)},1000);
+  keep=document.createElement('video');keep.muted=true;keep.playsInline=true;keep.setAttribute('playsinline','');
+  keep.srcObject=c.captureStream(1);keep.style.cssText='position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01';
+  document.body.appendChild(keep);await keep.play()}catch(e){}
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&lock)awake()});
+document.getElementById('go').onclick=()=>{document.getElementById('start').remove();goFull();awake();showBar()};
+let last=-1;
+function connect(){
+ const es=new EventSource('/olay?k='+encodeURIComponent(K));
+ es.onopen=()=>dot.classList.add('on');
+ es.onmessage=m=>{try{const d=JSON.parse(m.data);if(d.n===last)return;last=d.n;
+  const t=(d.t||'').trim();if(!t||t===hist[0])return;hist.unshift(t);hist.length=Math.min(hist.length,KEEP);render()}catch(e){}};
+ es.onerror=()=>{dot.classList.remove('on')};
+}
+connect();
+</script></body></html>

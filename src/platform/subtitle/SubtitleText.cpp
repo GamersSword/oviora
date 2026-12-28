@@ -1,4 +1,5 @@
 #include "SubtitleText.h"
+#include "RustText.h"
 
 #include <QFile>
 #include <QMutex>
@@ -9,8 +10,14 @@
 
 namespace oviora::subtitle {
 
+// With OVIORA_ENABLE_RUST every rule below except sentenceWords runs in crates/oviora-subtitle (the same
+// results, checked against this code); the word lists of textReason / submitReason then live there too.
+
 QString normalizeForCompare(const QString &s)
 {
+#if OVIORA_ENABLE_RUST
+    return rs(oviora_subtitle_normalize(s.toUtf8().constData()));
+#else
     QString out;
     out.reserve(s.size());
     for (const QChar c : s) {
@@ -18,10 +25,14 @@ QString normalizeForCompare(const QString &s)
             out.append(c.toLower());
     }
     return out;
+#endif
 }
 
 int levenshtein(const QString &a, const QString &b)
 {
+#if OVIORA_ENABLE_RUST
+    return oviora_subtitle_levenshtein(a.toUtf8().constData(), b.toUtf8().constData());
+#else
     const int n = a.size(), m = b.size();
     QVector<int> prev(m + 1), cur(m + 1);
     for (int j = 0; j <= m; j++)
@@ -35,10 +46,14 @@ int levenshtein(const QString &a, const QString &b)
         std::swap(prev, cur);
     }
     return prev[m];
+#endif
 }
 
 double textSimilarity(const QString &a, const QString &b)
 {
+#if OVIORA_ENABLE_RUST
+    return oviora_subtitle_similarity(a.toUtf8().constData(), b.toUtf8().constData());
+#else
     const QString na = normalizeForCompare(a);
     const QString nb = normalizeForCompare(b);
     if (na == nb)
@@ -49,10 +64,14 @@ double textSimilarity(const QString &a, const QString &b)
     if (longest > 400)
         return 0.0;
     return 1.0 - double(levenshtein(na, nb)) / longest;
+#endif
 }
 
 QString cleanOcrText(const QString &raw)
 {
+#if OVIORA_ENABLE_RUST
+    return rs(oviora_subtitle_clean_ocr(raw.toUtf8().constData()));
+#else
     QString s = raw;
     s.replace(QLatin1Char('\n'), QLatin1Char(' '));
     static const QRegularExpression junk(QStringLiteral("[|_~`\\\\{}<>]"));
@@ -86,8 +105,10 @@ QString cleanOcrText(const QString &raw)
     if (letters < 2)
         return QString();
     return s;
+#endif
 }
 
+#if !OVIORA_ENABLE_RUST
 // English words: a compact list built in (assets/altyazi/ingilizce.txt) plus the words of the
 // loaded dictionaries (runtime/altyazi/sozluk/*.json)
 static QMutex &wordsMutex()
@@ -118,6 +139,7 @@ static const QSet<QString> &baseWords()
     }();
     return *words;
 }
+#endif
 
 QStringList sentenceWords(const QString &sentence)
 {
@@ -137,10 +159,24 @@ QStringList sentenceWords(const QString &sentence)
 
 void setExtraWords(const QSet<QString> &words)
 {
+#if OVIORA_ENABLE_RUST
+    // The Rust side swaps its list under its own lock, as the C++ did with wordsMutex
+    QList<QByteArray> utf8;
+    utf8.reserve(words.size());
+    for (const QString &w : words)
+        utf8 << w.toUtf8();
+    QList<const char *> ptrs;
+    ptrs.reserve(utf8.size());
+    for (const QByteArray &w : std::as_const(utf8))
+        ptrs << w.constData();
+    oviora_subtitle_set_extra_words(ptrs.constData(), size_t(ptrs.size()));
+#else
     QMutexLocker lock(&wordsMutex());
     extraWords() = words;
+#endif
 }
 
+#if !OVIORA_ENABLE_RUST
 static bool wordInLists(const QString &w)
 {
     if (baseWords().contains(w))
@@ -243,9 +279,13 @@ static QVector<Token> tokens(const QString &text)
     }
     return out;
 }
+#endif
 
 QString rowNoise(const QString &row)
 {
+#if OVIORA_ENABLE_RUST
+    return rs(oviora_subtitle_row_noise(row.toUtf8().constData()));
+#else
     const QVector<Token> list = tokens(row);
     int letters = 0, words = 0, numbers = 0, mixed = 0;
     bool anyLower = false, anyDigit = false;
@@ -277,10 +317,14 @@ QString rowNoise(const QString &row)
             return QStringLiteral("kisa buyuk harf (HUD)");
     }
     return QString();
+#endif
 }
 
 QString textReason(const QString &text)
 {
+#if OVIORA_ENABLE_RUST
+    return rs(oviora_subtitle_text_reason(text.toUtf8().constData()));
+#else
     const QString noise = rowNoise(text);
     if (!noise.isEmpty())
         return noise;
@@ -328,10 +372,14 @@ QString textReason(const QString &text)
     if (known * 2 < considered)
         return QStringLiteral("Ingilizce kelime az (%1/%2)").arg(known).arg(considered);
     return QString();
+#endif
 }
 
 QString submitReason(const QString &text)
 {
+#if OVIORA_ENABLE_RUST
+    return rs(oviora_subtitle_submit_reason(text.toUtf8().constData()));
+#else
     const QString base = textReason(text);
     if (!base.isEmpty())
         return base;
@@ -370,10 +418,23 @@ QString submitReason(const QString &text)
     if (considered == 0 || known * 4 < considered * 3)
         return QStringLiteral("Ingilizce kelime orani dusuk (%1/%2)").arg(known).arg(considered);
     return QString();
+#endif
 }
 
 QVector<bool> heightKeep(const QVector<int> &heights, const QVector<int> &letters)
 {
+#if OVIORA_ENABLE_RUST
+    // letters.value(i) reads 0 past its end: the same padding before the call
+    QVector<int> lettersPadded(heights.size(), 0);
+    for (qsizetype i = 0; i < heights.size() && i < letters.size(); i++)
+        lettersPadded[i] = letters.at(i);
+    QVector<uint8_t> flags(heights.size(), 1);
+    oviora_subtitle_height_keep(heights.constData(), lettersPadded.constData(), size_t(heights.size()), flags.data());
+    QVector<bool> keep(heights.size());
+    for (qsizetype i = 0; i < heights.size(); i++)
+        keep[i] = flags.at(i) != 0;
+    return keep;
+#else
     QVector<bool> keep(heights.size(), true);
     if (heights.size() < 2)
         return keep;
@@ -388,16 +449,21 @@ QVector<bool> heightKeep(const QVector<int> &heights, const QVector<int> &letter
         keep[i] = ratio >= 0.67 && ratio <= 1.5;
     }
     return keep;
+#endif
 }
 
 bool samePlace(const QRectF &a, int aLines, const QRectF &b, int bLines)
 {
+#if OVIORA_ENABLE_RUST
+    return oviora_subtitle_same_place(a.x(), a.y(), a.width(), a.height(), aLines, b.x(), b.y(), b.width(), b.height(), bLines) != 0;
+#else
     if (!a.isValid() || !b.isValid())
         return true;  // no position known: judged by the text alone
     const double ha = a.height() / qMax(1, aLines), hb = b.height() / qMax(1, bLines);
     const double ratio = ha > 0 && hb > 0 ? ha / hb : 1.0;
     return qAbs(a.center().x() - b.center().x()) <= 0.08 && qAbs(a.center().y() - b.center().y()) <= 0.06
         && ratio >= 0.67 && ratio <= 1.5;
+#endif
 }
 
 } // namespace oviora::subtitle

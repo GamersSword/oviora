@@ -1,0 +1,466 @@
+// Oviora's settings (qml/Oviora/OvioraSettings.qml): sections on the left, the section's title on the right, its page
+// below. Section ids: account (only when signed in), general, video, stream, audio, consoles, keys, controllers,
+// subtitle. Esc or the cross closes it; PageUp / PageDown move between the sections.
+import { Tema, Tr } from "theme.slint";
+import { ScrollLane } from "widgets.slint";
+import { Sahne, Rise } from "motion.slint";
+import { Modal, Presence } from "modal.slint";
+import { PadMapDialog } from "pad.slint";
+import { ProfileDialogs, Profil } from "profile.slint";
+import { Live } from "live.slint";
+import { Prefs } from "settings-bridge.slint";
+import { PillButton, CloseButton, InputField, Dropdown } from "settings-controls.slint";
+import { GeneralPage, VideoPage, StreamPage, AudioNetworkPage, ConsolesPage, KeysPage, ControllersPage, SubtitlePage,
+    AccountPage } from "settings-pages.slint";
+
+export { Prefs }
+
+export struct SectionData {
+    id: string,
+    title: string,
+    description: string,
+}
+
+component NavItem inherits Rectangle {
+    in property <string> text;
+    in property <bool> current;
+    callback clicked;
+    height: 40px;
+    border-radius: Tema.radius-control;
+    background: root.current ? Tema.surface2 : (ta.has-hover ? Tema.surface2.with-alpha(0.6) : transparent);
+    animate background { duration: Tema.d(Tema.fast); }
+    Text {
+        x: 16px;
+        height: parent.height;
+        vertical-alignment: center;
+        text: root.text;
+        font-size: Tema.body-size;
+        font-weight: root.current ? 500 : 400;
+        color: root.current ? Tema.text : Tema.muted;
+        animate color { duration: Tema.d(Tema.fast); }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component SettingsPage inherits Rectangle {
+    callback close();
+    in-out property <string> section: "general";
+    property <bool> picked;
+    // Menu order: id, title, one-line description
+    property <[SectionData]> with-account: [
+        { id: "account", title: Tr.t("Hesap"), description: Tr.t("Oviora hesabın, PSN bağlantın ve sürüm") },
+        { id: "general", title: Tr.t("Genel"), description: Tr.t("Bağlantı kesilince ve uyku modunda ne olacağı, yayın menüsü kısayolları") },
+        { id: "video", title: Tr.t("Görüntü"), description: Tr.t("Kod çözücü, pencere düzeni ve dikey eşitleme") },
+        { id: "stream", title: Tr.t("Yayın"), description: Tr.t("Çözünürlük, kare hızı, bit hızı ve kodlayıcı; ev ağı ve internet için ayrı") },
+        { id: "audio", title: Tr.t("Ses ve ağ"), description: Tr.t("Ses aygıtları, mikrofon ve Wi-Fi ayarları") },
+        { id: "consoles", title: Tr.t("Konsollar"), description: Tr.t("Bu bilgisayara kayıtlı ve gizlenmiş PS5'ler") },
+        { id: "keys", title: Tr.t("Tuşlar"), description: Tr.t("Klavyeyle oynarken tuş eşleşmeleri") },
+        { id: "controllers", title: Tr.t("Kumandalar"), description: Tr.t("Kumanda eşleşmeleri ve titreşim") },
+        { id: "subtitle", title: Tr.t("Altyazı"), description: Tr.t("Türkçe altyazı, çeviri ve yerel yapay zeka") },
+    ];
+    property <[SectionData]> without-account: [
+        { id: "general", title: Tr.t("Genel"), description: Tr.t("Bağlantı kesilince ve uyku modunda ne olacağı, yayın menüsü kısayolları") },
+        { id: "video", title: Tr.t("Görüntü"), description: Tr.t("Kod çözücü, pencere düzeni ve dikey eşitleme") },
+        { id: "stream", title: Tr.t("Yayın"), description: Tr.t("Çözünürlük, kare hızı, bit hızı ve kodlayıcı; ev ağı ve internet için ayrı") },
+        { id: "audio", title: Tr.t("Ses ve ağ"), description: Tr.t("Ses aygıtları, mikrofon ve Wi-Fi ayarları") },
+        { id: "consoles", title: Tr.t("Konsollar"), description: Tr.t("Bu bilgisayara kayıtlı ve gizlenmiş PS5'ler") },
+        { id: "keys", title: Tr.t("Tuşlar"), description: Tr.t("Klavyeyle oynarken tuş eşleşmeleri") },
+        { id: "controllers", title: Tr.t("Kumandalar"), description: Tr.t("Kumanda eşleşmeleri ve titreşim") },
+        { id: "subtitle", title: Tr.t("Altyazı"), description: Tr.t("Türkçe altyazı, çeviri ve yerel yapay zeka") },
+    ];
+    property <[string]> pad-button-names: [
+        Tr.t("Çarpı"), Tr.t("Daire"), Tr.t("Kare"), Tr.t("Üçgen"),
+        Tr.t("Yön sol"), Tr.t("Yön sağ"), Tr.t("Yön yukarı"), Tr.t("Yön aşağı"),
+        "L1", "R1", "L3", "R3", "Options", "Create",
+        Tr.t("Dokunmatik yüzey"), Tr.t("Ana menü düğmesi")
+    ];
+    property <bool> has-account: Live.signed-in || root.section == "account";
+    property <[SectionData]> sections: root.has-account ? root.with-account : root.without-account;
+    property <int> position: root.pos-of(root.section);
+    property <SectionData> current: root.sections[max(0, min(root.sections.length - 1, root.position))];
+
+    // The section's place in the menu shown now
+    pure function pos-of(id: string) -> int {
+        let i = id == "account" ? 0 : id == "general" ? 1 : id == "video" ? 2 : id == "stream" ? 3 : id == "audio" ? 4
+            : id == "consoles" ? 5 : id == "keys" ? 6 : id == "controllers" ? 7 : id == "subtitle" ? 8 : 1;
+        return root.has-account ? i : max(0, i - 1);
+    }
+    function step(by: int) {
+        root.picked = true;
+        root.section = root.sections[max(0, min(root.sections.length - 1, root.position + by))].id;
+    }
+    // Opens on the account once signed in, unless a section was picked already; focus for Esc and PageUp/Down
+    public function open() {
+        if !root.picked || (!Live.signed-in && root.section == "account") {
+            root.section = Live.signed-in ? "account" : "general";
+        }
+        Prefs.action("refresh-settings");
+        fs.focus();
+    }
+    // --section <id> (test runs); accepts older aliases (OvioraSettings.qml)
+    public function show-section(id: string) {
+        let wanted = id == "controller" ? "controllers" : id == "about" ? "account" : id;
+        root.picked = true;
+        root.section = wanted;
+    }
+    changed section => {
+        flick.content-y = 0;
+        Sahne.section = root.section;
+        if !Tema.reduced {
+            Sahne.section-at = Sahne.start();
+            Sahne.section-moving = true;
+        }
+    }
+    Timer {
+        interval: 700ms;
+        running: Sahne.section-moving;
+        triggered => {
+            if Sahne.now - Sahne.section-at >= 650ms {
+                Sahne.section-moving = false;
+            }
+        }
+    }
+
+    background: transparent;
+
+    fs := FocusScope {
+        key-pressed(e) => {
+            if e.text == Key.Escape {
+                if Prefs.confirm-open {
+                    Prefs.confirm-done(false);
+                    return accept;
+                }
+                if Prefs.report-open {
+                    if !Prefs.report-sending { Prefs.report-open = false; }
+                    return accept;
+                }
+                if Profil.crop-open {
+                    if !Profil.crop-busy { Profil.crop-open = false; }
+                    return accept;
+                }
+                if Profil.password-open {
+                    if !Profil.password-busy { Profil.password-open = false; }
+                    return accept;
+                }
+                if Prefs.delete-open {
+                    if !Prefs.delete-sending { Prefs.delete-open = false; }
+                    return accept;
+                }
+                if Prefs.pad-map-open {
+                    Prefs.pad-map-open = false;
+                    return accept;
+                }
+                root.close();
+                return accept;
+            }
+            if e.modifiers.control || e.modifiers.alt || e.modifiers.shift {
+                return reject;
+            }
+            if e.text == Key.PageUp {
+                root.step(-1);
+                return accept;
+            }
+            if e.text == Key.PageDown {
+                root.step(1);
+                return accept;
+            }
+            reject
+        }
+
+        // ── Left: the sections ──
+        Rise {
+            x: 0px;
+            y: 0px;
+            width: 280px;
+            height: parent.height;
+            page: "settings";
+            d: 0;
+            // a hairline parts them from the page
+            Rectangle {
+                x: parent.width - 1px;
+                width: 1px;
+                background: Tema.line;
+            }
+            Text {
+                x: 32px;
+                y: 32px;
+                text: Tr.t("Ayarlar");
+                font-family: Tema.display;
+                font-size: 20px;
+                font-weight: 600;
+                color: Tema.text;
+            }
+            VerticalLayout {
+                x: 16px;
+                y: 32px + 26px + 24px;
+                width: parent.width - 32px;
+                height: self.preferred-height;
+                spacing: 4px;
+                for s in root.sections: NavItem {
+                    text: s.title;
+                    current: s.id == root.current.id;
+                    clicked => {
+                        root.picked = true;
+                        root.section = s.id;
+                    }
+                }
+            }
+            hint := Text {
+                x: 32px;
+                width: parent.width - 64px;
+                y: parent.height - self.height - 32px;
+                text: Tr.t("Bölümler arasında PageUp ve PageDown, ayarlar arasında ok tuşlarıyla gezinebilirsin");
+                wrap: word-wrap;
+                font-size: Tema.small-size;
+                color: Tema.faint;
+            }
+        }
+
+        // ── Right: the section's title, what it is about, and a way out ──
+        Rise {
+            x: 280px + 40px;
+            y: 0px;
+            width: parent.width - self.x - 24px;
+            height: 108px;
+            page: "settings";
+            d: 1;
+            title := Text {
+                x: 0px;
+                y: 28px;
+                text: root.current.title;
+                font-family: Tema.display;
+                font-size: 32px;
+                font-weight: 600;
+                letter-spacing: -0.64px;
+                color: Tema.text;
+            }
+            Text {
+                x: 0px;
+                y: title.y + title.height + 4px;
+                width: parent.width - 44px - 16px;
+                text: root.current.description;
+                overflow: elide;
+                font-size: Tema.body-size;
+                color: Tema.muted;
+            }
+            CloseButton {
+                x: parent.width - self.width;
+                y: 24px;
+                clicked => { root.close(); }
+            }
+            Rectangle {
+                y: parent.height - 1px;
+                height: 1px;
+                background: Tema.line;
+            }
+        }
+
+        // ── The page ──
+        Rise {
+            x: 280px + 24px;
+            y: 108px;
+            width: parent.width - self.x - 12px;
+            height: parent.height - self.y;
+            page: "settings";
+            d: 2;
+            flick := Flickable {
+                width: parent.width - 16px;
+                content-height: column.preferred-height + 56px;
+                column := VerticalLayout {
+                    x: 24px;
+                    y: 28px;
+                    width: min(flick.width - 44px, root.section == "keys" ? 1180px : 1040px);
+                    height: self.preferred-height;
+                    if root.current.id == "account": AccountPage { }
+                    if root.current.id == "general": GeneralPage { }
+                    if root.current.id == "video": VideoPage { }
+                    if root.current.id == "stream": StreamPage { }
+                    if root.current.id == "audio": AudioNetworkPage { }
+                    if root.current.id == "consoles": ConsolesPage { }
+                    if root.current.id == "keys": KeysPage { with-shortcuts: true; refocus => { fs.focus(); } }
+                    if root.current.id == "controllers": ControllersPage { }
+                    if root.current.id == "subtitle": SubtitlePage { }
+                }
+            }
+            ScrollLane {
+                x: parent.width - self.width;
+                height: parent.height;
+                viewport-height: flick.content-height;
+                viewport-y: flick.content-y;
+            }
+        }
+    }
+
+    // ── Confirm (the old app's confirm dialog) ──
+    confirm-p := Presence { want: Prefs.confirm-open; }
+    if confirm-p.shown: confirm-dlg := Modal {
+        leaving: confirm-p.leaving;
+        Rectangle {
+            width: min(460px, root.width - 64px);
+            height: col.preferred-height;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2 + (1 - confirm-dlg.t) * 8px;
+            opacity: confirm-dlg.strength;
+            border-radius: Tema.radius-panel;
+            background: Tema.surface;
+            col := VerticalLayout {
+                padding: 24px;
+                spacing: 16px;
+                Text {
+                    text: Prefs.confirm-title;
+                    wrap: word-wrap;
+                    font-family: Tema.display;
+                    font-size: 20px;
+                    font-weight: 600;
+                    color: Tema.text;
+                }
+                Text {
+                    text: Prefs.confirm-text;
+                    wrap: word-wrap;
+                    font-size: Tema.body-size;
+                    color: Tema.muted;
+                }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 8px;
+                    PillButton { text: Tr.t("Vazgeç"); clicked => { Prefs.confirm-done(false); } }
+                    PillButton { kind: "primary"; text: Tr.t("Evet"); clicked => { Prefs.confirm-done(true); } }
+                }
+            }
+        }
+    }
+
+    // ── Sorun bildir (OvioraSettings.qml report popup) ──
+    report-p := Presence { want: Prefs.report-open; }
+    if report-p.shown: report-dlg := Modal {
+        leaving: report-p.leaving;
+        dismissed => { if !Prefs.report-sending { Prefs.report-open = false; } }
+        Rectangle {
+            width: min(520px, root.width - 64px);
+            height: rep-col.preferred-height;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2 + (1 - report-dlg.t) * 8px;
+            opacity: report-dlg.strength;
+            border-radius: Tema.radius-panel;
+            background: Tema.surface;
+            TouchArea { }
+            rep-col := VerticalLayout {
+                padding: 24px;
+                spacing: 12px;
+                Text {
+                    text: Tr.t("Sorun bildir");
+                    font-family: Tema.display;
+                    font-size: 20px;
+                    font-weight: 600;
+                    color: Tema.text;
+                }
+                Text {
+                    text: Tr.t("Ne oldu? Son oturum kayıtları da eklenir; şifre ve giriş bilgileri silinir.");
+                    wrap: word-wrap;
+                    font-size: Tema.small-size;
+                    color: Tema.muted;
+                }
+                Rectangle {
+                    height: 140px;
+                    border-radius: 8px;
+                    background: Tema.fill;
+                    border-width: rep-in.has-focus ? 1px : 0px;
+                    border-color: Tema.focus;
+                    rep-in := TextInput {
+                        x: 12px;
+                        y: 10px;
+                        width: parent.width - 24px;
+                        height: parent.height - 20px;
+                        single-line: false;
+                        wrap: word-wrap;
+                        font-size: Tema.body-size;
+                        color: Tema.text;
+                        enabled: !Prefs.report-sending;
+                        text <=> Prefs.report-text;
+                        selection-background-color: Tema.accent;
+                    }
+                }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 8px;
+                    PillButton { text: Tr.t("Vazgeç"); enabled: !Prefs.report-sending; clicked => { Prefs.report-open = false; } }
+                    PillButton {
+                        kind: "primary";
+                        enabled: !Prefs.report-sending;
+                        text: Prefs.report-sending ? Tr.t("Gönderiliyor…") : Tr.t("Gönder");
+                        clicked => { Prefs.report-send(Prefs.report-text); }
+                    }
+                }
+            }
+        }
+    }
+
+    ProfileDialogs { width: 100%; height: 100%; }
+
+    // ── Hesabı sil (OvioraSettings.qml deleteAccountPopup) ──
+    delete-p := Presence { want: Prefs.delete-open; }
+    if delete-p.shown: delete-dlg := Modal {
+        leaving: delete-p.leaving;
+        dismissed => { if !Prefs.delete-sending { Prefs.delete-open = false; } }
+        Rectangle {
+            width: min(460px, root.width - 64px);
+            height: del-col.preferred-height;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2 + (1 - delete-dlg.t) * 8px;
+            opacity: delete-dlg.strength;
+            border-radius: Tema.radius-panel;
+            background: Tema.surface;
+            TouchArea { }
+            del-col := VerticalLayout {
+                padding: 24px;
+                spacing: 16px;
+                Text {
+                    text: Tr.t("Hesabı sil");
+                    wrap: word-wrap;
+                    font-family: Tema.display;
+                    font-size: 20px;
+                    font-weight: 600;
+                    color: Tema.text;
+                }
+                Text {
+                    text: Tr.t("Onaylamak için Oviora hesap şifreni gir. Bu işlem geri alınamaz.");
+                    wrap: word-wrap;
+                    font-size: Tema.body-size;
+                    color: Tema.muted;
+                }
+                InputField {
+                    password: true;
+                    placeholder: Tr.t("Şifre");
+                    enabled: !Prefs.delete-sending;
+                    invalid: Prefs.delete-error != "";
+                    text <=> Prefs.delete-pass;
+                    accepted => { if Prefs.delete-pass != "" && !Prefs.delete-sending { Prefs.delete-submit(Prefs.delete-pass); } }
+                }
+                if Prefs.delete-error != "": Text {
+                    text: Prefs.delete-error;
+                    wrap: word-wrap;
+                    font-size: Tema.small-size;
+                    color: Tema.danger;
+                }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 8px;
+                    PillButton { text: Tr.t("Vazgeç"); enabled: !Prefs.delete-sending; clicked => { Prefs.delete-open = false; } }
+                    PillButton {
+                        kind: "danger";
+                        enabled: !Prefs.delete-sending && Prefs.delete-pass != "";
+                        text: Prefs.delete-sending ? Tr.t("Siliniyor…") : Tr.t("Hesabımı kalıcı olarak sil");
+                        clicked => { Prefs.delete-submit(Prefs.delete-pass); }
+                    }
+                }
+            }
+        }
+    }
+
+    // ── Tuş eşleme (PadMappingDialog.qml) ──
+    pad-p := Presence { want: Prefs.pad-map-open; }
+    if pad-p.shown: PadMapDialog { leaving: pad-p.leaving; names: root.pad-button-names; }
+}

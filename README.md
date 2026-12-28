@@ -273,6 +273,7 @@ This repository contains the source code for the Windows (64-bit) desktop client
 - Visual Studio 2022 Build Tools (MSVC C++20 toolset and Windows 10/11 SDK with `dxc.exe`)
 - CMake 3.24+ (Ninja recommended) and Python 3
 - Qt 6.8 (`Core`, `Gui`, `Qml`, `Quick`, `QuickControls2`, `Widgets`, `Network`, `Concurrent`, plus `CorePrivate` and `GuiPrivate`)
+- Rust (stable, MSVC toolchain) for the app itself (`crates/`), and `protoc`
 - vcpkg / local dependencies: FFmpeg (`avcodec`, `avformat`, `swresample`, `swscale`; plus `avfilter` for default `OVIORA_ENABLE_DEINTERLACE=ON`), OpenSSL (`Crypto`), zlib, Opus, `json-c`, `libevent`, `miniupnpc`, `pkg-config`, SDL3 (`3.4.14`)
 - Local SDKs: NVIDIA DLSS SDK 310.7 (`OVIORA_DLSS_SDK_ROOT`), NVIDIA Optical Flow SDK 5.0.7 (`OVIORA_NVOF_SDK_ROOT`)
 - Optional: `OVIORA_LIBASS_ROOT`, `OVIORA_XESS_ROOT` (XeSS 3.0.2), `OVIORA_FIDELITYFX_ROOT` / `OVIORA_FIDELITYFX2_ROOT` (FidelityFX 1.1.4 / 2.3.0), `OVIORA_CUDA_DRIVER_INCLUDE_DIR`
@@ -298,6 +299,15 @@ cmake --build build --target oviora_qml_ui
 ```
 
 The resulting executable is written to `build\Oviora.exe`.
+
+The released Windows app is the Rust application in `crates/oviora-app` with the video engine of this repository. Use the same configuration with
+
+```powershell
+  -DOVIORA_ENGINE_C_ABI=ON `
+  -DOVIORA_RUST_APP=ON
+```
+
+and build everything (`cmake --build build`); the executable is `build\oviora-rs.exe`, which the release ships as `Oviora.exe`.
 
 </details>
 

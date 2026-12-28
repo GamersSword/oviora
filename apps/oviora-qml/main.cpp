@@ -90,6 +90,9 @@
 #include "oviora/platform/SubtitleScreen.h"
 #include "oviora/ui/MenuBackdropStore.h"
 #include "oviora/remoteplay/ChiakiBackend.h"
+#if OVIORA_ENABLE_RUST
+#include "oviora_rs.h"
+#endif
 
 using namespace oviora;
 
@@ -862,6 +865,48 @@ static int runApplication(int argc, char** argv, QString& restartProgram, QStrin
         const int at = int(a.indexOf(QStringLiteral("--test-terms")));
         return oviora::subtitle::runTermsTest(at + 1 < a.size() ? a.at(at + 1) : QString());
     }
+#if OVIORA_ENABLE_RUST
+    // --test-rust: proves the Rust core is linked (logs its version and a call through the C ABI, then quits)
+    if (QCoreApplication::arguments().contains(QStringLiteral("--test-rust"))) {
+        const int sum = oviora_rs_add(40, 2);
+        oviora::log::info("rust", std::format("version={} add(40,2)={}", oviora_rs_version(), sum));
+        bool ok = sum == 42;
+        // End-to-end message encryption through the C ABI the messages use: a round trip and a changed byte
+        uint8_t aPriv[32], aPub[32], bPriv[32], bPub[32], eph[32], nonce[12];
+        const char plain[] = "Oviora Rust e2e";
+        uint8_t ct[sizeof plain + 16], back[sizeof plain];
+        ok = ok && oviora_e2e_keygen(aPriv, aPub) == 0 && oviora_e2e_keygen(bPriv, bPub) == 0
+            && oviora_e2e_encrypt(aPriv, bPub, nullptr, 0, reinterpret_cast<const uint8_t*>(plain), sizeof plain, eph, nonce, ct) == 0
+            && oviora_e2e_decrypt(bPriv, aPub, eph, nonce, nullptr, 0, ct, sizeof ct, back) == 0
+            && std::memcmp(back, plain, sizeof plain) == 0;
+        ct[3] ^= 1;
+        const bool tamperRefused = oviora_e2e_decrypt(bPriv, aPub, eph, nonce, nullptr, 0, ct, sizeof ct, back) == 17;
+        oviora::log::info("rust", std::format("e2e round trip ok={} tamper refused={}", ok, tamperRefused));
+        ok = ok && tamperRefused;
+        // --test-rust <manifest> <signature, base64> <publisher key, base64>: the update signature check, real and changed
+        const QStringList a = QCoreApplication::arguments();
+        if (const qsizetype at = a.indexOf(QStringLiteral("--test-rust")); at + 3 < a.size()) {
+            QFile mf(a.at(at + 1)), sf(a.at(at + 2));
+            if (mf.open(QIODevice::ReadOnly) && sf.open(QIODevice::ReadOnly)) {
+                QByteArray manifest = mf.readAll();
+                const QByteArray sig = QByteArray::fromBase64(sf.readAll().trimmed());
+                // The same call OvioraServer::verifySignatureWith makes in a Rust build
+                const QByteArray pub = QByteArray::fromBase64(a.at(at + 3).toLatin1());
+                const auto verify = [&] {
+                    return oviora_ed25519_verify(reinterpret_cast<const uint8_t*>(pub.constData()), size_t(pub.size()),
+                        reinterpret_cast<const uint8_t*>(manifest.constData()), size_t(manifest.size()),
+                        reinterpret_cast<const uint8_t*>(sig.constData()), size_t(sig.size())) == 1;
+                };
+                const bool good = verify();
+                manifest[manifest.size() / 2] = char(manifest.at(manifest.size() / 2) ^ 1);
+                const bool bad = verify();
+                oviora::log::info("rust", std::format("update signature valid={} changed accepted={}", good, bad));
+                ok = ok && good && !bad;
+            }
+        }
+        return ok ? 0 : 1;
+    }
+#endif
     // --test-discord: a sample Discord activity for ~8 s, then cleared (0 = done, 2 = Discord not running)
     if (QCoreApplication::arguments().contains(QStringLiteral("--test-discord"))) return DiscordPresence::runTest();
 

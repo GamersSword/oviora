@@ -1,0 +1,45 @@
+// The profile picture and the password (src/profile.rs). In a file of its own: widgets.slint's Avatar asks it for
+// pictures, and the windows in profile.slint use widgets.slint.
+export global Profil {
+    // Grows with every picture that came or went: the badges ask again
+    in property <int> rev;
+    // A person's round picture, `size` logical px wide; empty: none, initials instead (streamer mode too)
+    pure callback picture-of(rev: int, who: string, size: float) -> image;
+
+    // The server knows profile pictures; without it the row is not there
+    in property <bool> supported;
+    // Whether there is a picture, whether it is PSN's, and whether PSN could give one
+    in property <bool> has-picture;
+    in property <bool> from-psn;
+    in property <bool> psn-possible;
+    in property <bool> busy;
+    // What went wrong last ("" nothing)
+    in property <string> problem;
+    callback choose();
+    callback use-psn();
+    callback remove();
+
+    // Cutting the square out of the chosen picture
+    in-out property <bool> crop-open;
+    // The square as it is now, with its corners darker; drawn by Rust
+    in property <image> crop-picture;
+    in property <float> crop-zoom: 1;
+    in property <bool> crop-busy;
+    in property <string> crop-problem;
+    // Dragged by so much of the square's side (0..1), and the zoom 1..5
+    callback crop-moved(dx: float, dy: float);
+    callback crop-zoomed(zoom: float);
+    callback crop-save();
+
+    // A new password
+    in-out property <bool> password-open;
+    in-out property <string> password-old;
+    in-out property <string> password-new;
+    in-out property <string> password-again;
+    in property <bool> password-busy;
+    in property <string> password-problem;
+    // Which field is meant: 1 the old one, 2 the new one, 3 the repeated one
+    in property <int> password-field;
+    callback open-password();
+    callback password-save();
+}

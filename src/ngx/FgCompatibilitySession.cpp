@@ -23,7 +23,14 @@
 
 namespace oviora::ngx {
 namespace {
-std::mutex sessionMutex;
+// Not a std::mutex: a session made on a preparing thread ends on the engine's
+struct SessionGate {
+    std::atomic<bool> taken{false};
+    bool try_lock(){return !taken.exchange(true,std::memory_order_acquire);}
+    void lock(){while(!try_lock())Sleep(1);}
+    void unlock(){taken.store(false,std::memory_order_release);}
+};
+SessionGate sessionMutex;
 std::atomic<uint64_t> generation{0};
 std::atomic<bool> poisoned{false};
 bool env(const wchar_t* name) { return GetEnvironmentVariableW(name,nullptr,0)>0; }
@@ -56,7 +63,7 @@ NVSDK_NGX_Result requirementsCall(IDXGIAdapter* adapter,const NVSDK_NGX_FeatureD
 }
 }
 struct FgCompatibilitySession::Impl {
-    std::unique_lock<std::mutex> lock{sessionMutex,std::defer_lock};
+    std::unique_lock<SessionGate> lock{sessionMutex,std::defer_lock};
     HMODULE provider=nullptr, driver=nullptr;
     Microsoft::WRL::ComPtr<ID3D12Device> device;
     std::vector<Microsoft::WRL::ComPtr<ID3D12Resource>> resources;
@@ -257,7 +264,8 @@ bool FgCompatibilitySession::bindResources(std::span<ID3D12Resource* const> real
 }
 bool FgCompatibilitySession::beginInitialization(){
     auto& s=*impl_;
-    if(!s.ready||!s.allocated||s.initializing||s.initialized||s.createAttempted||s.fatal)return false;
+    // The transfusion profile on Ada has no driver gates: its core may start before a graph has its textures
+    if(!s.ready||(!s.allocated&&!(s.transfusion&&!s.ampere))||s.initializing||s.initialized||s.createAttempted||s.fatal)return false;
     // NGX caches provider initialization failures before the capability query.
     // Upstream BeginStartup covers this call as well as GetCapabilityParameters.
     if(s.driverGates&&!s.metadata.set(true)){s.fatal=true;return false;}
@@ -274,6 +282,14 @@ bool FgCompatibilitySession::endInitialization(bool success){
     log::info("fg-compat",std::format("Init completed generation={} success={} metadataRestored={}",s.serial,success,restored));
     return !s.fatal;
 }
+bool FgCompatibilitySession::rearm(){
+    auto& s=*impl_;
+    if(!s.ready||!s.initialized||s.initializing||s.fatal||s.driverGates||!s.programs())return false;
+    releaseResources();
+    s.startup=s.createAttempted=false;
+    return true;
+}
+void FgCompatibilitySession::releaseResources(){impl_->resources.clear();impl_->allocated=false;}
 bool FgCompatibilitySession::beginCapabilities(){
     auto& s=*impl_;if(!s.ready||!s.allocated||!s.initialized||s.initializing||s.createAttempted||s.fatal)return false;
     if(s.driverGates&&!s.metadata.set(true)){s.fatal=true;return false;}return true;

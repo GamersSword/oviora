@@ -1,0 +1,22 @@
+[package]
+name = "oviora-input"
+description = "Windows SDL3 gamepad input, DualSense feedback/haptics, device selection, and session state conversion for Oviora"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[features]
+default = ["sdl"]
+# Enables the Windows SDL3 static gamepad/haptics backend. Ignored on non-Windows targets (e.g. Android),
+# where only the SDL-free protocol conversion, feedback translation, and device selection logic is built.
+sdl = []
+
+[dependencies]
+oviora-proto = { path = "../oviora-proto" }
+oviora-remoteplay = { path = "../oviora-remoteplay" }
+oviora-rp = { path = "../oviora-rp", default-features = false }
+
+[[example]]
+name = "kumanda-probe"
+path = "examples/kumanda-probe.rs"

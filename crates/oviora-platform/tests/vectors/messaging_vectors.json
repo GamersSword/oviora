@@ -1,0 +1,11 @@
+{
+    "aad_sample": "oviora-msg-v1|ali|ayse|0011223344556677",
+    "pk_a1_b64": "qhERERERERERERERERERERERERERERERERERERERERE=",
+    "pk_a2_b64": "ECIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI=",
+    "pk_b1_b64": "VTMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM=",
+    "pk_b2_b64": "/kREREREREREREREREREREREREREREREREREREREREQ=",
+    "plaintext_body_sample": "{\"at\":1795103023456,\"t\":\"Merhaba PS5!\"}",
+    "safety_code_ab": "24645 35260 56863 45029 26178 54304 49601 43814 52383 61037 61222 29711",
+    "safety_code_ba": "24645 35260 56863 45029 26178 54304 49601 43814 52383 61037 61222 29711",
+    "source": "Qt 6.8.3 (QCryptographicHash, QJsonDocument)"
+}

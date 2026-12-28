@@ -3,12 +3,15 @@
 #include "oviora/gfx/D3D12DeviceContext.h"
 #include "oviora/gfx/CommandSlotRing.h"
 #include "oviora/ngx/FgCompatibilitySession.h"
+#include "oviora/ngx/NgxCoreCache.h"
 #include "oviora/FileIdentity.h"
 #include "oviora/RuntimePaths.h"
 #include "oviora/Log.h"
 #include <algorithm>
 #include <cstdlib>
 #include <format>
+#include <fstream>
+#include <map>
 #include <mutex>
 #include <set>
 #include <type_traits>
@@ -21,6 +24,35 @@ namespace {
 std::wstring executable;
 std::mutex cacheMutex;
 std::set<std::wstring> passed;
+std::map<std::wstring,ULONGLONG> failed; // key -> when; the same setup is not tried again at once
+// Setups proven in an earlier run of this very program file: driver, adapter, provider DLL and shape in the key
+std::string provenStamp(){
+    std::error_code e;const auto size=std::filesystem::file_size(executable,e);
+    const auto time=std::filesystem::last_write_time(executable,e).time_since_epoch().count();
+    return std::format("program {} {}",size,time);
+}
+std::filesystem::path provenPath(){return runtime::localDataDirectory()/L"cache"/L"fg-proven.txt";}
+std::string narrow(const std::wstring& s){std::string o;for(const wchar_t c:s)o+=c<128?char(c):'?';return o;}
+bool provenBefore(const std::string& key){
+    std::ifstream in(provenPath());std::string line;
+    if(!std::getline(in,line)||line!=provenStamp())return false;
+    while(std::getline(in,line))if(line==key)return true;
+    return false;
+}
+// Some setup of this adapter and driver was proven: its NGX start is safe in this process
+bool adapterProven(const std::string& prefix){
+    std::ifstream in(provenPath());std::string line;
+    if(!std::getline(in,line)||line!=provenStamp())return false;
+    while(std::getline(in,line))if(line.starts_with(prefix))return true;
+    return false;
+}
+void rememberProven(const std::string& key){
+    std::error_code e;std::filesystem::create_directories(provenPath().parent_path(),e);
+    std::string line;const bool same=[&]{std::ifstream in(provenPath());return std::getline(in,line)&&line==provenStamp();}();
+    std::ofstream out(provenPath(),same?std::ios::app:std::ios::trunc);
+    if(!same)out<<provenStamp()<<'\n';
+    out<<key<<'\n';
+}
 constexpr DWORD signature=0x56464732;
 struct Shared {
     DWORD magic=signature,bytes=sizeof(Shared);
@@ -57,11 +89,31 @@ bool checkFgCompatibility(const pipeline::EnhanceGraphDesc& desc,const gfx::D3D1
     if(executable.empty()){
         log::warn("fg-probe","diagnostic host has no child entry; external test timeout required");return true;
     }
+    // One look at the DLL per run while the file stays the same (hash and signature take up to half a second)
+    static std::mutex identityMutex;static std::map<std::wstring,std::pair<std::pair<uint64_t,int64_t>,FileIdentity>> identities;
     FileIdentity identity;IdentityError error;
-    if(!computeFileIdentity((std::filesystem::path(desc.runtimeAbsPath)/L"nvngx_dlssg.dll").wstring(),identity,error))return false;
+    {
+        std::lock_guard lock(identityMutex);
+        const auto dll=std::filesystem::path(desc.runtimeAbsPath)/L"nvngx_dlssg.dll";std::error_code e;
+        const std::pair<uint64_t,int64_t> mark{std::filesystem::file_size(dll,e),std::filesystem::last_write_time(dll,e).time_since_epoch().count()};
+        const auto known=identities.find(dll.wstring());
+        if(!e&&known!=identities.end()&&known->second.first==mark)identity=known->second.second;
+        else{
+            if(!computeFileIdentity(dll.wstring(),identity,error))return false;
+            if(!e)identities[dll.wstring()]={mark,identity};
+        }
+    }
     const auto key=std::format(L"{}:{}:{}:{}:{}:{}:{}:{}",ctx.adapter().luid,ctx.adapter().deviceId,ctx.adapter().driverVersion,
         std::wstring(identity.sha256Upper.begin(),identity.sha256Upper.end()),desc.workWidth,desc.workHeight,desc.fgMultiplier,desc.hdrOutput);
-    {std::lock_guard lock(cacheMutex);if(passed.contains(key))return !cancel;}
+    // The adapter's LUID changes with every start of Windows: the kept key has none
+    const auto kept=narrow(std::format(L"{}:{}:{}:{}:{}:{}:{}",ctx.adapter().deviceId,ctx.adapter().driverVersion,
+        std::wstring(identity.sha256Upper.begin(),identity.sha256Upper.end()),desc.workWidth,desc.workHeight,desc.fgMultiplier,desc.hdrOutput));
+    {
+        std::lock_guard lock(cacheMutex);if(passed.contains(key))return !cancel;
+        const auto bad=failed.find(key);
+        if(bad!=failed.end()&&GetTickCount64()-bad->second<30000){log::warn("fg-probe","this setup failed moments ago; not tried again yet");return false;}
+        if(provenBefore(kept)){log::info("fg-probe","setup proven in an earlier run");passed.insert(key);return !cancel;}
+    }
     if(cancel||desc.runtimeAbsPath.size()>=32768)return false;
     SECURITY_ATTRIBUTES security{sizeof(security),nullptr,TRUE};
     Handle mapping{CreateFileMappingW(INVALID_HANDLE_VALUE,&security,PAGE_READWRITE,0,sizeof(Shared),nullptr)};
@@ -101,7 +153,41 @@ bool checkFgCompatibility(const pipeline::EnhanceGraphDesc& desc,const gfx::D3D1
     const LONG stage=InterlockedCompareExchange(&s.stage,0,0),generated=InterlockedCompareExchange(&s.generated,0,0);
     const bool ok=code==0&&stage==4&&generated==LONG(2*(s.multiplier-1));
     log::info("fg-probe",std::format("finished pid={} exit={} stage={} generated={} passed={} log={}",info.dwProcessId,code,stage,generated,ok,logPath(info.dwProcessId).string()));
-    if(ok){std::lock_guard lock(cacheMutex);passed.insert(key);}return ok&&!cancel;
+    {std::lock_guard lock(cacheMutex);if(ok){passed.insert(key);rememberProven(kept);}else failed[key]=GetTickCount64();}
+    return ok&&!cancel;
+}
+FgPreparation::~FgPreparation(){cancel_=true;if(worker_.joinable())worker_.join();}
+void FgPreparation::warm(const EnhancementSettings& settings,const gfx::D3D12DeviceContext& ctx,const std::wstring& runtimeDirectory){
+    const auto& adapter=ctx.adapter();auto plain=settings;
+    if(!done_||worker_.joinable()||!ngx::NgxStart::requested(adapter.vendorId,adapter.deviceId)||!disableFailedBackend(plain,FailedBackend::NgxCore))return;
+    if(settings.multiplier>1&&settings.frameGenerationBackend==FrameGenerationBackend::Dlss&&
+       !adapterProven(narrow(std::format(L"{}:{}:",adapter.deviceId,adapter.driverVersion))))return; // ready() proves it first
+    done_=false;
+    worker_=std::thread([this,&ctx,runtimeDirectory]{
+        start_=ngx::NgxStart::make(ctx.device(),ctx.adapter().vendorId,ctx.adapter().deviceId,runtimeDirectory);
+        done_=true;
+    });
+}
+bool FgPreparation::ready(uint64_t revision,const std::function<pipeline::EnhanceGraphDesc()>& describe,const gfx::D3D12DeviceContext& ctx,ngx::NgxCoreCache& cache){
+    if(done_&&start_)cache.adopt(std::move(start_));
+    if(revision_==revision)return done_;
+    auto desc=describe();
+    const auto& adapter=ctx.adapter();
+    const bool prove=desc.enableFg&&!desc.noFeatures&&!desc.noNgx&&desc.frameGenerationBackend==FrameGenerationBackend::Dlss&&
+        !executable.empty()&&ngx::FgCompatibilitySession::requested(adapter.vendorId,adapter.deviceId);
+    // Without a start no graph uses NGX on these adapters: there is nothing to end first
+    const bool start=pipeline::EnhanceGraph::mayNeedNgxCore(desc)&&ngx::NgxStart::requested(adapter.vendorId,adapter.deviceId)&&!cache.hasStart();
+    if(!prove&&!start)return true;
+    if(!done_)return false; // the last one is still at work
+    if(worker_.joinable())worker_.join();
+    revision_=revision;done_=false;
+    worker_=std::thread([this,desc=std::move(desc),&ctx,prove,start]{
+        // Its verdict is kept; the graph's own preflight reads it
+        const bool proven=!prove||checkFgCompatibility(desc,ctx,cancel_);
+        if(proven&&start&&!cancel_)start_=ngx::NgxStart::make(ctx.device(),ctx.adapter().vendorId,ctx.adapter().deviceId,desc.runtimeAbsPath);
+        done_=true;
+    });
+    return false;
 }
 int runFgCompatibilityProbe(HANDLE inherited){
     Handle mapping{inherited};View view{static_cast<Shared*>(MapViewOfFile(mapping.value,FILE_MAP_ALL_ACCESS,0,0,sizeof(Shared)))};

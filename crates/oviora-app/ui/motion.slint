@@ -1,0 +1,164 @@
+// Hareket: the page entrances of the Qt app (Main.qml leaveAnim/showTimer, VRise.qml, VPage.enter()) for Slint's
+// software renderer, which draws opacity and position but no scale or rotation.
+//
+// A page coming in: app.slint calls Sahne.enter("home" | "settings" | ...) 150 ms after the old page started to
+// sink; every Rise on that page then plays once: opacity 0 -> 1 and 8 px up, `d` x 40 ms later than the first
+// (VRise: d capped at 5, 240 ms, the design's ease-out). Nothing redraws once the entrance is over: `moving` turns
+// off after the longest entrance, so animation-tick() is only read while something moves.
+import { Tema } from "theme.slint";
+
+export global Sahne {
+    // The clock the timed motions read, taken from clock() by app.slint's timer. animation-tick() read in a
+    // callback (the starts) stays where the last animation left it, so an entrance taken from it never moved.
+    in-out property <duration> now;
+    // It runs until here only: every motion starts with start(), none is longer than a second
+    in-out property <duration> until;
+    // Real time (main.rs)
+    callback clock() -> duration;
+    clock => { return root.now; }
+    public function start() -> duration {
+        root.now = root.clock();
+        root.until = root.now + 1200ms;
+        return root.now;
+    }
+    // The page whose items rise now, and when it started (animation-tick time)
+    in-out property <string> page;
+    in-out property <duration> at;
+    in-out property <bool> moving;
+    // A settings section switch: its cards come in one after another (VRise.Stagger, 220 ms, i x 40 ms, 8 px)
+    in-out property <string> section;
+    in-out property <duration> section-at;
+    in-out property <bool> section-moving;
+
+    // The design's ease-out (cubic-bezier(.2,.8,.2,1)), close enough as a cubic
+    public pure function ease(x: float) -> float {
+        return 1 - (1 - x) * (1 - x) * (1 - x);
+    }
+    // 0..1 for an item of `page` with delay step `d`; 1 when nothing moves
+    public pure function rise(page: string, d: int) -> float {
+        if !root.moving || page != root.page || Tema.reduced {
+            return 1;
+        }
+        return root.ease(clamp((root.now - root.at - min(d, 5) * 40ms) / 240ms, 0, 1));
+    }
+    // The same for a card of a settings section, `i` its place from the top
+    public pure function stagger(i: int) -> float {
+        if !root.section-moving || Tema.reduced {
+            return 1;
+        }
+        return root.ease(clamp((root.now - root.section-at - min(i, 8) * 40ms) / 220ms, 0, 1));
+    }
+}
+
+// An item that rises in with its page: put the content inside, give the page and the step.
+// The box keeps its place in the layout; only what is inside moves.
+export component Rise inherits Rectangle {
+    in property <string> page;
+    in property <int> d;
+    property <float> t: Sahne.rise(root.page, root.d);
+    inner := Rectangle {
+        y: (1 - root.t) * 8px;
+        width: root.width;
+        height: root.height;
+        opacity: root.t;
+        @children
+    }
+}
+
+// Bağlantıyı kes (Main.qml blackHole): the last picture of the game glides into a point at the centre while the dark
+// closes in and a ring wakes around it; the session ends under the last of the fall, then the dark lifts off the
+// home, whose items rise in. src/stream_page.rs gives the picture and ends the session.
+export global Delik {
+    in-out property <bool> shown;
+    in-out property <image> picture;
+    in-out property <duration> begun;
+    in-out property <bool> ended;
+    // 0..1: the fall, and the dark lifting off the home
+    in-out property <float> t;
+    in-out property <float> lift;
+    callback end-session();
+    public function begin(picture: image) {
+        root.picture = picture;
+        root.t = 0;
+        root.lift = 0;
+        root.ended = false;
+        root.begun = Sahne.clock();
+        root.shown = true;
+    }
+}
+
+export component LeavingEffect inherits Rectangle {
+    // The home is there: the dark may lift
+    in property <bool> home-ready;
+    callback lifting();
+    property <duration> lift-at;
+    property <bool> lifts;
+    property <float> e: Delik.t < 0.5 ? 4 * pow(Delik.t, 3) : 1 - pow(2 - 2 * Delik.t, 3) / 2;
+    property <float> size: max(0.001, 1 - 0.985 * root.e);
+    property <float> ring: Delik.t < 0.45 ? 0 : Delik.t < 0.8 ? (Delik.t - 0.45) / 0.35 : max(0, 1 - (Delik.t - 0.8) / 0.2);
+    Timer {
+        interval: 8ms;
+        running: Delik.shown;
+        triggered => {
+            if !root.lifts {
+                Delik.t = min(1, (Sahne.clock() - Delik.begun) / 950ms);
+                if Delik.t >= 0.75 && !Delik.ended {
+                    Delik.ended = true;
+                    Delik.end-session();
+                }
+                // Once the home is really there, or after 3 s
+                if Delik.t >= 1 && (root.home-ready || Sahne.clock() - Delik.begun > 4s) {
+                    root.lifts = true;
+                    root.lift-at = Sahne.clock();
+                    root.lifting();
+                }
+            } else {
+                Delik.lift = Sahne.ease(min(1, (Sahne.clock() - root.lift-at) / 520ms));
+                if Delik.lift >= 1 {
+                    root.lifts = false;
+                    Delik.shown = false;
+                }
+            }
+        }
+    }
+    TouchArea { }
+    Rectangle {
+        background: Tema.bg;
+        opacity: min(1, Delik.t * 1.6) * (1 - Delik.lift);
+    }
+    if Delik.t < 1: Rectangle {
+        width: root.width * root.size;
+        height: root.height * root.size;
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        opacity: Delik.t < 0.7 ? 1 : max(0, 1 - (Delik.t - 0.7) / 0.3);
+        property <length> edge: min(self.width, self.height) * 0.16;
+        Image { width: 100%; height: 100%; source: Delik.picture; image-fit: fill; }
+        // Its edges melt into the dark, and it darkens as it goes
+        Rectangle { y: 0px; height: parent.edge; background: @linear-gradient(180deg, #000000 0%, #00000000 100%); }
+        Rectangle { y: parent.height - self.height; height: parent.edge; background: @linear-gradient(0deg, #000000 0%, #00000000 100%); }
+        Rectangle { x: 0px; width: parent.edge; background: @linear-gradient(90deg, #000000 0%, #00000000 100%); }
+        Rectangle { x: parent.width - self.width; width: parent.edge; background: @linear-gradient(270deg, #000000 0%, #00000000 100%); }
+        Rectangle { background: #000000.with-alpha(0.55 * root.e); }
+    }
+    if root.ring > 0: Rectangle {
+        width: max(14px, root.height * root.size * 0.36);
+        height: self.width;
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        border-radius: self.width / 2;
+        background: #05040a;
+        border-width: (3 + 5 * root.ring) * 1px;
+        border-color: #a896ff.with-alpha(0.25 + 0.6 * root.ring);
+        opacity: root.ring * (1 - Delik.lift);
+        Rectangle {
+            width: parent.width + 26px * root.ring;
+            height: self.width;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            border-radius: self.width / 2;
+            border-width: 1px;
+            border-color: #ffae2f.with-alpha(0.35 * root.ring);
+        }
+    }
+}

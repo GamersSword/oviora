@@ -855,7 +855,7 @@ bool EnhanceGraph::initialize(const EnhanceGraphDesc& desc)
 
     initialized_ = true;
     failedBackend_=engine::FailedBackend::None;
-    if(coreCache_)coreCache_->publish(coreHost_);
+    if(coreCache_&&!ngxStart_)coreCache_->publish(coreHost_);
     oviora::log::info("graph", std::format("initialized src={}x{} work={}x{} sr={} nr={} fg={} nvof={}",
         srcW_, srcH_, workW_, workH_, srEnabled_ ? 1 : 0, nrEnabled_ ? 1 : 0,
         fgEnabled_ ? 1 : 0, (nvof_ && nvof_->initialized()) ? 1 : 0));
@@ -1490,6 +1490,15 @@ bool EnhanceGraph::initVfg()
     return true;
 }
 
+bool EnhanceGraph::mayNeedNgxCore(const EnhanceGraphDesc& d)
+{
+    if(d.noNgx||d.noFeatures||d.stillImage)return false;
+    return (d.enableNr&&d.nrRuntime!=engine::NrRuntime::LmxxfAmd)||
+        (d.enableFg&&d.frameGenerationBackend==engine::FrameGenerationBackend::Dlss)||d.convertVideoHdr()||
+        (d.enableSr&&(d.finalSrQuality()==0||d.firstSrRuns(0)||ngxVideoSrPass(d)))||
+        std::any_of(d.antiAlias.begin(),d.antiAlias.end(),[](const auto& a){return a.enabled&&a.usesDlaa();});
+}
+
 bool EnhanceGraph::initNgxFeatures()
 {
     const bool anr=fgEnabled_&&desc_.frameGenerationBackend==engine::FrameGenerationBackend::Anr;
@@ -1513,7 +1522,8 @@ bool EnhanceGraph::initNgxFeatures()
             dlssgLiteState_==1?"active":dlssgLiteState_==2?"runtime missing":"GPU keeps the default runtime",
             utf8Of(dlssgDirectory_)));
     }
-    if(coreCache_){
+    const bool sharedStart=coreCache_&&dlssgDirectory_.empty()&&ngx::NgxStart::requested(context_.adapter().vendorId,context_.adapter().deviceId);
+    if(coreCache_&&!sharedStart){
         ngx::NgxCoreCache::Key key;
         key.device=context_.device();key.dlssgDirectory=dlssgDirectory_;
         key.runtimeDirectory=std::filesystem::absolute(desc_.runtimeAbsPath).lexically_normal().wstring();
@@ -1540,23 +1550,8 @@ bool EnhanceGraph::initNgxFeatures()
     }
     if(needNgxCore){
     // Read the local NGX identity (same loader contract as the probes).
-    std::ifstream ids(std::wstring(desc_.runtimeAbsPath) + L"\\..\\config\\ngx-local.json",
-        std::ios::binary);
-    std::string idText((std::istreambuf_iterator<char>(ids)), std::istreambuf_iterator<char>());
     std::string projectId, engineVersion;
-    {
-        auto scan = [&idText](const char* key) {
-            const std::string needle = std::string("\"") + key + "\"";
-            size_t p = idText.find(needle);
-            if (p == std::string::npos) return std::string();
-            p = idText.find('"', idText.find(':', p + needle.size()));
-            if (p == std::string::npos) return std::string();
-            return idText.substr(p + 1, idText.find('"', p + 1) - p - 1);
-        };
-        projectId = scan("ngxProjectId");
-        engineVersion = scan("engineVersion");
-    }
-    if (projectId.empty()) {
+    if (!ngx::readNgxIdentity(desc_.runtimeAbsPath, projectId, engineVersion)) {
         oviora::log::error("graph", "ngx-local.json missing");
         return false;
     }
@@ -1568,10 +1563,28 @@ bool EnhanceGraph::initNgxFeatures()
         log::error("graph","compatibility rollback was not verified; restart required before NGX initialization");
         return false;
     }
-    if (fgEnabled_ && desc_.frameGenerationBackend==engine::FrameGenerationBackend::Dlss &&
+    if(sharedStart){
+        // Made beside the running picture (FgPreparation) or, for a stream's first graph, here
+        const int nr=nrEnabled_&&!lmxxfNr_?int(engine::currentNrRuntime(desc_.nrRuntime)):-1;
+        ngxStart_=coreCache_->start(context_.device(),desc_.runtimeAbsPath,nr);
+        if(!ngxStart_&&!coreCache_->hasStart()){
+            coreCache_->adopt(ngx::NgxStart::make(context_.device(),context_.adapter().vendorId,context_.adapter().deviceId,desc_.runtimeAbsPath));
+            ngxStart_=coreCache_->start(context_.device(),desc_.runtimeAbsPath,nr);
+        }
+    }
+    std::array<ID3D12Resource*,2> fgReal={videoFrame_[0].Get(),videoFrame_[1].Get()};
+    std::array<ID3D12Resource*,10> fgGenerated{};
+    for(size_t i=0;i<fgGenerated.size();++i)fgGenerated[i]=genFrame_[i].Get();
+    if (ngxStart_) {
+        if (fgEnabled_ && desc_.frameGenerationBackend==engine::FrameGenerationBackend::Dlss) {
+            failedBackend_=engine::FailedBackend::Fg;
+            fgCompatibility_=ngxStart_->session;
+            if(!fgCompatibility_->rearm()||!fgCompatibility_->bindResources(fgReal,fgGenerated))return false;
+        }
+    } else if (fgEnabled_ && desc_.frameGenerationBackend==engine::FrameGenerationBackend::Dlss &&
         ngx::FgCompatibilitySession::requested(context_.adapter().vendorId,context_.adapter().deviceId)) {
         failedBackend_=engine::FailedBackend::Fg;
-        fgCompatibility_=std::make_unique<ngx::FgCompatibilitySession>();
+        fgCompatibility_=std::make_shared<ngx::FgCompatibilitySession>();
         if(!fgCompatibility_->open(context_.device(),context_.adapter().vendorId,context_.adapter().deviceId,desc_.runtimeAbsPath))return false;
         // The 310.9.1 provider was patched by DlssgTransfusion inside open();
         // the audited-310.7 unlocks only apply to the 310.7 provider.
@@ -1581,14 +1594,11 @@ bool EnhanceGraph::initNgxFeatures()
         applyAmpereMfgUnlock();
         }
         if(!fgCompatibility_->prepareDriver(desc_.runtimeAbsPath,projectId.c_str(),engineVersion.c_str()))return false;
-        std::array<ID3D12Resource*,2> real={videoFrame_[0].Get(),videoFrame_[1].Get()};
-        std::array<ID3D12Resource*,10> generated{};
-        for(size_t i=0;i<generated.size();++i)generated[i]=genFrame_[i].Get();
-        if(!fgCompatibility_->bindResources(real,generated))return false;
+        if(!fgCompatibility_->bindResources(fgReal,fgGenerated))return false;
     }
 
     failedBackend_=engine::FailedBackend::NgxCore;
-    coreHost_ = coreCache_?coreCache_->borrow():nullptr;
+    coreHost_ = ngxStart_?ngxStart_->core:coreCache_?coreCache_->borrow():nullptr;
     Status st = Status::Ok;
     if(!coreHost_){
     coreHost_ = std::make_shared<ngx::NgxCoreHost>();
@@ -4389,6 +4399,14 @@ void EnhanceGraph::shutdown()
         nrAdapter_->restoreCallerCompatibility();
         nrAdapter_->unload();
     }
+    if(ngxStart_){
+        const bool keep=initialized_&&featuresReleased&&coreHost_&&coreHost_->healthy()&&failedBackend_==engine::FailedBackend::None&&
+            SUCCEEDED(context_.device()->GetDeviceRemovedReason())&&coreHost_->liveParameterBlockCount()==0;
+        ngxStart_->session->releaseResources();
+        fgCompatibility_.reset();coreHost_.reset();ngxStart_.reset();
+        log::info("graph",std::format("shutdown: shared NGX start kept={}",keep));
+        if(!keep)coreCache_->dropStart("graph-failure-or-device-removed");
+    }else{
     log::info("graph", "shutdown: core retention/device health check begin");
     const bool retainCore=coreCache_&&coreCache_->owns(coreHost_)&&initialized_&&featuresReleased&&coreHost_->healthy()&&
         failedBackend_==engine::FailedBackend::None&&SUCCEEDED(context_.device()->GetDeviceRemovedReason())&&
@@ -4406,6 +4424,7 @@ void EnhanceGraph::shutdown()
         // A failure before NGX initialization can still leave the previous
         // clean core in this device session; do not carry it through recovery.
         (void)coreCache_->close("graph-failed-before-core-borrow");
+    }
     }
     // Restore the DLSS-G runtime image only after the NGX core released the
     // feature (the unlock is process memory only; the file on disk is untouched).

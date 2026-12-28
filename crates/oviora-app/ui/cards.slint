@@ -1,0 +1,312 @@
+// The cards over whatever is open (src/cards.rs): a friend's ask (on every page), and over the picture the game
+// limit, a new message, "can't be shown" and two short hints. Each one is a cover: app.slint exports its rectangle.
+import { Kisayol } from "shortcuts.slint";
+import { Tema, Tr } from "theme.slint";
+import { TextButton, OvioraMark } from "widgets.slint";
+
+// A rectangle over the native picture (window coordinates); `clicks`: a click on it is not the game's
+export struct Cover {
+    shown: bool,
+    x: length,
+    y: length,
+    w: length,
+    h: length,
+    radius: length,
+    clicks: bool,
+}
+
+export global Kartlar {
+    in-out property <bool> ask-shown;
+    in-out property <bool> ask-extend;
+    in-out property <string> ask-guest;
+    in-out property <string> ask-console;
+    in-out property <int> ask-more;
+    // allow, minutes
+    callback answer(bool, int);
+
+    in-out property <string> game-warning;
+
+    in-out property <bool> toast-shown;
+    in-out property <string> toast-title;
+    in-out property <string> toast-text;
+    // A friend's message (Ctrl+Enter answers it); a notice of the server's otherwise
+    in-out property <bool> toast-chat;
+    in-out property <bool> toast-hover;
+    // A few words only: a narrow card
+    in-out property <bool> toast-small;
+    callback toast-clicked();
+
+    // The game closed with settings changed in it: "Son değişiklikler kaydedilsin mi?" (src/game.rs); `save-left`:
+    // what is left of its ten seconds, 1..0
+    in-out property <bool> save-shown;
+    in-out property <string> save-title;
+    in-out property <string> save-what;
+    in-out property <float> save-left: 1;
+    callback save-done(bool);
+
+    in-out property <bool> cant-display;
+    in-out property <bool> fg-hint;
+    in-out property <string> aim-hint;
+    // Ses kapatıldı / Ses açıldı (the shortcut)
+    in-out property <string> sound-note;
+
+    // Changed picture settings being built (src/applying.rs); state 0 at work, 1 done, 2 refused
+    in-out property <bool> work-shown;
+    in-out property <string> work-title;
+    in-out property <string> work-line;
+    in-out property <int> work-state;
+}
+
+export component AskCard inherits Rectangle {
+    height: col.preferred-height;
+    border-radius: Tema.radius-panel;
+    background: Tema.raised;
+    // Nothing under the card is pressed through it
+    TouchArea { }
+    col := VerticalLayout {
+        width: parent.width;
+        height: self.preferred-height;
+        padding: 16px;
+        spacing: 10px;
+        Text {
+            text: Kartlar.ask-extend ? Tr.t("Ek süre isteği") : Tr.t("Bağlanma isteği");
+            font-family: Tema.body;
+            font-size: 15px;
+            font-weight: 500;
+            color: Tema.text;
+        }
+        Text {
+            text: Kartlar.ask-extend
+                ? Tr.t2("%1, %2 adlı PS5'inde oynamak için ek süre istiyor.", Kartlar.ask-guest, Kartlar.ask-console)
+                : Tr.t2("%1, %2 adlı PS5'ine bağlanmak istiyor.", Kartlar.ask-guest, Kartlar.ask-console);
+            wrap: word-wrap;
+            font-family: Tema.body;
+            font-size: 14px;
+            color: Tema.muted;
+        }
+        if Kartlar.ask-more > 0: Text {
+            text: Tr.t1("Bekleyen %1 istek daha var", Kartlar.ask-more);
+            font-family: Tema.body;
+            font-size: 12px;
+            color: Tema.faint;
+        }
+        HorizontalLayout {
+            alignment: end;
+            spacing: 8px;
+            TextButton { text: Tr.t("Reddet"); clicked => { Kartlar.answer(false, 30); } }
+            if Kartlar.ask-extend: TextButton { text: Tr.t("+1 saat"); clicked => { Kartlar.answer(true, 60); } }
+            TextButton {
+                kind: "primary";
+                text: Kartlar.ask-extend ? Tr.t("+30 dk") : Tr.t("İzin ver");
+                clicked => { Kartlar.answer(true, 30); }
+            }
+        }
+    }
+}
+
+export component SaveCard inherits Rectangle {
+    // See-through over the game, like the statistics
+    in property <color> ground: Tema.glass-thin;
+    height: col.preferred-height;
+    border-radius: Tema.radius-panel;
+    background: root.ground;
+    TouchArea { }
+    col := VerticalLayout {
+        width: parent.width;
+        height: self.preferred-height;
+        padding: 18px;
+        padding-bottom: 22px;
+        spacing: 6px;
+        Text { text: Kartlar.save-title; wrap: word-wrap; font-family: Tema.body; font-size: 16px; font-weight: 600; color: Tema.text; }
+        Text { text: Tr.t("Son değişiklikler kaydedilsin mi?"); wrap: word-wrap; font-family: Tema.body; font-size: 14px; color: Tema.text; }
+        HorizontalLayout {
+            padding-top: 6px;
+            spacing: 8px;
+            Text {
+                horizontal-stretch: 1;
+                text: Kartlar.save-what;
+                wrap: word-wrap;
+                vertical-alignment: center;
+                font-family: Tema.body;
+                font-size: 12px;
+                color: Tema.text.with-alpha(0.8);
+            }
+            TextButton { text: Tr.t("Hayır"); clicked => { Kartlar.save-done(false); } }
+            TextButton { kind: "primary"; text: Tr.t("Evet"); clicked => { Kartlar.save-done(true); } }
+        }
+    }
+    // The ten seconds
+    Rectangle {
+        x: 18px;
+        y: parent.height - 9px;
+        width: parent.width - 36px;
+        height: 3px;
+        border-radius: 1.5px;
+        background: #ffffff.with-alpha(0.12);
+        Rectangle {
+            x: 0px;
+            width: parent.width * Kartlar.save-left;
+            animate width { duration: Kartlar.save-left > 0.995 ? 0ms : 110ms; }
+            height: 3px;
+            border-radius: 1.5px;
+            background: #ffffff;
+        }
+    }
+}
+
+// Sharing 2.0: the game on the PS5 is not one the owner allowed
+export component GameWarning inherits Rectangle {
+    height: note.preferred-height + 28px;
+    border-radius: Tema.radius-panel;
+    background: Tema.danger;
+    // The words stay while it fades
+    property <string> words;
+    property <string> now: Kartlar.game-warning;
+    init => { root.words = root.now; }
+    changed now => { if root.now != "" { root.words = root.now; } }
+    note := Text {
+        x: 18px;
+        width: parent.width - 36px;
+        height: parent.height;
+        text: root.words;
+        wrap: word-wrap;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        font-family: Tema.body;
+        font-size: 15px;
+        font-weight: 500;
+        color: #ffffff;
+    }
+}
+
+export component MessageToast inherits Rectangle {
+    height: col.preferred-height;
+    border-radius: Tema.radius-panel;
+    background: Tema.glass;
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { Kartlar.toast-clicked(); }
+        changed has-hover => { Kartlar.toast-hover = self.has-hover; }
+    }
+    col := VerticalLayout {
+        width: parent.width;
+        height: self.preferred-height;
+        padding: 16px;
+        spacing: 4px;
+        HorizontalLayout {
+            spacing: 8px;
+            VerticalLayout {
+                alignment: center;
+                Rectangle { width: 10px; height: 10px; border-radius: 5px; background: Tema.accent; }
+            }
+            Text {
+                horizontal-stretch: 1;
+                text: Kartlar.toast-title;
+                overflow: elide;
+                font-family: Tema.body;
+                font-size: 17px;
+                font-weight: 500;
+                color: Tema.text;
+            }
+        }
+        // Two lines of it
+        Rectangle {
+            height: min(full.preferred-height, 40px);
+            full := Text {
+                width: parent.width;
+                height: parent.height;
+                text: Kartlar.toast-text;
+                wrap: word-wrap;
+                overflow: elide;
+                font-family: Tema.body;
+                font-size: 16px;
+                color: Tema.text;
+            }
+        }
+        if Kartlar.toast-chat: Text {
+            text: Kisayol.named(Kisayol.rev, Tr.t("Cevaplamak için Ctrl+Enter"));
+            font-family: Tema.body;
+            font-size: 12px;
+            color: Tema.accent-text;
+        }
+    }
+}
+
+export component CantDisplayCard inherits Rectangle {
+    height: note.preferred-height + 56px;
+    border-radius: Tema.radius-panel;
+    background: Tema.glass;
+    note := Text {
+        x: 28px;
+        width: parent.width - 56px;
+        height: parent.height;
+        text: Tr.t("Ekrandaki içerik uzaktan oynatmada gösterilemiyor.");
+        wrap: word-wrap;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        font-family: Tema.display;
+        font-size: 20px;
+        font-weight: 600;
+        color: Tema.text;
+    }
+}
+
+// "Kare üretimi etkinleştiriliyor…": at the top of the picture, also beside the open menu
+export component WorkPill inherits Rectangle {
+    in property <length> room;
+    width: min(words.preferred-width + 78px, root.room);
+    height: 58px;
+    border-radius: 29px;
+    background: Tema.glass;
+    animate width { duration: Tema.d(200ms); easing: cubic-bezier(0.33, 1, 0.68, 1); }
+    OvioraMark {
+        x: 16px;
+        y: (parent.height - self.height) / 2;
+        width: 30px;
+        height: 30px;
+        travelling: Kartlar.work-shown && Kartlar.work-state == 0;
+    }
+    words := VerticalLayout {
+        x: 56px;
+        y: 0px;
+        width: parent.width - 78px;
+        height: parent.height;
+        alignment: center;
+        spacing: 1px;
+        Text {
+            text: Kartlar.work-title;
+            color: Kartlar.work-state == 2 ? Tema.danger : Tema.text;
+            overflow: elide;
+            font-family: Tema.body;
+            font-size: 15px;
+            font-weight: 600;
+        }
+        if Kartlar.work-line != "": Text {
+            text: Kartlar.work-line;
+            overflow: elide;
+            font-family: Tema.body;
+            font-size: 12px;
+            color: Tema.muted;
+        }
+    }
+}
+
+export component HintPill inherits Rectangle {
+    in property <string> text;
+    in property <length> room;
+    width: min(note.preferred-width + 36px, room);
+    height: 40px;
+    border-radius: 20px;
+    background: Tema.glass;
+    note := Text {
+        x: 18px;
+        width: parent.width - 36px;
+        height: parent.height;
+        text: root.text;
+        overflow: elide;
+        vertical-alignment: center;
+        font-family: Tema.body;
+        font-size: 14px;
+        color: Tema.text;
+    }
+}

@@ -6,6 +6,7 @@
 #include "SubtitleText.h"
 #include "TranslationMemory.h"
 #include "TranslationOverlay.h"
+#include "RustText.h"
 
 #include "oviora/Log.h"
 #include "oviora/engine/EngineController.h"
@@ -832,6 +833,9 @@ static QNetworkRequest googlePageRequest()
 
 static QString htmlUnescaped(QString t)
 {
+#if OVIORA_ENABLE_RUST
+    return rs(oviora_subtitle_html_unescape(t.toUtf8().constData()));
+#else
     static const QRegularExpression numeric(QStringLiteral("&#(x?)([0-9a-fA-F]+);"));
     QString out;
     qsizetype pos = 0;
@@ -848,6 +852,7 @@ static QString htmlUnescaped(QString t)
         .replace(QLatin1String("&quot;"), QLatin1String("\"")).replace(QLatin1String("&apos;"), QLatin1String("'"))
         .replace(QLatin1String("&nbsp;"), QLatin1String(" ")).replace(QLatin1String("&amp;"), QLatin1String("&"));
     return out;
+#endif
 }
 
 // "localhost" first tries IPv6 ::1, which Ollama doesn't listen on; measured +2 s per request
@@ -1116,8 +1121,12 @@ void Worker::translateRace(const QString &source, const Params &p, bool google, 
                     ? doc.object().value("message").toObject()
                     : doc.object().value("choices").toArray().at(0).toObject().value("message").toObject();
                 result = message.value("content").toString();
+#if OVIORA_ENABLE_RUST
+                result = rs(oviora_subtitle_strip_think(result.toUtf8().constData()));
+#else
                 static const QRegularExpression think(QStringLiteral("<think>.*</think>"), QRegularExpression::DotMatchesEverythingOption);
                 result.remove(think);
+#endif
             }
             raceAnswer(race, result, reply->errorString(), QStringLiteral("local model"));
         });
@@ -1649,7 +1658,12 @@ void SubtitleTranslator::setGame(const QString &titleId)
 int runTermsTest(const QString &titleId)
 {
     const auto g = loadGlossary(appDir() + QStringLiteral("/runtime/altyazi/terim"), titleId);
+#if OVIORA_ENABLE_RUST
+    logInfo(g ? QStringLiteral("test terms %1: %2").arg(titleId, rs(oviora_glossary_info(g->handle.get(), nullptr, nullptr)))
+              : QStringLiteral("test terms %1: none").arg(titleId));
+#else
     logInfo(g ? QStringLiteral("test terms %1: %2").arg(titleId, g->games.join(QStringLiteral(", "))) : QStringLiteral("test terms %1: none").arg(titleId));
+#endif
     for (const auto &[word, suffix] : std::initializer_list<std::pair<const char *, const char *>> {
              { "Dutch", "yi" }, { "Arthur", "nin" }, { "Molly", "e" }, { "Ekip", "i" }, { "Trevor", "ten" }, { "Saint Denis", "deki" } })
         logInfo(QStringLiteral("test suffix %1 + %2 -> %3").arg(QString::fromUtf8(word), QString::fromUtf8(suffix),
@@ -1699,8 +1713,15 @@ int runTermsTest(const QString &titleId)
 void SubtitleTranslator::reloadGlossary()
 {
     std::shared_ptr<const Glossary> g = loadGlossary(appDir() + QStringLiteral("/runtime/altyazi/terim"), gameId);
+#if OVIORA_ENABLE_RUST
+    size_t terms = 0, names = 0;
+    const QString games = g ? rs(oviora_glossary_info(g->handle.get(), &terms, &names)) : QString();
+    logInfo(g ? QStringLiteral("terms: %1 (%2 terms, %3 names)").arg(games).arg(qulonglong(terms)).arg(qulonglong(names))
+              : QStringLiteral("terms: none"));
+#else
     logInfo(g ? QStringLiteral("terms: %1 (%2 terms, %3 names)").arg(g->games.join(QStringLiteral(", "))).arg(g->terms.size()).arg(g->keep.size())
               : QStringLiteral("terms: none"));
+#endif
     QMutexLocker locker(&paramsMutex);
     params.glossary = std::move(g);
 }
@@ -1910,8 +1931,12 @@ void SubtitleTranslator::onOcrResult(const QString &text, int frameW, int frameH
     // A part of the line on screen (one row of a two-row subtitle read alone, or the line without its last
     // words): still that line, so the screen does not switch between the shorter and the longer read
     if (!ocrText.isEmpty() && !translatedText.isEmpty()) {
+#if OVIORA_ENABLE_RUST
+        if (oviora_subtitle_partial_read(text.toUtf8().constData(), ocrText.toUtf8().constData())) {
+#else
         const QString part = normalizeForCompare(text), whole = normalizeForCompare(ocrText);
         if (part.size() >= 6 && part.size() < whole.size() && whole.contains(part)) {
+#endif
             if (textsSimilar(ocrText, displayedSource))
                 sourceSeenMs = QDateTime::currentMSecsSinceEpoch();
             emptyStreak = 0;
@@ -2007,6 +2032,29 @@ void SubtitleTranslator::loadDictionaries()
     dictRequested = true;
     reloadGlossary();
     QMetaObject::invokeMethod(worker, [this] {
+#if OVIORA_ENABLE_RUST
+        // Filled only here on the worker thread; once handed to the GUI thread it is only read there
+        // (findInDictionary), so the Rust dictionary is never written and read at the same time
+        std::shared_ptr<OvioraDictionary> d(oviora_dictionary_new(), oviora_dictionary_free);
+        const QDir dir(dictionaryDir());
+        int files = 0;
+        for (const QFileInfo &fi : dir.entryInfoList({ QStringLiteral("*.json") }, QDir::Files, QDir::Name)) {
+            QFile f(fi.absoluteFilePath());
+            if (!f.open(QIODevice::ReadOnly))
+                continue;
+            files++;
+            const QJsonObject obj = QJsonDocument::fromJson(f.readAll()).object();
+            // Every pair in file order: its English words are counted even when the line itself is skipped
+            for (auto it = obj.constBegin(); it != obj.constEnd(); ++it)
+                oviora_dictionary_add(d.get(), it.key().toUtf8().constData(), it.value().toString().toUtf8().constData());
+        }
+        QSet<QString> words;
+        for (const QString &w : rs(oviora_dictionary_words(d.get())).split(QLatin1Char('\n'), Qt::SkipEmptyParts))
+            words.insert(w);
+        setExtraWords(words);
+        logInfo(QStringLiteral("dictionaries: %1 files, %2 lines, %3 words").arg(files).arg(qulonglong(oviora_dictionary_size(d.get()))).arg(words.size()));
+        QMetaObject::invokeMethod(this, [this, d] { dict = d; }, Qt::QueuedConnection);
+#else
         auto result = std::make_shared<std::pair<QHash<QString, QString>, QSet<QString>>>();
         QHash<QString, QPair<int, int>> wordCounts;  // lower case uses, all uses
         const QDir dir(dictionaryDir());
@@ -2052,6 +2100,7 @@ void SubtitleTranslator::loadDictionaries()
                 dictBySuffix.insert(it.key().right(8), idx);
             }
         }, Qt::QueuedConnection);
+#endif
     }, Qt::QueuedConnection);
 }
 
@@ -2068,6 +2117,11 @@ bool SubtitleTranslator::knownLine(const QString &text) const
 
 QString SubtitleTranslator::findInDictionary(const QString &text) const
 {
+#if OVIORA_ENABLE_RUST
+    if (!dict)
+        return QString();
+    return rs(oviora_dictionary_find(dict.get(), text.toUtf8().constData()));
+#else
     if (dict.isEmpty())
         return QString();
     const QString key = normalizeForCompare(text);
@@ -2093,6 +2147,7 @@ QString SubtitleTranslator::findInDictionary(const QString &text) const
     for (auto it = dictBySuffix.constFind(key.right(8)); it != dictBySuffix.constEnd() && it.key() == key.right(8); ++it)
         consider(it.value());
     return best;
+#endif
 }
 
 // A line read once, not confirmed yet: its translation asked for now (see onOcrResult)

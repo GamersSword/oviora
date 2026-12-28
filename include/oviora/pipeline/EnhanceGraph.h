@@ -61,6 +61,7 @@ class FsrFgPresenter;
 namespace oviora::ngx {
 class NgxCoreHost;
 class NgxCoreCache;
+struct NgxStart;
 class DlssSrBackend;
 class VideoSrBackend;
 class TrueHdrBackend;
@@ -558,6 +559,8 @@ public:
     // created between the two phases - static descriptor views are only
     // safe after every allocation in the process has happened.
     bool initialize(const EnhanceGraphDesc& desc);
+    // Whether a graph of this description may start NGX (its start can then be made beforehand)
+    static bool mayNeedNgxCore(const EnhanceGraphDesc& desc);
     // Uploads a .cube payload (size^3 RGB triples, 0..1) into the optional 3D
     // LUT the ingest shader samples. Without a LUT the strength stays 0.
     bool setColorLut(const float* rgb,unsigned size,unsigned instance=0);
@@ -828,7 +831,8 @@ private:
     // resolves NvAPI_GPU_GetArchInfo once and caches the architecture decision.
     void prepareAmpereFgSpoof();
     bool ampereSpoofed_ = false;
-    std::unique_ptr<ngx::FgCompatibilitySession> fgCompatibility_;
+    std::shared_ptr<ngx::FgCompatibilitySession> fgCompatibility_;
+    std::shared_ptr<ngx::NgxStart> ngxStart_; // borrowed from coreCache_ (RTX 40 series)
     bool createComputePasses();
 
     gfx::D3D12DeviceContext& context_;

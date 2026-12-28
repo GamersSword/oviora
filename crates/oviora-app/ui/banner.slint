@@ -1,0 +1,52 @@
+// The Oviora banner over the game (Ctrl+O → Ayarlar, on unless turned off): the mark as the O and "viora.tr" on a soft
+// dark pill. `join` 1: it is the heading of the statistics (ui/stats.slint), without a pill of its own.
+import { Tema } from "theme.slint";
+
+export component BrandBanner inherits Rectangle {
+    in property <float> join;
+    width: 10px + 17.3px + 0.7px + word.preferred-width + 10px;
+    height: 32px;
+    border-radius: 16px;
+    background: #121216.with-alpha(0.28 * (1 - root.join));
+    // Quiet alone, a little clearer as a heading
+    property <float> ink: 0.62 + 0.26 * root.join;
+    Path {
+        x: 10px;
+        y: (parent.height - self.height) / 2;
+        width: 17.3px;
+        height: 17.3px;
+        viewbox-x: 4;
+        viewbox-y: 4;
+        viewbox-width: 56;
+        viewbox-height: 56;
+        stroke: #bebec4.with-alpha(root.ink);
+        stroke-width: 2.8px;
+        stroke-line-cap: round;
+        commands: "M 32 11 A 21 21 0 1 0 53 32";
+    }
+    Path {
+        x: 10px;
+        y: (parent.height - self.height) / 2;
+        width: 17.3px;
+        height: 17.3px;
+        viewbox-x: 4;
+        viewbox-y: 4;
+        viewbox-width: 56;
+        viewbox-height: 56;
+        stroke: #ebebf0.with-alpha(root.ink);
+        stroke-width: 2.8px;
+        stroke-line-cap: round;
+        commands: "M 40.9 13 A 21 21 0 0 1 51 23.1";
+    }
+    word := Text {
+        x: 28px;
+        y: 0px;
+        height: parent.height - 1px;
+        vertical-alignment: center;
+        text: "viora.tr";
+        font-family: Tema.display;
+        font-size: 21.6px;
+        font-weight: 700;
+        color: #d6d6dc.with-alpha(root.ink);
+    }
+}

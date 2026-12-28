@@ -1,0 +1,32 @@
+# Oviora's Rust workspace (the Rust migration, docs: rust-gecis-birlesik-plan). Every crate the app uses is
+# re-exported through oviora-ffi, the one staticlib linked into Oviora.exe / libchiaki-jni.so: two Rust staticlibs
+# in one binary would each carry their own copy of std.
+[workspace]
+resolver = "3"
+members = ["oviora-ffi", "oviora-crypto", "oviora-crypto-cross", "oviora-gecit", "oviora-subtitle", "oviora-phone", "oviora-platform", "oviora-remoteplay", "oviora-app", "oviora-proto", "oviora-rp", "oviora-input"]
+
+[workspace.package]
+edition = "2024"
+license = "GPL-3.0-only"
+version = "0.1.0"
+publish = false
+
+[profile.release]
+debug = "line-tables-only"
+codegen-units = 1
+lto = "thin"
+# A panic must never unwind into C/C++: every extern "C" entry catches it (catch_unwind); abort is the backstop
+panic = "abort"
+
+# Test builds (rs_insa4.cmd): the same code, built in parallel pieces and incrementally, without link-time
+# optimisation, so a small change rebuilds in minutes. Packages (paketle_rs.ps1) use `release`.
+[profile.hizli]
+inherits = "release"
+codegen-units = 16
+lto = false
+incremental = true
+
+# The app crate itself (our code and the Slint-generated interface) lighter: it rebuilds on every change. Its
+# dependencies (Slint's renderer, the protocol crates) keep the full optimisation.
+[profile.hizli.package.oviora-app]
+opt-level = 1

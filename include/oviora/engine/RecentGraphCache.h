@@ -12,8 +12,10 @@
 #include <optional>
 
 namespace oviora::engine {
-// One inactive single-NR graph. Only an effects-off graph may coexist, so
-// there is never a second NR adapter/IAT owner or a second NGX Init.
+// One inactive single-NR graph, or one inactive DLSS frame generation graph
+// (its NGX start takes seconds). Only an effects-off graph may coexist, so
+// there is never a second NR adapter/IAT owner or a second NGX Init, and the
+// kept graph goes on owning its patched provider state.
 class RecentGraphCache {
 public:
     struct Key {
@@ -50,6 +52,11 @@ public:
             !desc.runtimeNodeOrder&&(!desc.fixedExecutionPlan||(
                 desc.fixedExecutionPlan->stepCount==1&&desc.fixedExecutionPlan->steps[0].type==EffectType::NrEnhance));
     }
+    static bool eligibleFg(const pipeline::EnhanceGraphDesc& desc){
+        return desc.enableFg&&desc.frameGenerationBackend==FrameGenerationBackend::Dlss&&!desc.enableNr&&!desc.enableSr&&
+            !desc.hdrInput&&!desc.hdrOutput&&!desc.videoHdr.enabled&&!desc.color.enabled&&desc.additionalColorCount==0&&
+            !desc.antiAliasActive()&&!desc.noFeatures&&!desc.noNgx&&!desc.stillImage&&!desc.nrAutoPoolLayer&&!desc.runtimeNodeOrder;
+    }
     static bool effectsOff(const pipeline::EnhanceGraphDesc& desc){
         return !desc.enableNr&&!desc.enableSr&&!desc.enableFg&&!desc.videoHdr.enabled&&!desc.color.enabled&&desc.additionalColorCount==0&&
             !desc.antiAliasActive();
@@ -58,10 +65,10 @@ public:
         return std::format("{}x{}:{}x{}:{}x{}:runtime{}:file{}:mtime{}",key.sourceWidth,key.sourceHeight,
             key.workWidth,key.workHeight,key.nrWidth,key.nrHeight,int(key.settings.nrRuntime),key.nrFileBytes,key.nrFileTimestamp);
     }
-    bool retain(std::unique_ptr<pipeline::EnhanceGraph>& graph,Key key,uint64_t bytes){
+    bool retain(std::unique_ptr<pipeline::EnhanceGraph>& graph,Key key,uint64_t bytes,bool frameGeneration=false){
         evict("replace");uint64_t budget=0,usage=0;
-        if(!graph||graph->failedBackend()!=FailedBackend::None||!bytes||!key.nrFileBytes||
-            ngx::FgCompatibilitySession::requested(context_.adapter().vendorId,context_.adapter().deviceId)||FAILED(context_.device()->GetDeviceRemovedReason())||
+        if(!graph||graph->failedBackend()!=FailedBackend::None||!bytes||(!frameGeneration&&(!key.nrFileBytes||
+            ngx::FgCompatibilitySession::requested(context_.adapter().vendorId,context_.adapter().deviceId)))||FAILED(context_.device()->GetDeviceRemovedReason())||
             !context_.videoMemoryInfo(budget,usage)||!fits(budget,usage,bytes)){
             log::info("feature-cache",std::format("event=miss reason=budget-or-session key={} bytes={} usage={} budget={}",label(key),bytes,usage,budget));return false;}
         graph_=std::move(graph);key_=std::move(key);bytes_=bytes;

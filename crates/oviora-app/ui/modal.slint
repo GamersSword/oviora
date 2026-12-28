@@ -1,0 +1,59 @@
+// The windows over a page (pairing, sharing, a conversation, confirmations): one way in and the same way out.
+// `Presence` keeps a window until it has faded, `Modal` is the dimmed page under it and the clock of its motion:
+//
+//     p := Presence { want: Diyalog.confirm-open; }
+//     if p.shown: ConfirmDialog { leaving: p.leaving; }
+import { Tema } from "theme.slint";
+import { Sahne } from "motion.slint";
+
+export component Presence inherits Rectangle {
+    in property <bool> want;
+    out property <bool> shown: root.want || (root.lingers && !Tema.reduced);
+    out property <bool> leaving: !root.want;
+    property <bool> lingers;
+    width: 0px;
+    height: 0px;
+    init => { root.lingers = root.want; }
+    changed want => { if root.want { root.lingers = true; } }
+    Timer {
+        interval: 200ms;
+        running: root.lingers && !root.want;
+        triggered => { root.lingers = false; }
+    }
+}
+
+export component Modal inherits Rectangle {
+    in property <bool> leaving;
+    in property <float> dim: 0.6;
+    // A click beside the window
+    callback dismissed();
+    // 0..1: the window's way up into its place, and how much of it shows
+    out property <float> t: root.way == 1 ? Sahne.ease(clamp((Sahne.now - root.at) / 240ms, 0, 1))
+        : root.way == 2 ? 1 - 0.7 * Sahne.ease(root.out) : 1;
+    out property <float> strength: root.way == 1 ? clamp((Sahne.now - root.at) / 200ms, 0, 1)
+        : root.way == 2 ? 1 - root.out : 1;
+    property <float> out: clamp((Sahne.now - root.at) / 170ms, 0, 1);
+    // 0 at rest, 1 coming, 2 going
+    property <int> way;
+    property <duration> at;
+    function start(which: int) {
+        if Tema.reduced {
+            root.way = 0;
+            return;
+        }
+        root.at = Sahne.start();
+        root.way = which;
+    }
+    init => { root.start(1); }
+    changed leaving => { root.start(root.leaving ? 2 : 1); }
+    Timer {
+        interval: 260ms;
+        running: root.way == 1;
+        triggered => { if Sahne.now - root.at >= 240ms { root.way = 0; } }
+    }
+    background: #000000.with-alpha(root.dim * root.strength);
+    TouchArea { clicked => { if !root.leaving { root.dismissed(); } } }
+    @children
+    // Going: nothing in it is pressed any more
+    if root.leaving: TouchArea { }
+}

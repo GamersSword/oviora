@@ -1,0 +1,122 @@
+// paket: the update's two faces (src/update.rs): a small chip while a release downloads / waits to be
+// installed, and "Bu sürümde" once at the first start after an update (the QML app's whats-new card).
+import { Tema, Tr } from "theme.slint";
+import { TextButton } from "widgets.slint";
+import { Sahne } from "motion.slint";
+import { Modal, Presence } from "modal.slint";
+
+export global Guncelleme {
+    // "" (nothing to say), "downloading", "ready", "installing", "error"
+    in property <string> state;
+    in property <string> text;
+    // 0..1 while downloading
+    in property <float> progress;
+    in property <bool> whats-new-open;
+    in property <string> whats-new-title: "Bu sürümde";
+    in property <string> whats-new-notes;
+    callback close-whats-new();
+}
+
+// Bottom left of the home and the settings, never over a stream
+export component UpdateChip inherits Rectangle {
+    property <duration> born;
+    property <bool> entering;
+    init => {
+        if !Tema.reduced {
+            root.born = Sahne.start();
+            root.entering = true;
+        }
+    }
+    property <float> t: !root.entering || Tema.reduced ? 1 : Sahne.ease(clamp((Sahne.now - root.born) / 220ms, 0, 1));
+    property <float> fade-t: !root.entering || Tema.reduced ? 1 : clamp((Sahne.now - root.born) / 160ms, 0, 1);
+    Timer {
+        interval: 240ms;
+        running: root.entering;
+        triggered => {
+            if Sahne.now - root.born >= 220ms {
+                root.entering = false;
+            }
+        }
+    }
+    width: min(420px, chip-col.preferred-width + 32px);
+    height: chip-col.preferred-height + 22px;
+    Rectangle {
+        y: (1 - root.t) * 8px;
+        width: parent.width;
+        height: parent.height;
+        opacity: root.fade-t;
+        border-radius: Tema.radius-control;
+        background: Tema.raised;
+        chip-col := VerticalLayout {
+            x: 16px;
+            y: 11px;
+            width: parent.width - 32px;
+            height: self.preferred-height;
+            spacing: 6px;
+            Text {
+                text: Tr.t(Guncelleme.text);
+                wrap: word-wrap;
+                font-size: Tema.small-size;
+                color: Guncelleme.state == "error" ? Tema.muted : Tema.text;
+            }
+            if Guncelleme.state == "downloading": Rectangle {
+                height: 4px;
+                border-radius: 2px;
+                background: Tema.line;
+                Rectangle {
+                    x: 0;
+                    width: parent.width * clamp(Guncelleme.progress, 0, 1);
+                    height: parent.height;
+                    border-radius: 2px;
+                    background: Tema.accent;
+                    animate width { duration: Tema.d(220ms); easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+                }
+            }
+        }
+    }
+}
+
+// "Bu sürümde": the notes the update brought, over the page until closed
+export component WhatsNewLayer inherits Modal {
+    dim: 0.63;
+    card := Rectangle {
+        width: min(560px, parent.width - 48px);
+        height: min(parent.height - 48px, card-col.preferred-height + 48px);
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2 + (1 - root.t) * 8px;
+        opacity: root.strength;
+        border-radius: Tema.radius-panel;
+        background: Tema.surface;
+        card-col := VerticalLayout {
+            padding: 24px;
+            spacing: 14px;
+            Text {
+                text: Tr.t(Guncelleme.whats-new-title);
+                font-family: Tema.display;
+                font-size: Tema.head-size;
+                font-weight: 600;
+                color: Tema.text;
+            }
+            Flickable {
+                min-height: 60px;
+                preferred-height: notes.preferred-height;
+                content-height: notes.preferred-height;
+                notes := Text {
+                    width: parent.width;
+                    text: Guncelleme.whats-new-notes;
+                    wrap: word-wrap;
+                    font-size: Tema.body-size;
+                    color: Tema.muted;
+                }
+            }
+            HorizontalLayout {
+                alignment: end;
+                TextButton {
+                    text: Tr.t("Tamam");
+                    kind: "primary";
+                    clicked => { Guncelleme.close-whats-new(); }
+                }
+            }
+        }
+    }
+}

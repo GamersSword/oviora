@@ -219,6 +219,7 @@ public:
     // Oviora: the stream menu's live backdrop, the same kind of region copy (the strip under the drawer). Any thread.
     void backdropTap(bool enabled,float x,float y,float w,float h,unsigned intervalMs){backdropTap_->configure(enabled,x,y,w,h,intervalMs);}
     bool takeBackdropSample(SubtitleSample& out){return backdropTap_->take(out);}
+    void backdropReadyNotify(std::function<void()> notify){backdropTap_->setReadyNotify(std::move(notify));}
 private:
     void run(HWND,std::wstring,PlayerOptions,std::shared_ptr<source::RemotePlayConnectDesc> remoteRequest={});
     void runLargeImage(HWND,const sink::RgbaImage&,PlayerOptions,gfx::D3D12DeviceContext&,gfx::CommandSlotRing&);
