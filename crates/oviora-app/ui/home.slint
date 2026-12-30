@@ -7,6 +7,94 @@ import { Live } from "live.slint";
 import { Sahne, Rise } from "motion.slint";
 import { Modal, Presence } from "modal.slint";
 
+// The server under "PSN üzerinden": being asked, or not reached and what still works. Opens and closes softly.
+component LinkNotice inherits Rectangle {
+    in property <string> link: Live.link;
+    // What it says while it closes, and whether the server was lost since it last answered: then the box keeps
+    // its size while it is asked again
+    property <string> said;
+    property <bool> full;
+    property <bool> open: root.link != "";
+    function follow() {
+        if root.link == "" {
+            return;
+        }
+        if root.link == "lost" {
+            root.full = true;
+        } else if root.said == "" {
+            root.full = false;
+        }
+        root.said = root.link;
+    }
+    init => { root.follow(); }
+    changed link => { root.follow(); }
+    // Closed: the next time starts afresh
+    Timer {
+        interval: 300ms;
+        running: !root.open && root.said != "";
+        triggered => { root.said = ""; root.full = false; }
+    }
+    height: root.open ? box.height + 16px : 0px;
+    opacity: root.open ? 1 : 0;
+    animate height { duration: Tema.d(220ms); easing: ease-out; }
+    animate opacity { duration: Tema.d(180ms); }
+    clip: true;
+    box := Rectangle {
+        y: 8px;
+        height: row.preferred-height;
+        border-radius: Tema.radius-card;
+        background: Tema.card;
+        row := HorizontalLayout {
+            width: parent.width;
+            padding: 16px;
+            spacing: 14px;
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 24px;
+                    height: 24px;
+                    if root.said == "wait": OvioraMark { width: 24px; height: 24px; travelling: root.open; }
+                    if root.said != "wait": Path {
+                        width: 22px;
+                        height: 22px;
+                        viewbox-width: 24;
+                        viewbox-height: 24;
+                        stroke: Tema.warm;
+                        stroke-width: 1.8px;
+                        stroke-line-cap: round;
+                        commands: "M 12 20 L 12.01 20 M 8.5 16.43 A 5 5 0 0 1 15.5 16.43 M 5 12.86 A 10 10 0 0 1 10.17 10.11 M 19 12.86 A 10 10 0 0 0 16.99 11.33 M 2 8.82 A 15 15 0 0 1 6.18 6.18 M 22 8.82 A 15 15 0 0 0 10.71 5.07 M 2 2 L 22 22";
+                    }
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 4px;
+                Text {
+                    text: root.said == "wait" ? Tr.t("Sunucuya bağlanılıyor…")
+                        : Live.no-network ? Tr.t("İnternet bağlantısı yok") : Tr.t("Oviora sunucusuna ulaşılamıyor");
+                    wrap: word-wrap;
+                    font-size: 16px;
+                    font-weight: 500;
+                    color: root.full ? Tema.text : Tema.muted;
+                }
+                if root.full: Text {
+                    text: Live.no-network
+                        ? Tr.t("Ağ kablosunu ya da Wi-Fi'yi kontrol et. Bağlantı gelince kendiliğinden yeniden denenir.")
+                        : Tr.t("PSN üzerinden bağlanma, arkadaşlar ve mesajlar şu an çalışmıyor; kendiliğinden yeniden deneniyor. Bu ağdaki PS5'lere yine bağlanabilirsin.");
+                    wrap: word-wrap;
+                    font-size: 14px;
+                    color: Tema.muted;
+                }
+            }
+            if root.full: VerticalLayout {
+                alignment: center;
+                TextButton { text: Tr.t("Şimdi dene"); disabled: root.link != "lost"; clicked => { Live.retry-link(); } }
+            }
+        }
+    }
+}
+
 export component TopBar inherits HorizontalLayout {
     in-out property <bool> notes-open;
     in-out property <bool> history-open;
@@ -425,9 +513,10 @@ export component HomePage inherits Rectangle {
                                     info: Tr.t("İnternet üzerinden bağlanır; PS5 evde, sen başka yerde olsan da olur");
                                 }
                                 Rectangle { horizontal-stretch: 1; }
-                                if Live.psn-can-add: TextButton { kind: "quiet"; text: Tr.t("PSN hesabı ekle"); disabled: Live.busy; near => { Live.action("psn-warm"); } clicked => { Live.action("psn-add"); } }
-                                if Live.psn-linked: TextButton { kind: "quiet"; text: Tr.t("PS5 listemi yenile"); disabled: Live.busy; clicked => { Live.refresh-consoles(); } }
+                                if Live.psn-can-add: TextButton { kind: "quiet"; text: Tr.t("PSN hesabı ekle"); disabled: Live.busy || Live.link != ""; near => { Live.action("psn-warm"); } clicked => { Live.action("psn-add"); } }
+                                if Live.psn-linked: TextButton { kind: "quiet"; text: Tr.t("PS5 listemi yenile"); disabled: Live.busy || Live.link != ""; clicked => { Live.refresh-consoles(); } }
                             }
+                            LinkNotice { }
                             // Own PS5 not added yet
                             if Live.loaded && !Live.psn-linked: VerticalLayout {
                                 padding-top: 8px;
@@ -452,7 +541,7 @@ export component HomePage inherits Rectangle {
                                     alignment: start;
                                     TextButton {
                                         kind: "primary";
-                                        disabled: Live.busy;
+                                        disabled: Live.busy || Live.link != "";
                                         text: Live.busy ? Tr.t("Bağlanıyor…") : Tr.t("PSN hesabını bağla");
                                         near => { Live.action("psn-warm"); }
                                         clicked => { Live.action("psn-add"); }
@@ -578,9 +667,10 @@ export component HomePage inherits Rectangle {
                             info: Tr.t("Arkadaşlarınla bir grup kur; grupta herkes uçtan uca şifreli olarak birlikte yazışır. Grubu kuran kişi yönetir, herkes istediğinde ayrılabilir.");
                         }
                         Rectangle { horizontal-stretch: 1; }
-                        TextButton { kind: "quiet"; text: Tr.t("Grup kur"); disabled: !Live.groups-can-add; clicked => { Live.action("group-create"); } }
+                        TextButton { kind: "quiet"; text: Tr.t("Grup kur"); disabled: !Live.groups-can-add || Live.link != ""; clicked => { Live.action("group-create"); } }
                     }
-                    if Live.groups.length == 0: EmptyNote { text: Tr.t("Henüz bir grubun yok"); }
+                    if Live.loaded && Live.groups.length == 0: EmptyNote { text: Tr.t("Henüz bir grubun yok"); }
+                    if !Live.loaded && Live.link == "lost": EmptyNote { text: Tr.t("Sunucuya bağlanınca burada görünür"); }
                     for g in Live.groups: VerticalLayout {
                         HorizontalLayout {
                             padding-top: 8px;
@@ -622,7 +712,7 @@ export component HomePage inherits Rectangle {
                             info: Tr.t("Arkadaşının Oviora kullanıcı adını yaz ve ekle; o kabul edince birbirinize PS5'lerinizi açabilirsiniz.");
                         }
                         Rectangle { horizontal-stretch: 1; }
-                        TextButton { kind: "quiet"; text: Tr.t("Davet et"); clicked => { Live.action("invite"); } }
+                        TextButton { kind: "quiet"; text: Tr.t("Davet et"); disabled: Live.link != ""; clicked => { Live.action("invite"); } }
                     }
                     HorizontalLayout {
                         padding-top: 12px;
@@ -646,7 +736,7 @@ export component HomePage inherits Rectangle {
                                 selection-background-color: Tema.accent;
                                 selection-foreground-color: Tema.ink-on-accent;
                                 single-line: true;
-                                accepted => { if self.text != "" { Live.add-friend(self.text); self.text = ""; } }
+                                accepted => { if self.text != "" && Live.link == "" { Live.add-friend(self.text); self.text = ""; } }
                             }
                             if field.text == "": Text {
                                 x: 16px;
@@ -655,8 +745,9 @@ export component HomePage inherits Rectangle {
                                 color: Tema.faint;
                             }
                         }
-                        TextButton { text: Tr.t("Ekle"); disabled: field.text == ""; clicked => { Live.add-friend(field.text); field.text = ""; } }
+                        TextButton { text: Tr.t("Ekle"); disabled: field.text == "" || Live.link != ""; clicked => { Live.add-friend(field.text); field.text = ""; } }
                     }
+                    if !Live.loaded && Live.link == "lost": EmptyNote { text: Tr.t("Sunucuya bağlanınca burada görünür"); }
                     if Live.loaded && Live.friends.length == 0 && Live.incoming.length == 0 && Live.outgoing.length == 0: EmptyNote {
                         text: Tr.t("Henüz arkadaşın yok");
                     }

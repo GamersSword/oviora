@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use oviora_platform::http::ApiClient;
 use oviora_platform::server::{ConnectionCode, cert_sha256_hex};
-use oviora_platform::service::{PlatformEvent, PlatformService, ServiceConfig, SessionState, Timing};
+use oviora_platform::service::{PlatformEvent, PlatformService, ServerLink, ServiceConfig, SessionState, Timing};
 use oviora_platform::store::DataStore;
 use oviora_platform::update_check::UpdateStatus;
 use serde_json::{Value, json};
@@ -281,6 +281,7 @@ fn config(mock: &Mock, dir: &PathBuf) -> ServiceConfig {
     cfg.github_api_url = "https://127.0.0.1:1/releases/latest".to_string();
     cfg.timing = Timing {
         account: Duration::from_millis(150),
+        link_recheck: Duration::from_millis(50),
         first_update: Duration::from_secs(3600),
         update: Duration::from_secs(3600),
         messages: Duration::from_millis(150),
@@ -442,6 +443,58 @@ async fn stored_session_relogin_and_errors() {
     let other = PlatformService::start(config(&mock, &dir2)).unwrap();
     assert!(!other.snapshot().signed_in);
     other.shutdown();
+}
+
+/// Lost and found again: told once each way, the account kept; one lost request alone is not told
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn link_lost_and_back() {
+    let mock = start_mock().await;
+    let dir = temp_dir("link");
+    mock.backend().tokens.insert("tok-alice".into(), "alice".into());
+    DataStore::new(&dir, None, false).save_session(&mock.url, "tok-alice", "alice").unwrap();
+    let mut cfg = config(&mock, &dir);
+    cfg.timing.account = Duration::from_millis(400);
+    let service = PlatformService::start(cfg).unwrap();
+    let mut rx = service.subscribe();
+    wait_until(|| service.snapshot().link == ServerLink::Online).await;
+
+    // A single miss: asked again after 50 ms, the answer comes, nothing is told
+    mock.backend().me_500 = true;
+    let _ = service.refresh_account().await;
+    mock.backend().me_500 = false;
+    wait_until(|| mock.backend().count("me") >= 4).await;
+    assert_eq!(service.snapshot().link, ServerLink::Online);
+    while let Ok(e) = rx.try_recv() {
+        assert!(!matches!(e, PlatformEvent::LinkChanged(ServerLink::Offline)), "{e:?}");
+    }
+
+    mock.backend().me_500 = true;
+    wait_event(&mut rx, |e| *e == PlatformEvent::LinkChanged(ServerLink::Offline)).await;
+    assert!(service.snapshot().account.is_some());
+    service.retry_link().await;
+    assert_eq!(service.snapshot().link, ServerLink::Offline);
+    mock.backend().me_500 = false;
+    wait_event(&mut rx, |e| *e == PlatformEvent::LinkChanged(ServerLink::Online)).await;
+    service.shutdown();
+}
+
+/// Nothing listens there: told with the first try, no account to show
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn link_never_there() {
+    let mock = start_mock().await;
+    let dir = temp_dir("link-none");
+    let free = TcpListener::bind("127.0.0.1:0").await.unwrap().local_addr().unwrap().port();
+    let mut code = mock.code();
+    code.server_url = format!("https://127.0.0.1:{free}/yakamoz/api.php");
+    DataStore::new(&dir, None, false).save_session(&code.server_url, "tok-alice", "alice").unwrap();
+    let mut cfg = config(&mock, &dir);
+    cfg.server = Some(code);
+    let service = PlatformService::start(cfg).unwrap();
+    assert_eq!(service.snapshot().link, ServerLink::Connecting);
+    wait_until(|| service.snapshot().link == ServerLink::Offline).await;
+    let s = service.snapshot();
+    assert!(s.signed_in && s.account.is_none());
+    service.shutdown();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

@@ -46,7 +46,7 @@ export global Diyalog {
     callback pair-remove-saved(string);
     callback pair-delete();
     callback pair-close();
-    // The steps: 0 the console, 1 the PSN account, 2 the code, 3 done. By hand ("Gelişmiş ekleme", "Düzenle"): one page
+    // The steps: 0 the console, 1 the PSN account, 2 the code, 3 the PS5's automatic login, 4 done. By hand ("Gelişmiş ekleme", "Düzenle"): one page
     in-out property <int> pair-step;
     in-out property <bool> pair-manual;
     // The consoles on this network (text: the name, kind: the line under it, id: the address)
@@ -368,22 +368,17 @@ component Turn inherits Rectangle {
     ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 
-// Where the code is on the PS5: seven pictures that go on by themselves until somebody turns them or types
+// The way through the PS5's menus: pictures that go on by themselves until somebody turns them or types
 component PairGuide inherits Rectangle {
+    // Which ones of Diyalog.guide-pictures, and what to do at each
+    in property <[int]> shown;
+    in property <[string]> words;
+    property <int> count: root.shown.length;
     property <int> at;
     property <int> before;
     property <bool> turned;
     property <duration> began: -1s;
     property <float> t: Sahne.ease(clamp((Sahne.now - root.began) / 320ms, 0, 1));
-    property <[string]> words: [
-        Tr.t("PS5'in ana ekranında, sağ üstteki Ayarlar'ı aç."),
-        Tr.t("Listeden Sistem'i seç."),
-        Tr.t("Uzaktan Oynama'ya gir."),
-        Tr.t("\"Uzaktan Oynama'yı Etkinleştir\"i aç."),
-        Tr.t("Oviora'da seçtiğin hesabın düğmesini aç."),
-        Tr.t("Bir geri dön ve \"Cihazı Eşleştir\"i seç."),
-        Tr.t("Çıkan 8 haneli kodu aşağıya yaz; kod 5 dakika geçerlidir."),
-    ];
     function show(which: int) {
         root.before = root.at;
         root.at = which;
@@ -392,8 +387,8 @@ component PairGuide inherits Rectangle {
     height: picture.height + 34px;
     Timer {
         interval: 3600ms;
-        running: !root.turned && !Tema.reduced && !hover.has-hover && Diyalog.pair-digit-count == 0 && !Diyalog.pair-busy && Diyalog.guide-pictures.length > 0;
-        triggered => { root.show(mod(root.at + 1, 7)); }
+        running: !root.turned && !Tema.reduced && !hover.has-hover && (Diyalog.pair-digit-count == 0 || Diyalog.pair-step != 2) && !Diyalog.pair-busy && Diyalog.guide-pictures.length > 0;
+        triggered => { root.show(mod(root.at + 1, root.count)); }
     }
     picture := Rectangle {
         x: (parent.width - self.width) / 2;
@@ -405,12 +400,12 @@ component PairGuide inherits Rectangle {
         if Diyalog.guide-pictures.length > 0: Image {
             width: 100%;
             height: 100%;
-            source: Diyalog.guide-pictures[root.before];
+            source: Diyalog.guide-pictures[root.shown[root.before]];
         }
         if Diyalog.guide-pictures.length > 0: Image {
             width: 100%;
             height: 100%;
-            source: Diyalog.guide-pictures[root.at];
+            source: Diyalog.guide-pictures[root.shown[root.at]];
             opacity: root.t;
         }
         hover := TouchArea { }
@@ -418,13 +413,13 @@ component PairGuide inherits Rectangle {
     Turn {
         x: (picture.x - self.width) / 2;
         y: (picture.height - self.height) / 2;
-        clicked => { root.turned = true; root.show(mod(root.at + 6, 7)); }
+        clicked => { root.turned = true; root.show(mod(root.at + root.count - 1, root.count)); }
     }
     Turn {
         forward: true;
         x: picture.x + picture.width + (picture.x - self.width) / 2;
         y: (picture.height - self.height) / 2;
-        clicked => { root.turned = true; root.show(mod(root.at + 1, 7)); }
+        clicked => { root.turned = true; root.show(mod(root.at + 1, root.count)); }
     }
     HorizontalLayout {
         x: picture.x;
@@ -436,7 +431,7 @@ component PairGuide inherits Rectangle {
         Text { text: root.words[root.at]; horizontal-stretch: 1; vertical-alignment: center; overflow: elide; font-size: 14px; color: Tema.text; }
         HorizontalLayout {
             spacing: 5px;
-            for i in 7: VerticalLayout {
+            for i in root.count: VerticalLayout {
                 alignment: center;
                 Rectangle {
                     width: i == root.at ? 16px : 6px;
@@ -450,18 +445,19 @@ component PairGuide inherits Rectangle {
     }
 }
 
-// Pairing in three steps: pick the console, pick the PSN account, type the code. No address, no account id to know.
+// Pairing in four steps: pick the console, pick the PSN account, type the code, turn the automatic login on. No address, no account id to know.
 export component PairSteps inherits Card {
     card-width: 640px;
     steps: true;
     title: Diyalog.pair-step == 0 ? Tr.t("Konsolunu seç")
         : Diyalog.pair-step == 1 ? Tr.t("PSN hesabını seç")
         : Diyalog.pair-step == 2 ? Tr.t("Kodu gir")
+        : Diyalog.pair-step == 3 ? Tr.t("Otomatik oturumu aç")
         : Tr.t("Konsolun hazır");
     // A click beside the card does nothing: the code is read from another screen, half done work must not vanish
     dismissed => { }
 
-    if Diyalog.pair-step < 3: HorizontalLayout {
+    if Diyalog.pair-step < 4: HorizontalLayout {
         padding-top: 4px;
         padding-bottom: 10px;
         spacing: 24px;
@@ -469,6 +465,7 @@ export component PairSteps inherits Card {
         StepMark { number: 1; text: Tr.t("Konsol"); }
         StepMark { number: 2; text: Tr.t("PSN hesabı"); }
         StepMark { number: 3; text: Tr.t("Kod"); }
+        StepMark { number: 4; text: Tr.t("Otomatik oturum"); }
     }
     if Diyalog.pair-error && Diyalog.pair-status != "": Problem { text: Diyalog.pair-status; }
 
@@ -531,7 +528,18 @@ export component PairSteps inherits Card {
     // 3: the code the console shows
     if Diyalog.pair-step == 2: VerticalLayout {
         spacing: 10px;
-        PairGuide { }
+        PairGuide {
+            shown: [0, 1, 2, 3, 4, 5, 6];
+            words: [
+                Tr.t("PS5'in ana ekranında, sağ üstteki Ayarlar'ı aç."),
+                Tr.t("Listeden Sistem'i seç."),
+                Tr.t("Uzaktan Oynama'ya gir."),
+                Tr.t("\"Uzaktan Oynama'yı Etkinleştir\"i aç."),
+                Tr.t("Oviora'da seçtiğin hesabın düğmesini aç."),
+                Tr.t("Bir geri dön ve \"Cihazı Eşleştir\"i seç."),
+                Tr.t("Çıkan 8 haneli kodu aşağıya yaz; kod 5 dakika geçerlidir."),
+            ];
+        }
         CodeBoxes { }
         HorizontalLayout {
             height: 32px;
@@ -557,8 +565,29 @@ export component PairSteps inherits Card {
         }
     }
 
-    // Done
+    // 4: the console signs the account in by itself when it is switched on
     if Diyalog.pair-step == 3: VerticalLayout {
+        spacing: 12px;
+        Hint { text: Tr.t("Konsolu DualSense ile açarsan PS5 kullanıcı seçme ekranında bekler ve Uzaktan Oynama bağlanamaz. Bu ayar açıkken hesabın kendiliğinden açılır, sorun olmaz."); }
+        PairGuide {
+            shown: [0, 7, 8, 9];
+            words: [
+                Tr.t("PS5'in ana ekranında, sağ üstteki Ayarlar'ı aç."),
+                Tr.t("Listeden Kullanıcılar ve Hesaplar'ı seç."),
+                Tr.t("Soldan Oturum Ayarları'na gir."),
+                Tr.t("\"PS5 Sisteminde Otomatik Olarak Oturum Aç\"ı aç."),
+            ];
+        }
+        Text {
+            text: Tr.t("PS5'te Bluetooth açık olmalı. Konsolu birden fazla kişi kullanıyorsa, bu ayarı en son açanın hesabı açılır.");
+            wrap: word-wrap;
+            font-size: Tema.meta-size;
+            color: Tema.faint;
+        }
+    }
+
+    // Done
+    if Diyalog.pair-step == 4: VerticalLayout {
         spacing: 14px;
         HorizontalLayout {
             padding-top: 8px;
@@ -594,13 +623,15 @@ export component PairSteps inherits Card {
             clicked => { Diyalog.pair-go(Diyalog.pair-step); Diyalog.pair-manual = true; }
         }
         Rectangle { horizontal-stretch: 1; }
-        TextButton {
+        if Diyalog.pair-step == 3: TextButton { kind: "quiet"; text: Tr.t("Daha sonra"); clicked => { Diyalog.pair-go(4); } }
+        if Diyalog.pair-step == 3: TextButton { kind: "primary"; text: Tr.t("Açtım, devam et"); clicked => { Diyalog.pair-go(4); } }
+        if Diyalog.pair-step != 3: TextButton {
             kind: "quiet";
-            text: Diyalog.pair-step == 3 ? Tr.t("Kapat") : Tr.t("Vazgeç");
+            text: Diyalog.pair-step == 4 ? Tr.t("Kapat") : Tr.t("Vazgeç");
             disabled: Diyalog.pair-busy;
             clicked => { Diyalog.pair-close(); }
         }
-        if Diyalog.pair-step == 3: TextButton { kind: "primary"; text: Tr.t("Şimdi bağlan"); clicked => { Diyalog.pair-connect(); } }
+        if Diyalog.pair-step == 4: TextButton { kind: "primary"; text: Tr.t("Şimdi bağlan"); clicked => { Diyalog.pair-connect(); } }
     }
 }
 

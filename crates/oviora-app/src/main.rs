@@ -235,7 +235,8 @@ impl EngineReport {
             // The engine's own line is a technical one ("giriş 1920×1080 / taban …"): for the log, not for the page
             (PREPARING.to_owned(), false)
         } else {
-            ("Yayın başlatılıyor…".to_owned(), false)
+            // Nobody said anything yet: no stage's line, the bar would jump there
+            ("Bağlanılıyor…".to_owned(), false)
         }
     }
 
@@ -774,6 +775,10 @@ fn main() {
         let weak = app.as_weak();
         app.on_toggle_overlay(move || {
             let app = weak.unwrap();
+            // Not over the connecting scene (Ctrl+O, the pad's combination, a message): the game is not there yet
+            if !app.get_overlay_open() && app.get_page() == "stream" && app.global::<Baglanti>().get_shown() {
+                return;
+            }
             app.set_overlay_open(!app.get_overlay_open());
         });
     }

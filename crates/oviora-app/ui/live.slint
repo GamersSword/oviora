@@ -64,6 +64,10 @@ export global Live {
     // Account
     in property <bool> signed-in;
     in property <bool> loaded;
+    // The server: "" it answers, "wait" asked and no answer yet, "lost"; no-network: this PC has no way out at all
+    in property <string> link;
+    in property <bool> no-network;
+    callback retry-link();
     in property <string> user;
     in property <string> user-initial;
     in property <int> unread;

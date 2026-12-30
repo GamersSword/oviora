@@ -52,6 +52,8 @@ pub(crate) fn random_hex16() -> String {
 #[derive(Debug, Clone)]
 pub struct Timing {
     pub account: Duration,
+    /// After the first unanswered `me` of a working connection
+    pub link_recheck: Duration,
     pub first_update: Duration,
     pub update: Duration,
     pub messages: Duration,
@@ -65,6 +67,7 @@ impl Default for Timing {
     fn default() -> Self {
         Self {
             account: Duration::from_millis(crate::server::ACCOUNT_MS as u64),
+            link_recheck: Duration::from_secs(2),
             first_update: Duration::from_secs(8),
             update: Duration::from_millis(crate::server::UPDATE_CHECK_MS as u64),
             messages: Duration::from_secs(10),
@@ -207,6 +210,16 @@ pub struct MessagesSummary {
     pub typing: Vec<String>,
 }
 
+/// Whether the server answers (told by the `me` polls while signed in).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum ServerLink {
+    /// Asked, no answer yet: after the sign-in, or "Şimdi dene".
+    #[default]
+    Connecting,
+    Online,
+    Offline,
+}
+
 /// Everything the UI shows, readable at any time (`PlatformService::snapshot`).
 #[derive(Debug, Clone, Default)]
 pub struct PlatformSnapshot {
@@ -214,6 +227,7 @@ pub struct PlatformSnapshot {
     pub configured: bool,
     pub server_url: String,
     pub signed_in: bool,
+    pub link: ServerLink,
     pub user: String,
     pub installed_version: String,
     /// The last `me` view (consoles incl. PSN ones and shared ones in `available`, friends, requests).
@@ -239,6 +253,8 @@ pub enum PlatformEvent {
     /// Signed out; `reason` is the server's text when it ended the login (`Oturum kapandı`).
     SignedOut { reason: Option<String> },
     AccountChanged(AccountChanges),
+    /// The server was reached or lost.
+    LinkChanged(ServerLink),
     GroupsChanged,
     /// A group the user just created (`groupCreated`).
     GroupCreated(i32),
@@ -300,6 +316,9 @@ pub(crate) struct State {
     pub token: Zeroizing<String>,
     pub user: String,
     pub signed_in: bool,
+    pub link: ServerLink,
+    /// `me` polls without an answer since the last one that came
+    pub link_failures: u32,
     pub account_raw: Option<Value>,
     pub account: Option<AccountView>,
     pub groups_raw: Option<Value>,
@@ -425,6 +444,8 @@ impl Core {
         let user = {
             let mut s = self.lock();
             s.signed_in = true;
+            s.link = ServerLink::Connecting;
+            s.link_failures = 0;
             s.groups_unsupported = false;
             s.user.clone()
         };
@@ -627,6 +648,10 @@ impl Core {
         if auth != self.auth_gen_now() {
             return Err("signed out".into());
         }
+        let missed = reply.unreachable();
+        if missed {
+            self.link_missed();
+        }
         match reply.error {
             Some(e) => Err(e),
             None => {
@@ -634,6 +659,54 @@ impl Core {
                 Ok(())
             }
         }
+        .inspect(|()| self.set_link(ServerLink::Online))
+        .inspect_err(|_| {
+            // An answer, only not the one asked for: the server is there
+            if !missed {
+                self.set_link(ServerLink::Online);
+            }
+        })
+    }
+
+    pub fn set_link(&self, link: ServerLink) {
+        let changed = {
+            let mut s = self.lock();
+            if link == ServerLink::Online {
+                s.link_failures = 0;
+            }
+            std::mem::replace(&mut s.link, link) != link
+        };
+        if changed {
+            self.emit(PlatformEvent::LinkChanged(link));
+        }
+    }
+
+    /// One lost request of a working connection is no news: asked again soon, told when that fails too.
+    fn link_missed(self: &Arc<Self>) {
+        let first_of_working = {
+            let mut s = self.lock();
+            s.link_failures = s.link_failures.saturating_add(1);
+            s.link_failures == 1 && s.account.is_some()
+        };
+        if !first_of_working {
+            self.set_link(ServerLink::Offline);
+            return;
+        }
+        let me = self.clone();
+        let auth = self.auth_gen_now();
+        self.rt.spawn(async move {
+            tokio::time::sleep(me.cfg.timing.link_recheck).await;
+            if auth == me.auth_gen_now() && me.lock().link_failures == 1 {
+                me.recheck().await;
+            }
+        });
+    }
+
+    /// Boxed: `refresh_account` leads here and back
+    fn recheck(self: Arc<Self>) -> std::pin::Pin<Box<dyn Future<Output = ()> + Send>> {
+        Box::pin(async move {
+            let _ = self.refresh_account().await;
+        })
     }
 
     /// `refresh`: me + groups + events.
@@ -1422,6 +1495,7 @@ impl PlatformService {
             configured: self.core.api.is_some(),
             server_url: self.core.server_url.clone(),
             signed_in: s.signed_in && self.core.api.is_some(),
+            link: s.link,
             user: s.user.clone(),
             installed_version: self.core.version.clone(),
             account: s.account.clone(),
@@ -1464,6 +1538,14 @@ impl PlatformService {
 
     /// me + groups + notifications now.
     pub async fn refresh(&self) {
+        self.core.refresh().await;
+    }
+
+    /// "Şimdi dene": asks the lost server at once.
+    pub async fn retry_link(&self) {
+        if self.core.signed_in() && self.core.lock().link == ServerLink::Offline {
+            self.core.set_link(ServerLink::Connecting);
+        }
         self.core.refresh().await;
     }
 

@@ -19,6 +19,8 @@ use crate::server::{ParsedAnswer, build_request_body, matches_pinned_cert, parse
 
 /// `QNetworkRequest::setTransferTimeout(30000)` for API calls.
 pub const API_TRANSFER_TIMEOUT: Duration = Duration::from_secs(30);
+/// A server that does not even take the connection: said after this long
+pub const API_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 /// What Qt's network stack sends when no User-Agent is set (the server has always seen this).
 pub const API_USER_AGENT: &str = "Mozilla/5.0";
 /// GitHub requests (`githubCheckUpdate`, `zipRange`).
@@ -114,6 +116,11 @@ impl ApiReply {
         self.error.is_none()
     }
 
+    /// Nothing answered, or only the web server in front of a program that does not run (5xx).
+    pub fn unreachable(&self) -> bool {
+        self.error.is_some() && (self.http_status == 0 || self.http_status >= 500)
+    }
+
     pub fn value(&self) -> Value {
         Value::Object(self.json.clone())
     }
@@ -153,7 +160,7 @@ impl ApiClient {
         let mut builder = reqwest::Client::builder()
             .default_headers(headers)
             .user_agent(API_USER_AGENT)
-            .connect_timeout(API_TRANSFER_TIMEOUT)
+            .connect_timeout(API_CONNECT_TIMEOUT)
             .read_timeout(API_TRANSFER_TIMEOUT)
             .redirect(reqwest::redirect::Policy::none());
         if !cert_fp.is_empty() {

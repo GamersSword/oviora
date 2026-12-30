@@ -33827,11 +33827,39 @@
    "de": "Die PS5 hat die Videoverbindung über das Internet nicht geöffnet."
   },
   {
-   "zh": "PS5 internet üzerinden girişi reddetti.",
+   "zh": "PS5 girişi kabul etmedi. PS5 hesap seçme ekranındaysa hesabını seçip yeniden dene.",
    "src": "crates/oviora-app/src/stream.rs",
-   "tr": "PS5 internet üzerinden girişi reddetti.",
-   "en": "The PS5 refused the sign-in over the internet.",
-   "de": "Die PS5 hat die Anmeldung über das Internet abgelehnt."
+   "tr": "PS5 girişi kabul etmedi. PS5 hesap seçme ekranındaysa hesabını seçip yeniden dene.",
+   "en": "The PS5 did not accept the sign-in. If it shows the user selection, pick your user and try again.",
+   "de": "Die PS5 hat die Anmeldung nicht angenommen. Wenn sie die Nutzerauswahl zeigt, wähle deinen Nutzer und versuche es erneut."
+  },
+  {
+   "zh": "Bağlanılıyor…",
+   "src": "crates/oviora-app/src/main.rs",
+   "tr": "Bağlanılıyor…",
+   "en": "Connecting…",
+   "de": "Verbindung wird hergestellt…"
+  },
+  {
+   "zh": "PS5'te hesabını seçmen bekleniyor…",
+   "src": "crates/oviora-app/src/stream.rs",
+   "tr": "PS5'te hesabını seçmen bekleniyor…",
+   "en": "Waiting for you to pick your user on the PS5…",
+   "de": "Warten, bis du auf der PS5 deinen Nutzer auswählst…"
+  },
+  {
+   "zh": "PS5'te hesap seçilmedi. PS5'te hesabını seçip yeniden bağlan.",
+   "src": "crates/oviora-app/src/stream.rs",
+   "tr": "PS5'te hesap seçilmedi. PS5'te hesabını seçip yeniden bağlan.",
+   "en": "No user was picked on the PS5. Pick yours there and connect again.",
+   "de": "Auf der PS5 wurde kein Nutzer ausgewählt. Wähle dort deinen aus und verbinde dich erneut."
+  },
+  {
+   "zh": "PS5 açık ama kimse oturum açmamış. Hesabını seçince kendisi bağlanır.",
+   "src": "crates/oviora-app/src/connecting.rs",
+   "tr": "PS5 açık ama kimse oturum açmamış. Hesabını seçince kendisi bağlanır.",
+   "en": "The PS5 is on, but nobody is signed in. It connects by itself once you pick your user.",
+   "de": "Die PS5 ist an, aber niemand ist angemeldet. Sobald du deinen Nutzer auswählst, wird automatisch verbunden."
   },
   {
    "zh": "Kenar ambiyansı",
@@ -34091,6 +34119,69 @@
    "tr": "Kodu gir",
    "en": "Enter the code",
    "de": "Gib den Code ein"
+  },
+  {
+   "zh": "Otomatik oturumu aç",
+   "src": "crates/oviora-app/ui/dialogs.slint",
+   "tr": "Otomatik oturumu aç",
+   "en": "Turn on automatic login",
+   "de": "Automatischen Login einschalten"
+  },
+  {
+   "zh": "Otomatik oturum",
+   "src": "crates/oviora-app/ui/dialogs.slint",
+   "tr": "Otomatik oturum",
+   "en": "Automatic login",
+   "de": "Automatischer Login"
+  },
+  {
+   "zh": "Konsolu DualSense ile açarsan PS5 kullanıcı seçme ekranında bekler ve Uzaktan Oynama bağlanamaz. Bu ayar açıkken hesabın kendiliğinden açılır, sorun olmaz.",
+   "src": "crates/oviora-app/ui/dialogs.slint",
+   "tr": "Konsolu DualSense ile açarsan PS5 kullanıcı seçme ekranında bekler ve Uzaktan Oynama bağlanamaz. Bu ayar açıkken hesabın kendiliğinden açılır, sorun olmaz.",
+   "en": "If you turn the console on with the DualSense, the PS5 waits on the user selection screen and Remote Play cannot connect. With this setting on, your account is logged in by itself and there is no problem.",
+   "de": "Wenn du die Konsole mit dem DualSense einschaltest, wartet die PS5 auf der Nutzerauswahl und Remote Play kann sich nicht verbinden. Ist diese Einstellung an, wird dein Konto von selbst eingeloggt und das Problem tritt nicht auf."
+  },
+  {
+   "zh": "Listeden Kullanıcılar ve Hesaplar'ı seç.",
+   "src": "crates/oviora-app/ui/dialogs.slint",
+   "tr": "Listeden Kullanıcılar ve Hesaplar'ı seç.",
+   "en": "Choose Users and Accounts from the list.",
+   "de": "Wähle Benutzer und Konten aus der Liste."
+  },
+  {
+   "zh": "Soldan Oturum Ayarları'na gir.",
+   "src": "crates/oviora-app/ui/dialogs.slint",
+   "tr": "Soldan Oturum Ayarları'na gir.",
+   "en": "Go to Login Settings on the left.",
+   "de": "Gehe links zu Login-Einstellungen."
+  },
+  {
+   "zh": "\"PS5 Sisteminde Otomatik Olarak Oturum Aç\"ı aç.",
+   "src": "crates/oviora-app/ui/dialogs.slint",
+   "tr": "\"PS5 Sisteminde Otomatik Olarak Oturum Aç\"ı aç.",
+   "en": "Turn on \"Log In to PS5 Automatically\".",
+   "de": "Schalte \"Automatisch bei PS5 einloggen\" ein."
+  },
+  {
+   "zh": "PS5'te Bluetooth açık olmalı. Konsolu birden fazla kişi kullanıyorsa, bu ayarı en son açanın hesabı açılır.",
+   "src": "crates/oviora-app/ui/dialogs.slint",
+   "tr": "PS5'te Bluetooth açık olmalı. Konsolu birden fazla kişi kullanıyorsa, bu ayarı en son açanın hesabı açılır.",
+   "en": "Your PS5 needs Bluetooth turned on. If several people use the console, the account of the last person who turned this on is logged in.",
+   "de": "Auf der PS5 muss Bluetooth eingeschaltet sein. Nutzen mehrere Personen die Konsole, wird das Konto eingeloggt, das diese Einstellung zuletzt eingeschaltet hat."
+  },
+  {
+   "zh": "Daha sonra",
+   "src": "crates/oviora-app/ui/dialogs.slint",
+   "tr": "Daha sonra",
+   "en": "Later",
+   "de": "Später"
+  },
+  {
+   "zh": "Açtım, devam et",
+   "src": "crates/oviora-app/ui/dialogs.slint",
+   "tr": "Açtım, devam et",
+   "en": "It's on, continue",
+   "de": "Ist an, weiter"
   },
   {
    "zh": "Konsolun hazır",
@@ -34818,7 +34909,7 @@
    "src": "crates/oviora-app/ui/dialogs.slint",
    "tr": "PS5'in ana ekranında, sağ üstteki Ayarlar'ı aç.",
    "en": "On the PS5's home screen, open Settings at the top right.",
-   "de": "Öffne auf dem Startbildschirm der PS5 oben rechts die Einstellungen."
+   "de": "Öffne auf der PS5 oben rechts die Einstellungen."
   },
   {
    "zh": "Listeden Sistem'i seç.",
@@ -37326,6 +37417,76 @@
    "tr": "Görüntü hazırlanıyor…",
    "en": "Preparing the picture…",
    "de": "Bild wird vorbereitet…"
+  },
+  {
+   "zh": "Sunucuya bağlanılıyor…",
+   "src": "crates/oviora-app/ui/home.slint",
+   "tr": "Sunucuya bağlanılıyor…",
+   "en": "Connecting to the server…",
+   "de": "Verbindung zum Server wird hergestellt…"
+  },
+  {
+   "zh": "İnternet bağlantısı yok",
+   "src": "crates/oviora-app/ui/home.slint",
+   "tr": "İnternet bağlantısı yok",
+   "en": "No internet connection",
+   "de": "Keine Internetverbindung"
+  },
+  {
+   "zh": "Oviora sunucusuna ulaşılamıyor",
+   "src": "crates/oviora-app/ui/home.slint",
+   "tr": "Oviora sunucusuna ulaşılamıyor",
+   "en": "The Oviora server cannot be reached",
+   "de": "Der Oviora-Server ist nicht erreichbar"
+  },
+  {
+   "zh": "Ağ kablosunu ya da Wi-Fi'yi kontrol et. Bağlantı gelince kendiliğinden yeniden denenir.",
+   "src": "crates/oviora-app/ui/home.slint",
+   "tr": "Ağ kablosunu ya da Wi-Fi'yi kontrol et. Bağlantı gelince kendiliğinden yeniden denenir.",
+   "en": "Check the network cable or Wi-Fi. Oviora tries again by itself once the connection is back.",
+   "de": "Prüfe das Netzwerkkabel oder das WLAN. Sobald die Verbindung wieder da ist, versucht Oviora es von selbst erneut."
+  },
+  {
+   "zh": "PSN üzerinden bağlanma, arkadaşlar ve mesajlar şu an çalışmıyor; kendiliğinden yeniden deneniyor. Bu ağdaki PS5'lere yine bağlanabilirsin.",
+   "src": "crates/oviora-app/ui/home.slint",
+   "tr": "PSN üzerinden bağlanma, arkadaşlar ve mesajlar şu an çalışmıyor; kendiliğinden yeniden deneniyor. Bu ağdaki PS5'lere yine bağlanabilirsin.",
+   "en": "Connecting over PSN, friends and messages are not working right now; Oviora keeps trying by itself. You can still connect to the PS5s on this network.",
+   "de": "Verbindungen über PSN, Freunde und Nachrichten funktionieren gerade nicht; Oviora versucht es von selbst weiter. Mit den PS5-Konsolen in diesem Netzwerk kannst du dich weiterhin verbinden."
+  },
+  {
+   "zh": "Şimdi dene",
+   "src": "crates/oviora-app/ui/home.slint",
+   "tr": "Şimdi dene",
+   "en": "Try now",
+   "de": "Jetzt versuchen"
+  },
+  {
+   "zh": "Sunucuya bağlanınca burada görünür",
+   "src": "crates/oviora-app/ui/home.slint",
+   "tr": "Sunucuya bağlanınca burada görünür",
+   "en": "Shown here once the server is connected",
+   "de": "Wird hier angezeigt, sobald der Server verbunden ist"
+  },
+  {
+   "zh": "Sunucuya bağlanıldı",
+   "src": "crates/oviora-app/src/live.rs",
+   "tr": "Sunucuya bağlanıldı",
+   "en": "Connected to the server",
+   "de": "Mit dem Server verbunden"
+  },
+  {
+   "zh": "PSN, arkadaşlar ve mesajlar yeniden kullanılabilir.",
+   "src": "crates/oviora-app/src/live.rs",
+   "tr": "PSN, arkadaşlar ve mesajlar yeniden kullanılabilir.",
+   "en": "PSN, friends and messages are available again.",
+   "de": "PSN, Freunde und Nachrichten sind wieder verfügbar."
+  },
+  {
+   "zh": "durumu bilinmiyor",
+   "src": "crates/oviora-app/src/live.rs",
+   "tr": "durumu bilinmiyor",
+   "en": "state unknown",
+   "de": "Status unbekannt"
   }
  ]
 }

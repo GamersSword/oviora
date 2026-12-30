@@ -260,6 +260,7 @@ impl Tips {
 fn stage_detail(status: &str) -> &'static str {
     match status {
         s if s.contains("PIN") => "Konsoldaki giriş PIN'ini Ayarlar › Kullanıcılar ve Hesaplar bölümünden kapatabilirsin.",
+        "PS5'te hesabını seçmen bekleniyor…" => "PS5 açık ama kimse oturum açmamış. Hesabını seçince kendisi bağlanır.",
         "Bağlantı ölçülüyor…" => "Ağın hızı ölçülüyor; birkaç saniye sürebilir.",
         s if s.starts_with("PS5 önceki") => "Yeniden basmana gerek yok, hazır olunca kendisi bağlanır.",
         "Konsol ayrılıyor…" | "PSN'e bağlanılıyor…" | "Adres bulunuyor…" | "PS5 çağrılıyor…" | "Bağlantı açılıyor…" => {

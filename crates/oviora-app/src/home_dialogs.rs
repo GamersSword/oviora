@@ -1717,6 +1717,7 @@ fn start_ana_ekran_shots(app: &AppWindow, prefix: String) {
             d.set_pair_status(ss(tr("Konsol kaydı tamamlayamadı. Konsolda \"Cihazı Eşleştir\"i yeniden aç ve çıkan yeni kodu gir.")));
             d.set_pair_error(true);
         })),
+        ("pair-login", Box::new(|app| app.global::<crate::Diyalog>().invoke_pair_go(crate::pair::STEP_LOGIN))),
         ("pair-done", Box::new(|app| {
             let d = app.global::<crate::Diyalog>();
             d.set_pair_error(false);

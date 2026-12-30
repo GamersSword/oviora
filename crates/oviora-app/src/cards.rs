@@ -343,7 +343,11 @@ impl Cards {
                 } else {
                     "İmleç serbest · fareyle nişan için %1"
                 };
-                g.set_aim_hint(tr_args(line, &[&crate::shortcuts::name(k)]).into());
+                #[cfg(feature = "engine")]
+                let k = crate::shortcuts::name(k);
+                #[cfg(not(feature = "engine"))]
+                let k = k.to_string();
+                g.set_aim_hint(tr_args(line, &[&k]).into());
                 self.aim_since = Some(now);
             }
         }

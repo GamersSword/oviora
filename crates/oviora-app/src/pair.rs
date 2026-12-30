@@ -64,7 +64,9 @@ impl PairError {
 pub const STEP_CONSOLE: i32 = 0;
 pub const STEP_ACCOUNT: i32 = 1;
 pub const STEP_CODE: i32 = 2;
-pub const STEP_DONE: i32 = 3;
+/// The PS5's automatic login: without it a PS5 switched on with its pad waits on its user selection and takes no connection
+pub const STEP_LOGIN: i32 = 3;
+pub const STEP_DONE: i32 = 4;
 
 /// Where a failure sends the user back to and what to do there. `seen`: the console is on this network now
 fn failure_step(e: &PairError, seen: bool) -> (i32, &'static str) {
@@ -1370,7 +1372,7 @@ fn submit() {
                 Ok((nick, id)) => {
                     *c.paired.borrow_mut() = id;
                     d.set_pair_pin(SharedString::new());
-                    d.set_pair_step(STEP_DONE);
+                    d.set_pair_step(if manual { STEP_DONE } else { STEP_LOGIN });
                     let shown = [d.get_pair_name().trim().to_string(), nick.clone()].into_iter().find(|n| !n.is_empty());
                     if let Some(shown) = shown {
                         d.set_pair_console(shown.into());

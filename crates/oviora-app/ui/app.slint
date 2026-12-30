@@ -454,7 +454,7 @@ export component AppWindow inherits Window {
             init => { self.born = Sahne.start(); }
             property <float> enter-t: Tema.reduced || self.gone ? 1 : Sahne.ease(clamp((Sahne.now - self.born) / 400ms, 0, 1));
             property <float> k: max(0.75, min(self.width / 1100px, self.height / 760px, 1.25));
-            property <bool> home-ready: Live.loaded || !Live.configured || (!Live.signed-in && !Live.busy);
+            property <bool> home-ready: Live.loaded || Live.link == "lost" || !Live.configured || (!Live.signed-in && !Live.busy);
             background: Tema.bg;
             visible: self.opacity > 0.01;
             opacity: self.gone ? 0 : 1;

@@ -43,6 +43,9 @@ pub const SESSION_CONNECT_TIMEOUT_MS: u64 = 5000;
 pub const SESSION_EXPECT_TIMEOUT_MS: u64 = 5000;
 /// Wait for the ctrl channel to deliver the session id or a PIN request (`SESSION_EXPECT_CTRL_START_MS`).
 pub const SESSION_EXPECT_CTRL_START_MS: u64 = 20_000;
+/// At home the console answers a login it refuses (state 0x2: nobody is signed in on it, it shows its user selection)
+/// at once and then never sends a session id: what else may still come (a PIN request) is waited for this long.
+pub const SESSION_LOGIN_REFUSED_MS: u64 = 1000;
 /// The pause after the session request before ctrl starts ("PS4 doesn't always react right away").
 pub const SESSION_POST_REQUEST_WAIT_MS: u64 = 10;
 /// Ctrl connect and HTTP response timeouts (`CTRL_EXPECT_TIMEOUT`).
@@ -1163,6 +1166,11 @@ impl SessionMachine {
                     crate::ctrl::CtrlLoginState::PinIncorrect => 1,
                     crate::ctrl::CtrlLoginState::Other(b) => b,
                 });
+                if self.login_refused_at_home()
+                    && let Phase::CtrlStartWait { deadline_us } = &mut self.phase
+                {
+                    *deadline_us = (*deadline_us).min(self.now_us + SESSION_LOGIN_REFUSED_MS * 1000);
+                }
             }
             CtrlEvent::SwitchToStreamConnectionAck => self.switch_acked = true,
             CtrlEvent::HeartbeatReceived => {}
@@ -1175,6 +1183,14 @@ impl SessionMachine {
             CtrlEvent::Failed(reason) => self.set_ctrl_failed(reason),
             other => self.events.push_back(SessionEvent::Ctrl(other)),
         }
+    }
+
+    /// LAN: the console refused the login and neither gave a session id nor asked for a PIN.
+    fn login_refused_at_home(&self) -> bool {
+        self.config.psn_port.is_none()
+            && !self.session_id_received
+            && !self.pin_requested
+            && self.ctrl_login_state.is_some_and(|s| s > 1)
     }
 
     fn set_ctrl_failed(&mut self, reason: QuitReason) {
@@ -1726,6 +1742,13 @@ impl SessionMachine {
                     }
                     if self.ctrl_failed {
                         self.ctrl_failed_quit();
+                        return;
+                    }
+                    if self.login_refused_at_home() {
+                        // A made-up session id leads nowhere and leaves the console "in use" for a while
+                        self.quit_reason = QuitReason::PsnCtrlLoginRejected;
+                        self.quit_reason_str = Some(format!("ctrl login state {:#x}", self.ctrl_login_state.unwrap_or(0)));
+                        self.quit(true);
                         return;
                     }
                     self.after_ctrl_start_wait();

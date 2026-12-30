@@ -15,13 +15,17 @@ macro_rules! set {
             include_bytes!(concat!("../ui/rehber/", $lang, "-5.jpg")),
             include_bytes!(concat!("../ui/rehber/", $lang, "-6.jpg")),
             include_bytes!(concat!("../ui/rehber/", $lang, "-7.jpg")),
+            // The automatic login: after the first picture
+            include_bytes!(concat!("../ui/rehber/", $lang, "-8.jpg")),
+            include_bytes!(concat!("../ui/rehber/", $lang, "-9.jpg")),
+            include_bytes!(concat!("../ui/rehber/", $lang, "-10.jpg")),
         ]
     };
 }
 
-static TR: [&[u8]; 7] = set!("tr");
-static EN: [&[u8]; 7] = set!("en");
-static DE: [&[u8]; 7] = set!("de");
+static TR: [&[u8]; 10] = set!("tr");
+static EN: [&[u8]; 10] = set!("en");
+static DE: [&[u8]; 10] = set!("de");
 
 /// The card's colour (theme.slint surface) behind the round corners
 const GROUND: [u8; 3] = [0x15, 0x14, 0x1B];
@@ -37,7 +41,7 @@ pub fn init(app: &AppWindow) {
     APP.with(|a| *a.borrow_mut() = Some(app.as_weak()));
 }
 
-fn set_for(lang: &str) -> (&'static str, &'static [&'static [u8]; 7]) {
+fn set_for(lang: &str) -> (&'static str, &'static [&'static [u8]; 10]) {
     match lang {
         "tr" => ("tr", &TR),
         "de" => ("de", &DE),
@@ -100,7 +104,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_language_has_its_seven_pictures() {
+    fn every_language_has_its_pictures() {
         for lang in ["tr", "en", "de", "fr"] {
             for file in set_for(lang).1 {
                 let p = scaled(file, 480, 10.0).expect("decodes");

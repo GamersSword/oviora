@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 use oviora_platform::discord::turkish_genitive;
 use oviora_platform::server::{legal_url, parse_connection_code, Presence};
-use oviora_platform::service::{PlatformEvent, PlatformService, PlatformSnapshot, ServiceConfig, SessionState};
+use oviora_platform::service::{PlatformEvent, PlatformService, PlatformSnapshot, ServerLink, ServiceConfig, SessionState};
 use oviora_platform::util::{val_bool, val_i64, val_str};
 use oviora_proto::discovery::{DiscoveryHost, HostState};
 use serde_json::{Map, Value, json};
@@ -241,6 +241,10 @@ pub struct Binder {
     dialogs: RefCell<VecDeque<DialogItem>>,
     history: RefCell<History>,
     rebuild_queued: Cell<bool>,
+    /// "Şimdi dene" was pressed: shown as asking until the answer
+    link_asked: Cell<bool>,
+    /// The server was lost since it last answered: its return is told
+    link_lost: Cell<bool>,
     toast_timer: slint::Timer,
     minute_timer: slint::Timer,
     auto_connect_timer: slint::Timer,
@@ -424,6 +428,8 @@ impl Binder {
             dialogs: RefCell::new(VecDeque::new()),
             history: RefCell::new(History::default()),
             rebuild_queued: Cell::new(false),
+            link_asked: Cell::new(false),
+            link_lost: Cell::new(false),
             toast_timer: slint::Timer::default(),
             minute_timer: slint::Timer::default(),
             auto_connect_timer: slint::Timer::default(),
@@ -570,6 +576,7 @@ impl Binder {
                 }
             });
         }
+        live.on_retry_link(with(Box::new(|b| b.retry_link())));
         live.on_refresh_consoles(with(Box::new(|b| {
             if let Some(s) = b.service.clone() {
                 b.handle.spawn(async move {
@@ -600,6 +607,22 @@ impl Binder {
                 }
             });
         }
+    }
+
+    /// "Şimdi dene". A refused connection fails at once: the asking is seen for a moment all the same
+    fn retry_link(&self) {
+        let Some(s) = self.service.clone() else { return };
+        if self.link_asked.replace(true) {
+            return;
+        }
+        self.queue_rebuild();
+        self.handle.spawn(async move {
+            tokio::join!(s.retry_link(), tokio::time::sleep(Duration::from_millis(900)));
+            on_ui(|b| {
+                b.link_asked.set(false);
+                b.queue_rebuild();
+            });
+        });
     }
 
     fn set_lan_search(&self, on: bool) {
@@ -671,6 +694,18 @@ impl Binder {
             PlatformEvent::Notification { notification, announce } => {
                 if announce {
                     self.toast(&tr(&notification.title), &tr(&notification.text));
+                }
+                self.queue_rebuild();
+            }
+            PlatformEvent::LinkChanged(link) => {
+                match link {
+                    ServerLink::Offline => self.link_lost.set(true),
+                    ServerLink::Online => {
+                        if self.link_lost.replace(false) && self.app.upgrade().is_some_and(|a| a.get_page() == "home") {
+                            self.toast("Sunucuya bağlanıldı", "PSN, arkadaşlar ve mesajlar yeniden kullanılabilir.");
+                        }
+                    }
+                    ServerLink::Connecting => {}
                 }
                 self.queue_rebuild();
             }
@@ -1140,10 +1175,19 @@ impl Binder {
         app.global::<StreamMenuState>().set_unread(snap.messages.unread_total);
         live.set_busy(snap.busy);
         live.set_loaded(snap.account.is_some());
+        let lost = snap.signed_in && snap.configured && snap.link == ServerLink::Offline;
+        let link = match snap.link {
+            _ if !snap.signed_in || !snap.configured => "",
+            ServerLink::Online => "",
+            ServerLink::Offline if !self.link_asked.get() => "lost",
+            _ => "wait",
+        };
+        live.set_no_network(lost && no_network());
+        live.set_link(ss(link));
 
         let lan_hosts: Vec<DiscoveryHost> = self.lan.hosts.lock().unwrap().clone();
         let mut actions = RowActions::default();
-        let view = View { snap: &snap, tema: &tema, streamer, hosts: &lan_hosts };
+        let view = View { snap: &snap, tema: &tema, streamer, hosts: &lan_hosts, lost: link != "" };
         let primary = view.primary_key(&lan_hosts);
 
         let empty = Vec::new();
@@ -1219,9 +1263,9 @@ impl Binder {
                     .map(|f| FriendData {
                         name: ss(&f.name),
                         initials: ss(initials(&f.name)),
-                        online: presence_on(&f.presence),
-                        playing: f.presence.state == "playing",
-                        presence: ss(presence_text_i18n(&f.presence, streamer, now)),
+                        online: !lost && presence_on(&f.presence),
+                        playing: !lost && f.presence.state == "playing",
+                        presence: ss(if lost { tr("Durumu bilinmiyor") } else { presence_text_i18n(&f.presence, streamer, now) }),
                         share_summary: ss(share_summary(consoles, &f.name)),
                         share_shown: !consoles.is_empty(),
                         shares: ss(f.shares.join(", ")),
@@ -1254,6 +1298,15 @@ struct View<'a> {
     streamer: bool,
     /// What answers on this network
     hosts: &'a [DiscoveryHost],
+    /// The server does not answer: what it last said about the PS5s may be old, and nothing goes over it
+    lost: bool,
+}
+
+/// No way out of this PC at all (cable out, Wi-Fi off). Only looks at the routes, sends nothing.
+fn no_network() -> bool {
+    let mut index = 0;
+    // 1.1.1.1 reads the same in both byte orders
+    unsafe { windows_sys::Win32::NetworkManagement::IpHelper::GetBestInterface(0x0101_0101, &mut index) != 0 }
 }
 
 /// The console's drawing beside its light bar
@@ -1279,7 +1332,7 @@ impl View<'_> {
         if self.snap.session.state != SessionState::Idle {
             return String::new();
         }
-        if let Some(a) = &self.snap.account {
+        if let Some(a) = self.snap.account.as_ref().filter(|_| !self.lost) {
             for rows in ps5_groups(&a.available) {
                 for c in rows {
                     if val_str(c.get("busy")).is_empty() && c.get("open_now") != Some(&Value::Bool(false)) {
@@ -1317,6 +1370,9 @@ impl View<'_> {
                 _ => tr("bağlısın"),
             };
         }
+        if self.lost {
+            return tr("durumu bilinmiyor");
+        }
         let busy = val_str(c.get("busy"));
         if !busy.is_empty() { tr_args("%1 oynuyor", &[&busy]) } else { tr("boşta") }
     }
@@ -1353,7 +1409,7 @@ impl View<'_> {
                 line += &format!(" · {}", rules.join(" · "));
             }
         }
-        let app_name = app.map(|a| val_str(a.get("name"))).unwrap_or_default();
+        let app_name = app.filter(|_| !self.lost).map(|a| val_str(a.get("name"))).unwrap_or_default();
         if !app_name.is_empty() {
             line += &format!(" · {}", tr_args("Şu an açık: %1", &[&app_name]));
         }
@@ -1428,6 +1484,9 @@ impl View<'_> {
             let target = PlayTarget::Psn { name, host, duid, mine: is_mine };
             out.push(self.act(actions, &text, kind, t.get_text(), taken || !idle, RowAction::Play(target)));
         }
+        if self.lost {
+            out.iter_mut().for_each(|a| a.disabled = true);
+        }
         out
     }
 
@@ -1485,7 +1544,7 @@ impl View<'_> {
     /// The light of a PS5 over PSN: on, in rest mode, or "off" when it is off or nobody says ("boşta" only means that
     /// nobody plays). What tells: a session on it, a game running, the server's "awake", or the same PS5 on this network
     fn psn_light(&self, rows: &[&Value]) -> &'static str {
-        let any = |f: &dyn Fn(&Value) -> bool| rows.iter().any(|c| f(c));
+        let any = |f: &dyn Fn(&Value) -> bool| !self.lost && rows.iter().any(|c| f(c));
         if any(&|c| !val_str(c.get("busy")).is_empty() || self.session_here(&val_str(c.get("duid")))) {
             return "playing";
         }

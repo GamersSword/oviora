@@ -38,6 +38,29 @@ static LAST_END: Mutex<Option<Instant>> = Mutex::new(None);
 const BUSY_OURS: Duration = Duration::from_secs(45);
 const BUSY_OTHERS: Duration = Duration::from_secs(12);
 const BUSY_PAUSE: Duration = Duration::from_millis(1500);
+/// The PS5 is on, nobody is signed in on it (its user selection is on the TV): it refuses the login until somebody
+/// is. Asked again every SIGN_IN_PAUSE, for SIGN_IN_WAIT
+const SIGN_IN_PAUSE: Duration = Duration::from_millis(2000);
+const SIGN_IN_WAIT: Duration = Duration::from_secs(300);
+pub const SIGN_IN_LINE: &str = "PS5'te hesabını seçmen bekleniyor…";
+
+/// How a session ended, for the one that started it
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum End {
+    Over,
+    /// The PS5 is in use and there is patience left
+    Busy,
+    /// Nobody is signed in on the PS5
+    SignedOut,
+}
+
+/// Which stage lines are news: a try after another one says nothing new until it gets further
+#[derive(Clone, Copy, PartialEq)]
+enum Try {
+    First,
+    Busy,
+    SignIn,
+}
 
 /// The patience for a PS5 that says it is in use, `since_ours` after our own last session (None: there was none)
 fn busy_patience(since_ours: Option<Duration>) -> (Duration, &'static str) {
@@ -235,7 +258,7 @@ fn quit_text(reason: QuitReason) -> String {
         QuitReason::StreamConnectionRemoteDisconnected => "PS5 yayını kesti.",
         QuitReason::PsnRegistFailed => "PSN üzerinden konsol kaydı başarısız oldu.",
         QuitReason::PsnDataConnectionFailed => "PS5 internet üzerinden görüntü bağlantısını açmadı.",
-        QuitReason::PsnCtrlLoginRejected => "PS5 internet üzerinden girişi reddetti.",
+        QuitReason::PsnCtrlLoginRejected => "PS5 girişi kabul etmedi. PS5 hesap seçme ekranındaysa hesabını seçip yeniden dene.",
         _ => return reason.description().to_owned(),
     }
     .to_owned()
@@ -391,6 +414,13 @@ pub fn start_lan(engine: EngineHandle, address: &str, pairing: &str, status: Sta
         .ok_or_else(|| "Bu PS5 için kayıtlı eşleştirme yok (önce Oviora'da kaydet)".to_owned())?;
     let (sp, desc) = chosen_stream(false, if console.console_id.is_empty() { &console.host } else { &console.console_id });
     engine.open_stream(&desc).map_err(|e| format!("motor akışı açamadı: {e}"))?;
+    // Which one of a PS5's pairings (each belongs to one user on it); no name or key
+    let same: Vec<_> = consoles.iter().filter(|p| !p.console.console_id.is_empty() && p.console.console_id == console.console_id).collect();
+    psn_log(&format!(
+        "home connection, pairing {} of {} of this PS5",
+        same.iter().position(|p| p.console.id == console.id).map_or(1, |i| i + 1),
+        same.len().max(1)
+    ));
     let mut target = console.lan_target();
     // Found on the network under another address than it was registered with
     if !address.is_empty() {
@@ -416,8 +446,9 @@ pub fn start_lan(engine: EngineHandle, address: &str, pairing: &str, status: Sta
             }
             let ended = if closing { Some(Duration::ZERO) } else { LAST_END.lock().unwrap().map(|t| t.elapsed()) };
             let (patience, line) = busy_patience(ended);
-            let until = Instant::now() + patience;
-            let mut again = false;
+            let mut until = Instant::now() + patience;
+            let mut again = Try::First;
+            let mut signed_out: Option<Instant> = None;
             loop {
                 let session = match RemotePlaySession::connect(target.clone(), sp.clone()) {
                     Ok(s) => s,
@@ -426,13 +457,38 @@ pub fn start_lan(engine: EngineHandle, address: &str, pairing: &str, status: Sta
                         break;
                     }
                 };
-                if !run(turn, session, engine.clone(), &status, again, Some(until)) || turn.stale() {
+                let end = run(turn, session, engine.clone(), &status, again, Some(until));
+                if end == End::Over || turn.stale() {
                     break;
                 }
-                psn_log("the PS5 is still in use: once more");
-                status(line.to_owned(), false);
-                again = true;
-                let next = Instant::now() + BUSY_PAUSE;
+                let pause = if end == End::SignedOut {
+                    let since = *signed_out.get_or_insert_with(|| {
+                        psn_log("nobody is signed in on the PS5: waiting for it");
+                        // As from rest mode, where the PS5 signs this account in by itself; one that is on may ignore it
+                        if let Ok(c) = oviora_proto::discovery::wakeup_credential_from_regist_key(&target.regist_key) {
+                            crate::pair::wake(&target.host, c);
+                        }
+                        Instant::now()
+                    });
+                    if since.elapsed() >= SIGN_IN_WAIT {
+                        let _ = engine.stream_failed(QuitReason::PsnCtrlLoginRejected as i32);
+                        status("PS5'te hesap seçilmedi. PS5'te hesabını seçip yeniden bağlan.".into(), true);
+                        break;
+                    }
+                    status(SIGN_IN_LINE.to_owned(), false);
+                    again = Try::SignIn;
+                    // It may count this try as running for a moment
+                    until = Instant::now() + BUSY_OURS;
+                    SIGN_IN_PAUSE
+                } else {
+                    psn_log("the PS5 is still in use: once more");
+                    if again != Try::SignIn {
+                        status(line.to_owned(), false);
+                        again = Try::Busy;
+                    }
+                    BUSY_PAUSE
+                };
+                let next = Instant::now() + pause;
                 while Instant::now() < next && !turn.stale() {
                     std::thread::sleep(Duration::from_millis(50));
                 }
@@ -449,9 +505,9 @@ pub fn start_lan(engine: EngineHandle, address: &str, pairing: &str, status: Sta
     Ok(())
 }
 
-/// Makes `session` the current one and follows it to its end. True: the PS5 is in use, and before `patience` ends
-/// that is not told yet (try again). `again`: this is such a try, its first stage is no news.
-fn run(turn: Turn, session: RemotePlaySession, engine: EngineHandle, status: &StatusFn, again: bool, patience: Option<Instant>) -> bool {
+/// Makes `session` the current one and follows it to its end. `End::Busy`: the PS5 is in use, and before `patience`
+/// ends that is not told yet (try again). `again`: what kind of try this is.
+fn run(turn: Turn, session: RemotePlaySession, engine: EngineHandle, status: &StatusFn, again: Try, patience: Option<Instant>) -> End {
     let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
     {
         let mut cur = CURRENT.lock().unwrap();
@@ -463,6 +519,16 @@ fn run(turn: Turn, session: RemotePlaySession, engine: EngineHandle, status: &St
         }
     }
     pump(turn, id, session, engine, status, again, patience)
+}
+
+impl Try {
+    fn tells(self, s: SessionStage) -> bool {
+        match self {
+            Try::First => true,
+            Try::Busy => !matches!(s, SessionStage::SessionRequest),
+            Try::SignIn => !matches!(s, SessionStage::SessionRequest | SessionStage::Ctrl),
+        }
+    }
 }
 
 fn stage_text(s: SessionStage) -> Option<&'static str> {
@@ -491,10 +557,10 @@ fn pump(
     session: RemotePlaySession,
     engine: EngineHandle,
     status: &StatusFn,
-    again: bool,
+    again: Try,
     patience: Option<Instant>,
-) -> bool {
-    let mut busy = false;
+) -> End {
+    let mut end = End::Over;
     let mut began = false;
     let mut held: Option<Held> = None;
     let mut rtt_ms = -1.0;
@@ -507,7 +573,7 @@ fn pump(
         match ev {
             RpEvent::Stage(s) => {
                 psn_log(&format!("stage {s:?}"));
-                if let Some(t) = stage_text(s).filter(|_| !(again && matches!(s, SessionStage::SessionRequest))) {
+                if let Some(t) = stage_text(s).filter(|_| again.tells(s)) {
                     status(t.to_owned(), false);
                 }
             }
@@ -598,7 +664,12 @@ fn pump(
                     break;
                 }
                 if matches!(reason, QuitReason::SessionRequestRpInUse) && patience.is_some_and(|t| Instant::now() < t) {
-                    busy = true;
+                    end = End::Busy;
+                    break;
+                }
+                // Over PSN each try is a connection of its own: that one is told
+                if matches!(reason, QuitReason::PsnCtrlLoginRejected) && patience.is_some() {
+                    end = End::SignedOut;
                     break;
                 }
                 if reason.is_error() {
@@ -628,7 +699,7 @@ fn pump(
     if cur.as_ref().is_some_and(|(cur_id, _)| *cur_id == id) {
         *cur = None;
     }
-    busy
+    end
 }
 
 // ---- PSN ("Oyna" on a PS5 reached over the internet)
@@ -785,7 +856,7 @@ async fn connect_psn(
             return;
         }
     };
-    let _ = tokio::task::spawn_blocking(move || run(turn, session, engine, &status, false, None)).await;
+    let _ = tokio::task::spawn_blocking(move || run(turn, session, engine, &status, Try::First, None)).await;
     svc.end_session().await;
 }
 

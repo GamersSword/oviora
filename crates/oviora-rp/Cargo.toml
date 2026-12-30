@@ -52,3 +52,11 @@ path = "examples/rp-probe.rs"
 [[example]]
 name = "psn-probe"
 path = "examples/psn-probe.rs"
+
+[[example]]
+name = "fake_ps5"
+path = "examples/fake_ps5.rs"
+
+[[example]]
+name = "login_probe"
+path = "examples/login_probe.rs"
