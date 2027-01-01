@@ -81,6 +81,60 @@ static char *aia_blob = NULL;
 static size_t aia_blob_size = 0;
 static uint32_t aia_blob_gen = 0;
 
+#define NET_CONNECT_TIMEOUT_MS 5000L
+#define NET_DOH_KEEP_MS (5 * 60 * 1000)
+// By address: these need no name themselves
+static const char *const net_doh_urls[] = { "https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query" };
+// Until then (monotonic) encrypted DNS comes first, the system's own just failed; guarded by aia_blob_mutex
+static uint64_t net_doh_until = 0;
+
+CURLcode chiaki_net_perform(CURL *curl, ChiakiLog *log)
+{
+	chiaki_mutex_lock(&aia_blob_mutex);
+	bool doh_first = chiaki_time_now_monotonic_ms() < net_doh_until;
+	chiaki_mutex_unlock(&aia_blob_mutex);
+	// The system's DNS gets its turn in any case: on a network that blocks the others only it works
+	const char *order[3] = { NULL, net_doh_urls[0], net_doh_urls[1] };
+	if(doh_first)
+	{
+		order[0] = net_doh_urls[0];
+		order[1] = net_doh_urls[1];
+		order[2] = NULL;
+	}
+	// Giving up on a name must not wait for the system's resolver to give up too
+	curl_easy_setopt(curl, CURLOPT_QUICK_EXIT, 1L);
+	curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT_MS, NET_CONNECT_TIMEOUT_MS);
+	CURLcode res = CURLE_OK;
+	bool name_failed = false;
+	for(size_t i = 0; i < 3; i++)
+	{
+		if(curl_easy_setopt(curl, CURLOPT_DOH_URL, order[i]) != CURLE_OK && order[i])
+			continue;  // a libcurl without encrypted DNS
+		res = curl_easy_perform(curl);
+		curl_off_t name_us = 0, ready_us = 0;
+		curl_easy_getinfo(curl, CURLINFO_NAMELOOKUP_TIME_T, &name_us);
+		curl_easy_getinfo(curl, CURLINFO_PRETRANSFER_TIME_T, &ready_us);
+		bool reached = !(res == CURLE_COULDNT_RESOLVE_HOST || res == CURLE_COULDNT_CONNECT ||
+			(res == CURLE_OPERATION_TIMEDOUT && ready_us == 0));
+		if(reached)
+		{
+			if(name_failed && order[i])
+			{
+				chiaki_mutex_lock(&aia_blob_mutex);
+				net_doh_until = chiaki_time_now_monotonic_ms() + NET_DOH_KEEP_MS;
+				chiaki_mutex_unlock(&aia_blob_mutex);
+			}
+			break;
+		}
+		if(!order[i] && name_us == 0)
+			name_failed = true;
+		CHIAKI_LOGW(log, "net: server not reached with %s DNS (%s)%s", order[i] ? "encrypted" : "the system's",
+			curl_easy_strerror(res), i < 2 ? ", trying again" : "");
+	}
+	curl_easy_setopt(curl, CURLOPT_DOH_URL, NULL);
+	return res;
+}
+
 ChiakiErrorCode chiaki_aia_init(void)
 {
 	return chiaki_mutex_init(&aia_blob_mutex, false);
@@ -394,7 +448,7 @@ static bool aia_fetch_curl(const char *url, uint8_t **der_out, size_t *der_len_o
 	curl_easy_setopt(curl, CURLOPT_MAXREDIRS, 3L);
 	curl_easy_setopt(curl, CURLOPT_FAILONERROR, 1L);
 
-	CURLcode res = curl_easy_perform(curl);
+	CURLcode res = chiaki_net_perform(curl, NULL);
 	curl_easy_cleanup(curl);
 
 	if(chiaki_aia_should_stop(control) || res != CURLE_OK || dl.failed || !dl.data || dl.len == 0)

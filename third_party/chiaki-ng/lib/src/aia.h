@@ -16,6 +16,14 @@ extern "C" {
 #endif
 
 ChiakiErrorCode chiaki_aia_init(void);
+
+/**
+ * Oviora: curl_easy_perform for the PSN requests. A request that never reached its server (the name did not
+ * resolve, no connection) is made again, up to three times in all, asking an encrypted DNS server for the address
+ * from the second time on: some internet providers answer plain DNS themselves and drop part of it, and one lost
+ * name used to end the whole PSN connection. Sets the handle's connect timeout.
+ */
+CURLcode chiaki_net_perform(CURL *curl, ChiakiLog *log);
 void chiaki_aia_fini(void);
 
 char *chiaki_aia_issuer_url(const uint8_t *cert_der, size_t cert_len);

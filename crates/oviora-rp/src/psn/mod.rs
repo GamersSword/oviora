@@ -5,6 +5,7 @@
 pub mod direct;
 pub mod link;
 pub mod msg;
+pub mod names;
 pub mod net;
 pub mod notify;
 pub mod session;

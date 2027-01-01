@@ -532,7 +532,7 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_holepunch_list_devices(
     if(res != CURLE_OK)
         CHIAKI_LOGW(log, "chiaki_holepunch_list_devices: CURL setopt CURLOPT_WRITEDATA failed with CURL error %s", curl_easy_strerror(res));
 
-    res = curl_easy_perform(curl);
+    res = chiaki_net_perform(curl, log);
     curl_slist_free_all(headers);
     if (res != CURLE_OK)
     {
@@ -2178,7 +2178,7 @@ static ChiakiErrorCode get_websocket_fqdn(Session *session, char **fqdn)
     if(res != CURLE_OK)
         CHIAKI_LOGW(session->log, "get_websocket_fqdn: CURL setopt CURLOPT_WRITEDATA failed with CURL error %s", curl_easy_strerror(res));
 
-    res = curl_easy_perform(curl);
+    res = chiaki_net_perform(curl, session->log);
     curl_slist_free_all(headers);
     ChiakiErrorCode err = CHIAKI_ERR_SUCCESS;
     if (res != CURLE_OK)
@@ -2525,7 +2525,7 @@ done:
 static CURLcode psn_perform(Session *session, CURL *curl, const char *op, const char *body, HttpResponseData *response)
 {
     if(!session->relay_enabled)
-        return curl_easy_perform(curl);
+        return chiaki_net_perform(curl, session->log);
     char *resp = NULL;
     size_t resp_len = 0;
     int status = session->relay.http(session->relay.user, op, session->session_id[0] ? session->session_id : NULL,
@@ -2579,7 +2579,6 @@ static void* websocket_thread_func(void *user) {
     curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, websocket_transfer_progress);
     curl_easy_setopt(curl, CURLOPT_XFERINFODATA, &recovery_control);
     recovery_control.connection = curl;
-    curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, (long)SESSION_CREATION_TIMEOUT_SEC);
     headers = curl_slist_append(headers, session->oauth_header);
     headers = curl_slist_append(headers, "Sec-WebSocket-Protocol: np-pushpacket");
     headers = curl_slist_append(headers, "User-Agent: WebSocket++/0.8.2");
@@ -2689,7 +2688,7 @@ ws_connect_attempt:
     CHIAKI_LOGI(session->log, "websocket_thread_func: connecting to %s with peer verification ENABLED (aia blob %zu bytes, gen %u)",
         session->ws_fqdn, chiaki_aia_blob_len(), chiaki_aia_blob_generation());
 
-    res = curl_easy_perform(curl);
+    res = chiaki_net_perform(curl, session->log);
 
     if(res != CURLE_OK && res != CURLE_HTTP_RETURNED_ERROR && !aia_attempted && !aia_blob_supported)
     {

@@ -18,7 +18,10 @@ pub struct DirectPsn {
 
 impl DirectPsn {
     pub fn new(token: &str) -> Self {
-        let client = reqwest::Client::builder().timeout(Duration::from_secs(10)).build().unwrap_or_default();
+        let client = reqwest::Client::builder()
+            .timeout(Duration::from_secs(10))
+            .dns_resolver(std::sync::Arc::new(super::names::Names))
+            .build().unwrap_or_default();
         Self { token: Zeroizing::new(token.to_owned()), client }
     }
 
@@ -86,9 +89,12 @@ impl DirectPsn {
         put("X-PSN-OS-VER", "Windows/10.0");
         put("X-PSN-PROTOCOL-VERSION", "2.1");
         put("X-PSN-RECONNECTION", "false");
-        let fut = tokio_tungstenite::connect_async(req);
+        let fut = async {
+            let tcp = super::names::connect(fqdn, 443).await?;
+            tokio_tungstenite::client_async_tls(req, tcp).await.ok()
+        };
         match tokio::time::timeout(Duration::from_secs(30), fut).await {
-            Ok(Ok((ws, _))) => Some(ws),
+            Ok(Some((ws, _))) => Some(ws),
             _ => None,
         }
     }
