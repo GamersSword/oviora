@@ -27,10 +27,25 @@ pub const MESSAGES_FILE: &str = "mesajlar.dat";
 pub const CONNECTION_FILE: &str = "sunucu.txt";
 pub const VERSION_FILE: &str = "surum.txt";
 
-/// The production server the Android build uses when no connection code is given
-/// (`android/app/build.gradle` `PLATFORM_SERVER` / `PLATFORM_CERT_SHA256`).
-pub const DEFAULT_SERVER_URL: &str = "https://148.135.181.246/yakamoz/api.php";
-pub const DEFAULT_CERT_SHA256: &str = "2306dca0ac271d916a71e741b02998647d7f54a58b29622058f316e73d63d503";
+/// The production server (no connection code given): the site's own domain with its public certificate, so the
+/// server can move to another machine without a new app. Same as the Android build (`android/app/build.gradle`).
+pub const DEFAULT_SERVER_URL: &str = "https://oviora.tr/api.php";
+pub const DEFAULT_CERT_SHA256: &str = "";
+/// The address up to 2026.12.30, by IP with a pinned certificate: the same server, the same accounts. A stored
+/// login or a `sunucu.txt` from then goes on at the domain.
+pub const OLD_SERVER_URL: &str = "https://148.135.181.246/yakamoz/api.php";
+
+/// A connection code of the production server's old address, turned into the domain's; others unchanged.
+pub fn current_address(code: ConnectionCode) -> ConnectionCode {
+    if code.server_url != OLD_SERVER_URL {
+        return code;
+    }
+    ConnectionCode {
+        server_url: DEFAULT_SERVER_URL.to_string(),
+        cert_fp: DEFAULT_CERT_SHA256.to_string(),
+        publisher_pub: code.publisher_pub,
+    }
+}
 
 /// The stored login (`OvioraServer::load`).
 #[derive(Clone, Default)]

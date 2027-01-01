@@ -800,3 +800,47 @@ async fn update_downloads_verifies_and_installs() {
     assert_eq!(status, UpdateStatus::None { text: format!("Oviora güncel (sürüm {NEW}).") });
     service.shutdown();
 }
+
+/// The server's move from the IP to the domain: a login stored under the old address stays, a `sunucu.txt` with the
+/// old address leads to the domain; a login for some other server is still dropped. No request is made here.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn old_address_goes_on_at_the_domain() {
+    use oviora_platform::store::{DEFAULT_SERVER_URL, DataStore, OLD_SERVER_URL};
+    let start = |dir: &PathBuf| {
+        let mut cfg = ServiceConfig::new(dir);
+        cfg.app_dir = None;
+        cfg.messaging = false;
+        cfg.update_checks = false;
+        cfg.discord = false;
+        cfg.read_only = false;
+        cfg.installed_version = Some(VERSION.to_string());
+        cfg.timing.account = Duration::from_secs(3600);
+        cfg
+    };
+    for (name, file, srv, kept) in [
+        ("old", false, OLD_SERVER_URL, true),
+        ("old-file", true, OLD_SERVER_URL, true),
+        ("new", false, DEFAULT_SERVER_URL, true),
+        ("other", false, "https://192.0.2.1/yakamoz/api.php", false),
+    ] {
+        let dir = temp_dir(&format!("move-{name}"));
+        let store = DataStore::new(&dir, None, false);
+        store.save_session(srv, "not-a-real-token", "ali").unwrap();
+        if file {
+            let json = format!("{{\"v\":3,\"srv\":\"{OLD_SERVER_URL}\",\"fp\":\"{}\",\"pub\":\"k\"}}", "ab".repeat(32));
+            let code = oviora_platform::util::to_base64(json.as_bytes()).replace('+', "-").replace('/', "_");
+            std::fs::write(dir.join("sunucu.txt"), format!("YAKAMOZ-SUNUCU-{}", code.trim_end_matches('='))).unwrap();
+        }
+        let cfg = start(&dir);
+        // Looked at before the first request could come back
+        let service = PlatformService::start(cfg).unwrap();
+        let snap = service.snapshot();
+        service.shutdown();
+        assert_eq!(snap.server_url, DEFAULT_SERVER_URL, "{name}");
+        assert_eq!(snap.signed_in, kept, "{name}");
+        let saved = store.load_session();
+        assert_eq!(saved.server_url, DEFAULT_SERVER_URL, "{name}");
+        assert_eq!(saved.token.as_str(), if kept { "not-a-real-token" } else { "" }, "{name}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

@@ -29,7 +29,7 @@ use crate::server::{
     is_events_unsupported, is_groups_unsupported, lease_should_retry_on_conflict, parse_account_view, parse_event,
     parse_groups_view, parse_session_poll, validate_npsso,
 };
-use crate::store::{DEFAULT_CERT_SHA256, DEFAULT_SERVER_URL, DataStore};
+use crate::store::{DEFAULT_CERT_SHA256, DEFAULT_SERVER_URL, DataStore, OLD_SERVER_URL, current_address};
 use crate::update::{GITHUB_PUBLISHER_PUB, GITHUB_RELEASES_URL, format_update_retry_text, update_retry_delay_secs};
 use crate::update_check::{GithubLimit, SignedRelease, UpdateStatus, check_for_update_release};
 // paket: downloading and installing (update_install.rs)
@@ -1387,7 +1387,7 @@ impl PlatformService {
     /// A stored login starts polling at once (`loggedIn`).
     pub fn start(config: ServiceConfig) -> Result<Self, String> {
         let store = DataStore::new(&config.data_dir, config.app_dir.clone(), config.read_only);
-        let code = config.server.clone().or_else(|| store.connection_code()).or_else(|| {
+        let code = config.server.clone().or_else(|| store.connection_code()).map(current_address).or_else(|| {
             config.use_default_server.then(|| ConnectionCode {
                 server_url: DEFAULT_SERVER_URL.to_string(),
                 cert_fp: DEFAULT_CERT_SHA256.to_string(),
@@ -1398,8 +1398,13 @@ impl PlatformService {
             Some(c) => Some(ApiClient::new(&c.server_url, &c.cert_fp)?),
             None => None,
         };
-        let stored = store.load_session();
+        let mut stored = store.load_session();
         let server_url = code.as_ref().map(|c| c.server_url.clone()).unwrap_or_default();
+        // The same server under its old address: the login stays
+        if stored.server_url == OLD_SERVER_URL && server_url == DEFAULT_SERVER_URL {
+            let _ = store.save_session(&server_url, &stored.token, &stored.user);
+            stored.server_url.clone_from(&server_url);
+        }
         let mut token = stored.token.clone();
         // A login for another server is worth nothing here (`readConnectionCode`)
         if !server_url.is_empty() && stored.server_url != server_url {
