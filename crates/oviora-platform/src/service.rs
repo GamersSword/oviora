@@ -1293,6 +1293,15 @@ impl Core {
     }
 }
 
+/// Why [`PsnRelayClient::http`] has no answer of Sony's.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RelayHttpError {
+    /// The Oviora server was not reached (or its answer made no sense).
+    Unreached(String),
+    /// The Oviora server answered and says why in its own words.
+    Refused(String),
+}
+
 /// One PSN relay (`PsnRelayBridge.cpp`): `psn_relay_http` / `_open` / `_poll` / `_close` with the C++ timeouts.
 pub struct PsnRelayClient {
     core: Arc<Core>,
@@ -1315,13 +1324,23 @@ impl PsnRelayClient {
         }
     }
 
-    /// A PSN request made by the server (ops: create, check, view, command, message, leave). `None`: the
-    /// server was not reached (-1); otherwise Sony's HTTP status and body.
-    pub async fn http(&self, op: &str, session_id: Option<&str>, body: Option<&str>) -> Option<(i32, String)> {
+    /// A PSN request made by the server (ops: create, check, view, command, message, leave): Sony's HTTP
+    /// status and body, or why there are none.
+    pub async fn http(&self, op: &str, session_id: Option<&str>, body: Option<&str>) -> Result<(i32, String), RelayHttpError> {
         let req = crate::relay::PsnRelayHttpRequest::new(&self.sid, op, session_id, body);
-        let body = serde_json::to_value(req).ok()?.as_object()?.clone();
-        let (reply, error) = self.call("psn_relay_http", body, crate::relay::RELAY_HTTP_TIMEOUT_MS).await;
-        crate::relay::parse_http_reply(&Value::Object(reply), &error).map(|r| (r.status, r.body))
+        let body = serde_json::to_value(req).ok().and_then(|v| v.as_object().cloned()).unwrap_or_default();
+        let wait = Duration::from_millis(crate::relay::RELAY_HTTP_TIMEOUT_MS as u64);
+        let Ok(reply) = tokio::time::timeout(wait, self.core.post("psn_relay_http", body)).await else {
+            return Err(RelayHttpError::Unreached("timeout".into()));
+        };
+        // With a status the server did its part and Sony was not reached: worth another try, unlike a refusal
+        let said = reply.json.contains_key("error") && !reply.json.contains_key("status");
+        let error = reply.error.unwrap_or_default();
+        match crate::relay::parse_http_reply(&Value::Object(reply.json), &error) {
+            Some(r) => Ok((r.status, r.body)),
+            None if said => Err(RelayHttpError::Refused(error)),
+            None => Err(RelayHttpError::Unreached(error)),
+        }
     }
 
     /// Starts the server's push channel for our PSN push context.

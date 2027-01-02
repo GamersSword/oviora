@@ -64,6 +64,11 @@ impl Backend {
                 self.tokens.insert(tok.clone(), name.to_string());
                 (200, json!({ "token": tok, "user": name }))
             }
+            "psn_relay_http" => match body["op"].as_str().unwrap_or("") {
+                "create" => (200, json!({ "status": 201, "body": "{}" })),
+                "view" => (200, json!({ "status": 0, "body": "", "error": "Sony'ye ulaşılamadı." })),
+                _ => (403, json!({ "error": "Bu oturum artık geçerli değil." })),
+            },
             "me" => {
                 if self.me_500 {
                     return (500, json!(null));
@@ -354,6 +359,81 @@ async fn pinning_headers_and_envelope() {
     let reply = api.post_secret("psn_wide_link", Default::default(), VERSION, "t1", "npsso", b"abcdefghijklmnop").await;
     assert_eq!(reply.http_status, 400);
     assert_eq!(mock.backend().log.last().unwrap().1["npsso"], "abcdefghijklmnop");
+}
+
+/// A line in front of the mock that swallows its first connections, and can cut one after the request went through.
+/// Returns the mock's address through it and how many connections came.
+async fn bad_line(mock: &Mock, swallowed: usize, cut: bool) -> (String, Arc<std::sync::atomic::AtomicUsize>) {
+    let to = mock.url.trim_start_matches("https://").split('/').next().unwrap().to_owned();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = mock.url.replace(&to, &listener.local_addr().unwrap().to_string());
+    let seen = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let count = seen.clone();
+    let backend = mock.backend.clone();
+    tokio::spawn(async move {
+        let mut kept = Vec::new();
+        loop {
+            let Ok((mut tcp, _)) = listener.accept().await else { return };
+            if count.fetch_add(1, std::sync::atomic::Ordering::SeqCst) < swallowed {
+                kept.push(tcp);
+                continue;
+            }
+            let (to, backend) = (to.clone(), backend.clone());
+            tokio::spawn(async move {
+                let mut out = tokio::net::TcpStream::connect(to).await.unwrap();
+                let arrived = async {
+                    while !cut || backend.lock().unwrap().log.is_empty() {
+                        tokio::time::sleep(Duration::from_millis(1)).await;
+                    }
+                };
+                tokio::select! {
+                    _ = tokio::io::copy_bidirectional(&mut tcp, &mut out) => {}
+                    () = arrived => {}
+                }
+            });
+        }
+    });
+    (url, seen)
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn relay_answers_tell_a_refusal_from_a_lost_request() {
+    use oviora_platform::service::RelayHttpError::{Refused, Unreached};
+    let mock = start_mock().await;
+    let dir = temp_dir("relay-http");
+    let service = PlatformService::start(config(&mock, &dir)).unwrap();
+    service.login("alice", "dogru-sifre", "").await.unwrap();
+    let relay = service.psn_relay("s1");
+    assert_eq!(relay.http("create", None, None).await, Ok((201, "{}".into())));
+    assert!(matches!(relay.http("view", None, None).await, Err(Unreached(_))));
+    assert_eq!(relay.http("leave", None, None).await, Err(Refused("Bu oturum artık geçerli değil.".into())));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_lost_connection_is_opened_again_but_a_sent_request_is_not_repeated() {
+    use std::sync::atomic::Ordering::SeqCst;
+    // The first connection never answers (as on a line that loses packets): the second one carries the request, once
+    let mock = start_mock().await;
+    mock.backend().tokens.insert("t1".into(), "alice".into());
+    let (url, seen) = bad_line(&mock, 1, false).await;
+    let started = std::time::Instant::now();
+    let reply = ApiClient::new(&url, &mock.fingerprint).unwrap().post("me", Default::default(), VERSION, "t1").await;
+    assert!(reply.ok(), "{:?}", reply.error);
+    assert!(started.elapsed() < Duration::from_secs(9), "{:?}", started.elapsed());
+    assert_eq!((seen.load(SeqCst), mock.backend().count("me")), (2, 1));
+
+    // Cut after the server took the request: an error, never a second request
+    let mock = start_mock().await;
+    mock.backend().tokens.insert("t1".into(), "alice".into());
+    let (url, seen) = bad_line(&mock, 0, true).await;
+    let _ = ApiClient::new(&url, &mock.fingerprint).unwrap().post("me", Default::default(), VERSION, "t1").await;
+    assert_eq!((seen.load(SeqCst), mock.backend().count("me")), (1, 1));
+
+    // Nobody there: said soon
+    let started = std::time::Instant::now();
+    let reply = ApiClient::new("https://127.0.0.1:9/api.php", "").unwrap().post("me", Default::default(), VERSION, "").await;
+    assert!(reply.unreachable());
+    assert!(started.elapsed() < Duration::from_secs(12), "{:?}", started.elapsed());
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

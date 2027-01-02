@@ -27,6 +27,8 @@ pub mod http;
 #[cfg(feature = "service")]
 mod msgcenter;
 #[cfg(feature = "service")]
+pub mod names;
+#[cfg(feature = "service")]
 pub mod service;
 #[cfg(feature = "service")]
 pub mod update_check;

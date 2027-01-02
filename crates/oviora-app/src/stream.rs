@@ -751,6 +751,33 @@ fn console_uid(duid: &str) -> Option<[u8; 32]> {
     (duid.len() == 64 && oviora_rp::psn::msg::hex_to_bytes(duid, &mut b)).then_some(b)
 }
 
+/// Whether a failed PSN connection is tried once more from the start. `called`: the console was already asked to join.
+fn psn_worth_retry(e: &oviora_rp::psn::session::HpError, called: bool) -> bool {
+    use oviora_rp::psn::session::HpError;
+    match e {
+        HpError::HostUnreach => true,
+        HpError::Network(_) | HpError::Timeout | HpError::Unknown(_) => !called,
+        HpError::HttpNonOk(status) => !called && *status >= 500,
+        HpError::Canceled | HpError::HostDown | HpError::Refused(_) => false,
+    }
+}
+
+/// What the user reads; the details are in the log.
+fn psn_error_text(e: oviora_rp::psn::session::HpError, called: bool) -> String {
+    use oviora_rp::psn::session::HpError;
+    match e {
+        HpError::Canceled => "Vazgeçildi",
+        HpError::HostDown => "PS5 cevap vermedi (kapalı ya da internete bağlı değil)",
+        HpError::Timeout if called => "PS5 cevap vermedi (kapalı ya da internete bağlı değil)",
+        HpError::HostUnreach => "PS5'e ulaşılamadı (ağ deliği açılamadı)",
+        HpError::Refused(why) => return why,
+        HpError::Network(_) | HpError::Timeout if !called => "Sunucuya ulaşılamadı. İnternetini kontrol edip yeniden dene.",
+        HpError::Network(_) | HpError::Timeout => "PS5 ile bağlantı kurulamadı. Yeniden dene.",
+        HpError::HttpNonOk(_) | HpError::Unknown(_) => "PSN şu an cevap vermiyor. Biraz sonra yeniden dene.",
+    }
+    .to_owned()
+}
+
 async fn connect_psn(
     turn: Turn,
     svc: oviora_platform::PlatformService,
@@ -786,7 +813,8 @@ async fn connect_psn(
         svc.end_session().await;
         return;
     }
-    // The punch sometimes times out right after the console ended another stream: one fresh retry
+    // One fresh retry: the punch sometimes times out right after the console ended another stream, and a request lost
+    // on the way before the console was called leaves nothing behind
     let mut attempt = 0;
     let hp = loop {
         attempt += 1;
@@ -796,19 +824,27 @@ async fn connect_psn(
             Transport::Relay(svc.psn_relay(&lease.relay_sid))
         };
         psn_log(&format!("--- PSN connect (attempt {attempt})"));
+        let mut called = false;
         let mut hp = HolepunchSession::new(transport, log.clone());
         let steps = async {
             status("PSN'e bağlanılıyor…".into(), false);
-            hp.create().await?;
+            tokio::select! {
+                r = hp.create() => r?,
+                _ = left(turn) => return Err(oviora_rp::psn::session::HpError::Canceled),
+            }
             if cancelled() {
                 return Err(oviora_rp::psn::session::HpError::Canceled);
             }
             status("Adres bulunuyor…".into(), false);
-            hp.create_offer().await?;
+            tokio::select! {
+                r = hp.create_offer() => r?,
+                _ = left(turn) => return Err(oviora_rp::psn::session::HpError::Canceled),
+            }
             if cancelled() {
                 return Err(oviora_rp::psn::session::HpError::Canceled);
             }
             status("PS5 çağrılıyor…".into(), false);
+            called = true;
             tokio::select! {
                 r = hp.start(&duid_b) => r?,
                 _ = left(turn) => return Err(oviora_rp::psn::session::HpError::Canceled),
@@ -822,8 +858,9 @@ async fn connect_psn(
         }
         .await;
         let Err(e) = steps else { break hp };
+        psn_log(&format!("failed: {e}"));
         hp.fini().await;
-        if attempt < 2 && !cancelled() && matches!(e, oviora_rp::psn::session::HpError::HostUnreach) {
+        if attempt < 2 && !cancelled() && psn_worth_retry(&e, called) {
             status("Bağlantı açılamadı, yeniden deneniyor…".into(), false);
             tokio::time::sleep(std::time::Duration::from_secs(2)).await;
             continue;
@@ -833,13 +870,7 @@ async fn connect_psn(
             return;
         }
         let _ = engine.stream_failed(QuitReason::PsnDataConnectionFailed as i32);
-        let text = match e {
-            oviora_rp::psn::session::HpError::Canceled => "Vazgeçildi".to_owned(),
-            oviora_rp::psn::session::HpError::HostDown => "PS5 cevap vermedi (kapalı ya da internete bağlı değil)".to_owned(),
-            oviora_rp::psn::session::HpError::HostUnreach => "PS5'e ulaşılamadı (ağ deliği açılamadı)".to_owned(),
-            other => format!("PSN bağlantısı kurulamadı ({other})"),
-        };
-        status(text, true);
+        status(psn_error_text(e, called), true);
         return;
     };
     use base64::Engine as _;
@@ -877,6 +908,26 @@ pub fn psn_log(line: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_failed_psn_connection() {
+        use oviora_rp::psn::session::HpError::*;
+        // Lost on the way before the console was called: again
+        assert!(psn_worth_retry(&Network("request create".into()), false));
+        assert!(psn_worth_retry(&HttpNonOk(503), false));
+        // The console was called, or the answer stays the same: not again
+        for (e, called) in [(Network("x".into()), true), (Timeout, true), (HttpNonOk(403), false), (Refused("x".into()), false), (Canceled, false)] {
+            assert!(!psn_worth_retry(&e, called), "{e}");
+        }
+        // No internals in what the user reads; the server's own sentence as it is
+        for called in [false, true] {
+            for e in [Network("request create".into()), Timeout, HttpNonOk(500), Unknown("create json".into()), HostDown, HostUnreach] {
+                let text = psn_error_text(e, called);
+                assert!(!text.contains(['"', '{']) && !text.contains("create") && !text.contains("500"), "{text}");
+            }
+        }
+        assert_eq!(psn_error_text(Refused("Bu oturum artık geçerli değil".into()), false), "Bu oturum artık geçerli değil");
+    }
 
     #[test]
     fn only_a_real_console_id_goes_to_sony() {

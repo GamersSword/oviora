@@ -5,8 +5,9 @@
 pub mod direct;
 pub mod link;
 pub mod msg;
-pub mod names;
 pub mod net;
 pub mod notify;
 pub mod session;
 pub mod stun;
+
+pub use oviora_platform::names;

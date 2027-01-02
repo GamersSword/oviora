@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use oviora_platform::PsnRelayClient;
+use oviora_platform::service::RelayHttpError;
 use serde_json::Value;
 use tokio::net::UdpSocket;
 use tokio::task::JoinHandle;
@@ -62,6 +63,8 @@ pub enum HpError {
     HostUnreach,
     HttpNonOk(i32),
     Network(String),
+    /// The Oviora server refused, in its own words (for the user).
+    Refused(String),
     Unknown(String),
 }
 
@@ -91,10 +94,10 @@ pub enum Transport {
 }
 
 impl Transport {
-    async fn http(&self, op: &str, sid: Option<&str>, body: Option<&str>) -> Option<(i32, String)> {
+    async fn http(&self, op: &str, sid: Option<&str>, body: Option<&str>) -> Result<(i32, String), RelayHttpError> {
         match self {
             Self::Relay(r) => r.http(op, sid, body).await,
-            Self::Direct(d) => d.http(op, sid, body).await,
+            Self::Direct(d) => d.http(op, sid, body).await.ok_or_else(|| RelayHttpError::Unreached("Sony".into())),
         }
     }
 }
@@ -966,12 +969,16 @@ impl HolepunchSession {
 async fn psn_perform(relay: &Transport, session_id: &str, op: &str, body: Option<&str>, log: &LogFn) -> Result<String, HpError> {
     let sid = (!session_id.is_empty()).then_some(session_id);
     match relay.http(op, sid, body).await {
-        None => {
-            log(&format!("relay: request {op} could not reach the Oviora server"));
-            Err(HpError::Network(format!("relay {op}")))
+        Err(RelayHttpError::Unreached(why)) => {
+            log(&format!("request {op}: server not reached ({why})"));
+            Err(HpError::Network(format!("request {op}")))
         }
-        Some((status, _)) if status <= 0 => Err(HpError::Network(format!("relay {op}"))),
-        Some((status, answer)) if status >= 400 => {
+        Err(RelayHttpError::Refused(why)) => {
+            log(&format!("request {op}: refused by the Oviora server: {why}"));
+            Err(HpError::Refused(why))
+        }
+        Ok((status, _)) if status <= 0 => Err(HpError::Network(format!("request {op}"))),
+        Ok((status, answer)) if status >= 400 => {
             // Sony's error number and sentence; nothing of the request
             let why: String = serde_json::from_str::<Value>(&answer)
                 .ok()
@@ -980,7 +987,7 @@ async fn psn_perform(relay: &Transport, session_id: &str, op: &str, body: Option
             log(&format!("relay: request {op} answered with HTTP {status} {}", why.chars().take(160).collect::<String>()));
             Err(HpError::HttpNonOk(status))
         }
-        Some((_, b)) => Ok(b),
+        Ok((_, b)) => Ok(b),
     }
 }
 

@@ -19,8 +19,11 @@ use crate::server::{ParsedAnswer, build_request_body, matches_pinned_cert, parse
 
 /// `QNetworkRequest::setTransferTimeout(30000)` for API calls.
 pub const API_TRANSFER_TIMEOUT: Duration = Duration::from_secs(30);
-/// A server that does not even take the connection: said after this long
-pub const API_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+/// One try to open a connection (name lookup, TCP, TLS). A lost packet on the way can keep a try waiting for good
+/// while the next one goes through at once, so a short try is made again instead of one long one.
+pub const API_CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
+/// The pauses before the second and the third try
+const API_CONNECT_PAUSES: [Duration; 2] = [Duration::from_millis(300), Duration::from_secs(1)];
 /// What Qt's network stack sends when no User-Agent is set (the server has always seen this).
 pub const API_USER_AGENT: &str = "Mozilla/5.0";
 /// GitHub requests (`githubCheckUpdate`, `zipRange`).
@@ -162,6 +165,7 @@ impl ApiClient {
             .user_agent(API_USER_AGENT)
             .connect_timeout(API_CONNECT_TIMEOUT)
             .read_timeout(API_TRANSFER_TIMEOUT)
+            .dns_resolver(Arc::new(crate::names::Names))
             .redirect(reqwest::redirect::Policy::none());
         if !cert_fp.is_empty() {
             builder = builder.tls_backend_preconfigured(pinned_tls_config(cert_fp)?);
@@ -257,8 +261,25 @@ impl ApiClient {
         file.sync_all().map_err(|e| e.to_string())
     }
 
+    /// Sends a request, again when no connection to the server came about: nothing was sent then, so nothing
+    /// happens twice. A request that was on its way is never repeated.
+    async fn reach(&self, request: reqwest::RequestBuilder) -> Result<reqwest::Response, reqwest::Error> {
+        let mut request = request.build()?;
+        for pause in API_CONNECT_PAUSES {
+            let Some(again) = request.try_clone() else { break };
+            match self.http.execute(request).await {
+                Err(e) if e.is_connect() && transport_error(&e) != TLS_REFUSED => {
+                    tokio::time::sleep(pause).await;
+                    request = again;
+                }
+                answer => return answer,
+            }
+        }
+        self.http.execute(request).await
+    }
+
     async fn send(&self, body: reqwest::Body, has_token: bool) -> ApiReply {
-        let response = match self.http.post(&self.server_url).body(body).send().await {
+        let response = match self.reach(self.http.post(&self.server_url).body(body)).await {
             Ok(r) => r,
             Err(e) => return ApiReply::from_parsed(parse_server_answer(b"", 0, Some(&transport_error(&e)), has_token), 0),
         };
@@ -279,6 +300,9 @@ impl ApiClient {
     }
 }
 
+/// Not the server we trust: trying again changes nothing
+const TLS_REFUSED: &str = "SSL handshake failed";
+
 /// A short English reason like Qt's `errorString()` (shown inside the Turkish message).
 pub fn transport_error(e: &reqwest::Error) -> String {
     let mut root: &dyn std::error::Error = e;
@@ -290,7 +314,7 @@ pub fn transport_error(e: &reqwest::Error) -> String {
     } else if e.is_connect() {
         let text = root.to_string();
         if text.contains("certificate") || text.contains("Certificate") {
-            "SSL handshake failed".to_string()
+            TLS_REFUSED.to_string()
         } else {
             format!("Connection failed: {text}")
         }

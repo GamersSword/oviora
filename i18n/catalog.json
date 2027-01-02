@@ -35899,11 +35899,25 @@
    "de": "Die PS5 war nicht erreichbar (kein Weg durch das Netzwerk)"
   },
   {
-   "zh": "PSN bağlantısı kurulamadı ({})",
+   "zh": "Sunucuya ulaşılamadı. İnternetini kontrol edip yeniden dene.",
    "src": "crates/oviora-app/src",
-   "tr": "PSN bağlantısı kurulamadı ({})",
-   "en": "The PSN connection could not be made ({})",
-   "de": "Die PSN-Verbindung konnte nicht hergestellt werden ({})"
+   "tr": "Sunucuya ulaşılamadı. İnternetini kontrol edip yeniden dene.",
+   "en": "The server could not be reached. Check your internet connection and try again.",
+   "de": "Der Server war nicht erreichbar. Prüfe deine Internetverbindung und versuche es erneut."
+  },
+  {
+   "zh": "PS5 ile bağlantı kurulamadı. Yeniden dene.",
+   "src": "crates/oviora-app/src",
+   "tr": "PS5 ile bağlantı kurulamadı. Yeniden dene.",
+   "en": "The connection to the PS5 could not be made. Try again.",
+   "de": "Die Verbindung zur PS5 konnte nicht hergestellt werden. Versuche es erneut."
+  },
+  {
+   "zh": "PSN şu an cevap vermiyor. Biraz sonra yeniden dene.",
+   "src": "crates/oviora-app/src",
+   "tr": "PSN şu an cevap vermiyor. Biraz sonra yeniden dene.",
+   "en": "PSN is not answering right now. Try again in a moment.",
+   "de": "PSN antwortet gerade nicht. Versuche es gleich noch einmal."
   },
   {
    "zh": "dict.txt bulunamadı",

@@ -1,4 +1,4 @@
-//! Finding the addresses of PSN's servers on lines whose DNS loses queries: some internet providers answer plain DNS
+//! Finding the addresses of Oviora's and PSN's servers on lines whose DNS loses queries: some internet providers answer plain DNS
 //! themselves and drop part of it, and one lost name used to end the whole PSN connection. The system's own lookup
 //! goes first; when it stays silent or fails, encrypted DNS is asked as well and the first answer counts.
 
